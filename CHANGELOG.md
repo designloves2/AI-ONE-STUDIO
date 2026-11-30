@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.24.2] — 2026-12-01
+
+### Fixed
+- H3 and LTX 2.5 preview resize handle: a drag that passed over the progress banner above could stay "grabbed" and keep following the cursor after the button was released. The drag now also ends when the pointer capture is lost, when a move arrives with no button held, and on a window-level pointerup (ledger row 112).
+
+### Changed
+- Desktop app: the window never switches the pages to the phone layout. When the window is narrower than 1120 px the page is zoomed out to fit (`fit_zoom`, `src-tauri/src/lib.rs`); the browser is unchanged (ledger row 112).
+
 ## [0.24.1] — 2026-12-01
 
 ### Fixed

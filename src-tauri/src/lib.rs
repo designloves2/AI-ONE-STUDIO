@@ -147,6 +147,14 @@ pub fn run() {
                     }
                 }
             });
+            // no phone layout in the app window (see MIN_PAGE_WIDTH)
+            if let Some(w) = app.get_webview_window("main") {
+                fit_zoom(&w);
+                let w2 = w.clone();
+                w.on_window_event(move |e| {
+                    if matches!(e, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) { fit_zoom(&w2); }
+                });
+            }
             let handle = app.handle().clone();
             match start_server(&handle) {
                 Ok(child) => {
@@ -181,6 +189,17 @@ pub fn run() {
             stop_server(handle);
         }
     });
+}
+
+/// The pages switch to their phone layout at 767 px (LTX 2.5 stacks its panels at 1100 px). The app window is never a
+/// phone: when it is narrower than this, the page is zoomed out so it always lays out as at least this wide.
+const MIN_PAGE_WIDTH: f64 = 1120.0;
+fn fit_zoom(w: &tauri::WebviewWindow) {
+    let (Ok(size), Ok(scale)) = (w.inner_size(), w.scale_factor()) else { return };
+    let width = size.width as f64 / scale;
+    if width <= 0.0 { return; } // minimized
+    let zoom = if width < MIN_PAGE_WIDTH { width / MIN_PAGE_WIDTH } else { 1.0 };
+    let _ = w.set_zoom(zoom);
 }
 
 async fn tokio_sleep() {

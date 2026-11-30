@@ -1232,17 +1232,30 @@ export function renderLtx25(container: HTMLElement) {
         e.preventDefault();
         previewResizeHandle.setPointerCapture(e.pointerId);
         const startY = e.clientY, startH = previewH;
-        const onMove = (ev) => applyPreviewH(startH + (ev.clientY - startY));
+        let ended = false;
+        const onMove = (ev) => {
+          // button already released (the pointerup went elsewhere, e.g. the capture was lost while the
+          // progress banner above re-rendered): end the drag instead of following the cursor
+          if (ev.buttons === 0) { onUp(ev); return; }
+          applyPreviewH(startH + (ev.clientY - startY));
+        };
         const onUp = (ev) => {
-          previewResizeHandle.releasePointerCapture(ev.pointerId);
+          if (ended) return; ended = true;
+          try { previewResizeHandle.releasePointerCapture(ev.pointerId); } catch {}
           previewResizeHandle.removeEventListener("pointermove", onMove);
           previewResizeHandle.removeEventListener("pointerup", onUp);
           previewResizeHandle.removeEventListener("pointercancel", onUp);
+          previewResizeHandle.removeEventListener("lostpointercapture", onUp);
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp, true);
           localStorage.setItem(PREVIEW_H_KEY, String(previewH));
         };
         previewResizeHandle.addEventListener("pointermove", onMove);
         previewResizeHandle.addEventListener("pointerup", onUp);
         previewResizeHandle.addEventListener("pointercancel", onUp);
+        previewResizeHandle.addEventListener("lostpointercapture", onUp);
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp, true);
       });
       previewBox.appendChild(previewResizeHandle);
 

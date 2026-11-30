@@ -645,20 +645,32 @@ export function renderMinimaxH3(container: HTMLElement) {
     resizeHandle.setPointerCapture(e.pointerId);
     const startY = e.clientY;
     const startH = previewBox.getBoundingClientRect().height;
+    let ended = false;
     const onMove = (ev: PointerEvent) => {
+      // the button was released somewhere that kept the pointerup (e.g. while the progress / queue banner above
+      // re-rendered and the capture was lost): end the drag instead of following the cursor
+      if (ev.buttons === 0) { onUp(ev); return; }
       const h = Math.max(220, Math.min(1600, Math.round(startH + (ev.clientY - startY))));
       previewBox.style.flex = `0 0 ${h}px`;
     };
     const onUp = (ev: PointerEvent) => {
+      if (ended) return; ended = true;
       resizeHandle.removeEventListener("pointermove", onMove);
       resizeHandle.removeEventListener("pointerup", onUp);
       resizeHandle.removeEventListener("pointercancel", onUp);
+      resizeHandle.removeEventListener("lostpointercapture", onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp, true);
       try { resizeHandle.releasePointerCapture(ev.pointerId); } catch {}
       try { localStorage.setItem(PREVIEW_H_KEY, String(parseInt(previewBox.style.flex.split(" ")[2] || "0", 10))); } catch {}
     };
     resizeHandle.addEventListener("pointermove", onMove);
     resizeHandle.addEventListener("pointerup", onUp);
     resizeHandle.addEventListener("pointercancel", onUp);
+    resizeHandle.addEventListener("lostpointercapture", onUp);
+    // fallback when the capture is lost mid-drag: the window still sees the move / release
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, true);
   });
   try {
     const savedH = parseInt(localStorage.getItem(PREVIEW_H_KEY) || "", 10);

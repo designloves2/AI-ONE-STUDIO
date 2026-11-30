@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.24.1] — 2026-12-01
+
+### Fixed
+- Prompt Edit (H3 Image Generator and the 8 image tools) kept the LLM settings it read when the tool screen was first opened, so a backend / model changed later in Settings did not show in its "backend settings" and the old value was used. The popup now reads the stored settings again every time it opens (`reloadLLMSettings`, `shared/llmSettingsStore.ts`); unsaved changes of the popup itself are kept (ledger row 111).
+
 ## [0.24.0] — 2026-11-25
 
 ### Added

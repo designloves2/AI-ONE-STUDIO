@@ -20,11 +20,23 @@ function readLLMSettings(): any {
 // what another tool, page or tab saved since (a model or backend that was just changed). So a copy handed out here records
 // the keys assigned to it, and saveLLMSettings() saves only those.
 const dirtyKeys = new WeakMap<object, Set<string>>();
+const targets = new WeakMap<object, any>();
 export function trackLLM<T extends object>(base: T): T {
   const dirty = new Set<string>();
   const p = new Proxy(base, { set(t: any, k, v) { t[k] = v; dirty.add(String(k)); return true; } });
   dirtyKeys.set(p, dirty);
+  targets.set(p, base);
   return p;
+}
+
+/** Re-reads the stored settings into a copy from loadLLMSettings() without marking anything as changed — for a panel that
+ *  stays mounted while another panel (Settings) saves. Keys the copy changed but has not saved yet are kept. */
+export function reloadLLMSettings(p: object) {
+  const t = targets.get(p);
+  if (!t) return;
+  const dirty = dirtyKeys.get(p);
+  const s = readLLMSettings();
+  for (const k of Object.keys(s)) if (!dirty?.has(k)) t[k] = s[k];
 }
 
 export function loadLLMSettings(): any {

@@ -15,6 +15,7 @@ import { OR_MODEL_MISSING } from "./orModelGuard";
 import { saveLLMSettings, loadLLMSettings } from "./llmSettingsStore";
 import { translateLlm } from "./translateConfig";
 import { C, BRAND } from "../identity";
+import { reloadLLMSettings } from "./llmSettingsStore";
 import { createLlmBackendGroup, backendName, type LlmBackendState } from "./llmBackendPanel";
 import { sameOriginSrc } from "./sameOriginImage";
 
@@ -792,6 +793,10 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
 
   function show() {
     ov.style.display = "flex";
+    // Settings may have saved other values since this popup was built: read them again
+    reloadLLMSettings(llm);
+    backendGroup.syncAll();
+    if (llm.gguf_model) { ggufSelText.value = llm.gguf_model; ggufSelVision.value = llm.gguf_model; }
     if (bil) bil.refresh(); else promptTA.value = cfg.getPrompt();
     extraInstrTA.value = llm.extra_instructions || "";
     seedInput.value = String(llm.seed ?? 0);

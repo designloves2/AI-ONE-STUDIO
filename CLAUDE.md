@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.25.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.25.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-01 v0.25.1 (`PORT_LEDGER.md` 행 115, 웹 전용·사용자 요청): 모델·LoRA 목록 자동 갱신 — 화면이 목록을 한 번만 읽던 문제. LoRA 선택 상자는 마우스를 올리거나 포커스하면 다시 읽음(`src/shared/loraList.ts`), 각 도구 설정은 창 포커스·화면 보임·선택 상자 접근 때 `/models`를 비교해 바뀌었을 때만 갱신(`src/shared/modelRefresh.ts`). 새 모델 선택 상자는 `searchableSelect`(자동 연결) 또는 LoRA면 `loraSelect`를 쓸 것. 노드와 다름 — 노드·캔버스 세션에 방식 제안함. 미검증: 도구별 화면, 데스크톱 앱, Music·왼쪽 메뉴 업스케일 칸(미변경).
 - 2026-12-01 v0.25.0 (`PORT_LEDGER.md` 행 114): 노드 v1.61.0 이식 — H3 Image Generator(T2I/R2I) 전용 Prompt Edit(`src/tools/minimax_h3/imagePromptEdit.ts`, T2I/R2I 전환, 모델 형식 고정), R2I 참조를 에셋 라이브러리에서 고르기(`imgRefSource`/`imgAssetRef`, `@토큰` → Generate 때 `<Picture N>` + input 폴더 복사), R2I Write가 참조 그림을 보고 씀(`/tj_studio_one/llm/h3_image_write`, OpenRouter/Connect Custom만). Character Sheet는 그대로. 미검증: 실제 LLM 호출, 에셋 선택 후 @ 목록, 라이브러리 참조로 렌더, Reuse.
 - 2026-12-01 (문서만, `PORT_LEDGER.md` 행 113): 노드도 같은 미리보기 손잡이 수정을 v1.60.1(3f0efda)로 릴리즈. Prompt Edit LLM 동기화 문제는 노드에 원래 없음(노드는 매번 저장값을 읽음).
 - 2026-12-01 v0.24.2 (`PORT_LEDGER.md` 행 112): (1) H3·LTX 2.5 미리보기 크기 조절 손잡이가 진행 상태바 위를 지나가면 놓아도 계속 잡혀 있던 문제 — 포인터 캡처가 풀리거나 버튼이 이미 놓였으면 드래그 종료. (2) 데스크톱 앱 창이 1120px보다 좁으면 화면을 축소(`fit_zoom`, `src-tauri/src/lib.rs`)해서 모바일 화면으로 바뀌지 않음(브라우저는 그대로). 미검증: 실제 렌더 중 드래그, 설치된 앱에서 축소 화면.

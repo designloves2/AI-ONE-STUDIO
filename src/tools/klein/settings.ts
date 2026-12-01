@@ -1,5 +1,6 @@
 // settings.ts — Flux2 Klein Settings 오버레이 (모델 선택 + negative/suffix/저장 폴더).
 // 원본 근거: web/klein/ui_app_settings_klein.js
+import { autoRefreshModels } from "../../shared/modelRefresh";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -68,6 +69,8 @@ export function createSettingsOverlay(state: KleinState, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
   const modelNote = el("div", { style: { fontSize: "10px", color: C.muted, marginTop: "-4px" } });
   modelNote.innerHTML = "Model → <code>models/diffusion_models/</code> · Text Encoder → <code>models/text_encoders/</code> · VAE → <code>models/vae/</code>";
   ov.appendChild(panel([el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [row([modelWrap, teWrap, vaeWrap]), modelNote, refreshBtn])]));

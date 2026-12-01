@@ -1,5 +1,7 @@
 // settings.ts — Krea2 Settings 오버레이 (모델/ControlNet LoRA/Identity LoRA/저장 폴더 등).
 // 원본 근거: web/krea2/ui_app_settings_krea2.js
+import { autoRefreshModels } from "../../shared/modelRefresh";
+import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -70,6 +72,8 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
 
   ov.appendChild(panel([el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [row([modelWrap, teWrap, vaeWrap]), refreshBtn])]));
 
@@ -80,8 +84,8 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
     const opts = ["none", ...(loras || []).filter((n) => n !== "none")];
     if (loras?.length && !opts.includes(state.controlLoraDepth)) state.controlLoraDepth = "none";
     if (loras?.length && !opts.includes(state.controlLoraCanny)) state.controlLoraCanny = "none";
-    const depthSel = searchableSelect(opts, state.controlLoraDepth, (v) => { state.controlLoraDepth = v; ctx.persist(); });
-    const cannySel = searchableSelect(opts, state.controlLoraCanny, (v) => { state.controlLoraCanny = v; ctx.persist(); });
+    const depthSel = loraSelect(opts, state.controlLoraDepth, (v) => { state.controlLoraDepth = v; ctx.persist(); });
+    const cannySel = loraSelect(opts, state.controlLoraCanny, (v) => { state.controlLoraCanny = v; ctx.persist(); });
     cnDepthWrap.appendChild(col([label("Depth Control LoRA"), depthSel.el]));
     cnCannyWrap.appendChild(col([label("Canny Control LoRA"), cannySel.el]));
   }
@@ -100,7 +104,7 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
     idLoraWrap.innerHTML = "";
     const opts = ["none", ...(loras || []).filter((n) => n !== "none")];
     if (loras?.length && !opts.includes(state.identityLora)) state.identityLora = "none";
-    const sel = searchableSelect(opts, state.identityLora, (v) => { state.identityLora = v; ctx.persist(); });
+    const sel = loraSelect(opts, state.identityLora, (v) => { state.identityLora = v; ctx.persist(); });
     idLoraWrap.appendChild(col([label("Identity Edit LoRA"), sel.el]));
   }
   rebuildIdentity([]);

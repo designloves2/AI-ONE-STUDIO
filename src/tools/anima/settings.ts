@@ -1,5 +1,7 @@
 // settings.ts — Anima Settings 오버레이 (모델 5종 + negative + 저장 폴더 + 매뉴얼).
 // 원본 근거: web/anima/ui_app_settings_anima.js
+import { autoRefreshModels } from "../../shared/modelRefresh";
+import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { BRAND as TAB_BRAND } from "../../identity";
 import type { AnimaState } from "./core";
@@ -54,7 +56,7 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
     previewSel = searchableSelect(diff, state.previewModel, (v) => { state.previewModel = v; ctx.persist(); });
     teSel = searchableSelect(te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
     vaeSel = searchableSelect(vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });
-    turboSel = searchableSelect(loras, state.turboLora, (v) => { state.turboLora = v; if (!v || v === "none") state.turboMode = false; ctx.persist(); (ctx as any).refreshTurbo?.(); });
+    turboSel = loraSelect(loras, state.turboLora, (v) => { state.turboLora = v; if (!v || v === "none") state.turboMode = false; ctx.persist(); (ctx as any).refreshTurbo?.(); });
     modelWrap.appendChild(col([label("Diffusion Model — Base 1.0 (anima-base-v1.0.safetensors)"), modelSel.el]));
     previewWrap.appendChild(col([label("Diffusion Model — Preview3 (T2I only)"), previewSel.el]));
     teWrap.appendChild(col([label("Text Encoder (qwen_3_06b_base.safetensors)"), teSel.el]));
@@ -74,6 +76,8 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
   const modelNote = el("div", { style: { fontSize: "10px", color: C.muted, marginTop: "-4px" } });
   modelNote.innerHTML = "Diffusion model / Preview3 → <code>models/diffusion_models/</code> · Text Encoder → <code>models/text_encoders/</code> · VAE → <code>models/vae/</code> · Turbo LoRA → <code>models/loras/</code>";
   ov.appendChild(panel([el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [row([modelWrap, previewWrap]), row([teWrap, vaeWrap]), turboWrap, modelNote, refreshBtn])]));

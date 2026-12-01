@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.25.1] — 2026-12-01
+
+### Fixed
+- Model and LoRA lists no longer stay as they were when the screen opened (web only, user request): a model or LoRA added to a folder while the page / app is open now shows up without a reload. Every LoRA picker re-reads the list from ComfyUI when the pointer reaches it or it gets focus (`src/shared/loraList.ts`, `loraSelect`); each tool's Settings registers its Refresh Models handler and it runs when the window gets focus back, the page becomes visible, or the pointer reaches a model picker, only when the server's list changed (`src/shared/modelRefresh.ts`, `autoRefreshModels`, `pulseModels` in `searchableSelect`; `viewCleanup` in `viewScope.ts`). Ledger row 115.
+
 ## [0.25.0] — 2026-12-01
 
 ### Added

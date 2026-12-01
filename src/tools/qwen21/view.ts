@@ -4,6 +4,7 @@
 // UPSCALE — Faceswap/Angle 없음. Ref to Image와 Edit의 Images 2–10은 MiniMax H3의 압축 그리드
 // (imageSlot)를 그대로 재사용하고, Edit/Inpaint는 마스크 파일 대신 새 드로잉 도구(maskDraw.ts)로
 // 주석을 그려 추가 레퍼런스 이미지로 넣는다.
+import { loraSelect } from "../../shared/loraList";
 import type { Q21State, Q21Mode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
@@ -496,7 +497,7 @@ export function renderQwen21(root: HTMLElement) {
         const trigIn = el("input", { type: "text", placeholder: "trigger word", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px", fontSize: "11px" } }) as HTMLInputElement;
         trigIn.value = l.triggerWord || "";
         trigIn.addEventListener("input", () => { l.triggerWord = trigIn.value; persist(); });
-        const nameSel = searchableSelect(nameOpts, l.name || "none", async (v) => {
+        const nameSel = loraSelect(nameOpts, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();

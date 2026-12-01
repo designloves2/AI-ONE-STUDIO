@@ -1,6 +1,7 @@
 // view.ts — Qwen Image Edit 2511 메인 화면 조립. Klein의 레이아웃(450px 좌측 패널, 180px 프롬프트,
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 그대로 따르되, KV Cache 버튼은 없고
 // 대신 7개 모드(T2I/I2I/EDIT/PAINT/FACESWAP/ANGLE/UPSCALE)와 ANGLE 모드의 3D 카메라 컨트롤을 추가한다.
+import { loraSelect } from "../../shared/loraList";
 import type { QEState, QEMode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
@@ -449,7 +450,7 @@ export function renderQwen2511(root: HTMLElement) {
         const trigIn = el("input", { type: "text", placeholder: "trigger word", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px", fontSize: "11px" } });
         trigIn.value = l.triggerWord || "";
         trigIn.addEventListener("input", () => { l.triggerWord = trigIn.value; persist(); });
-        const nameSel = searchableSelect(nameOpts, l.name || "none", async (v) => {
+        const nameSel = loraSelect(nameOpts, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();
@@ -498,7 +499,7 @@ export function renderQwen2511(root: HTMLElement) {
       const lora = state.bfsLora;
       if (lora) {
         const nameOpts = ["none", ...availableLoras.filter((n) => n !== "none")];
-        const nameSel = searchableSelect(nameOpts, lora.name || "none", (v) => { lora.name = v; persist(); });
+        const nameSel = loraSelect(nameOpts, lora.name || "none", (v) => { lora.name = v; persist(); });
         const strIn = numberField(lora.strength ?? 1, (v) => { lora.strength = v; persist(); }, 0.05);
         const enChk = checkboxRow("on", lora.enabled !== false, (v) => { lora.enabled = v; persist(); });
         const delBtn = iconBtn("✕", "Remove", () => { state.bfsLora = null; persist(); rebuild(); });

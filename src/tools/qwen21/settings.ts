@@ -4,6 +4,8 @@
 // 드롭다운은 파일명 필터링을 하지 않는다(원본 주석: "qwen3vl"/"qwen" 필터링은 실제 버그였다 —
 // 이름을 바꾼 파일을 못 고르는 문제). Model Override / Language 셀렉터는 이 웹앱이 LiteGraph
 // 노드가 아니라서 2511 포팅 때와 동일하게 옮기지 않는다(그 파일에 이미 그 전례가 있다).
+import { autoRefreshModels } from "../../shared/modelRefresh";
+import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -64,7 +66,7 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
     modelSel = searchableSelect(diff, state.model, (v) => { state.model = v; changed({ selected_model: v }); });
     teSel = searchableSelect(te, state.textEncoder, (v) => { state.textEncoder = v; changed({ selected_text_encoder: v }); });
     vaeSel = searchableSelect(vaes, state.vae, (v) => { state.vae = v; changed({ selected_vae: v }); });
-    poseLoraSel = searchableSelect(loras, state.poseLoraModel || "none", (v) => { state.poseLoraModel = v; changed({ pose_lora_model: v }); });
+    poseLoraSel = loraSelect(loras, state.poseLoraModel || "none", (v) => { state.poseLoraModel = v; changed({ pose_lora_model: v }); });
     modelWrap.appendChild(col([label("Diffusion Model (UNETLoader)"), modelSel.el]));
     teWrap.appendChild(col([label("Text Encoder (Qwen3-VL)"), teSel.el]));
     vaeWrap.appendChild(col([label("VAE"), vaeSel.el]));
@@ -83,6 +85,8 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
   const modelNote = el("div", { style: { fontSize: "10px", color: C.muted, marginTop: "-4px" } });
   modelNote.innerHTML = "Model → <code>models/diffusion_models/</code> · Text Encoder → <code>models/text_encoders/</code> · VAE → <code>models/vae/</code>";
   ov.appendChild(panel([el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [row([modelWrap, teWrap, vaeWrap]), modelNote, refreshBtn])]));

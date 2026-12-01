@@ -1,6 +1,8 @@
 // settings.ts — MiniMax H3 Settings 오버레이 (원본: web/minimax/ui_app_settings_minimax.js)
 // 탭: Models · Sampling · Preview · Output. 여기서 정한 값은 매 실행에 재사용되고,
 // 실행마다 바뀌는 값(steps, accel 등)은 좌측 패널에 남아있다 — 원본과 동일한 구분.
+import { autoRefreshModels } from "../../shared/modelRefresh";
+import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { SUBFOLDER } from "./core";
@@ -192,7 +194,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       ])
     );
 
-    const tl = searchableSelect(lor, state.turboLora || "none", (v) => { state.turboLora = v; ctx.persist(); ctx.refreshPlan?.(); });
+    const tl = loraSelect(lor, state.turboLora || "none", (v) => { state.turboLora = v; ctx.persist(); ctx.refreshPlan?.(); });
     const pf = searchableSelect(pdd, state.pddFile || "none", (v) => { state.pddFile = v; ctx.persist(); ctx.refreshPlan?.(); });
     const pfRef = searchableSelect(pdd, state.pddFileReference || "none", (v) => { state.pddFileReference = v; ctx.persist(); ctx.refreshPlan?.(); });
     wrap.appendChild(
@@ -1013,6 +1015,8 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     setTimeout(() => { saveAllBtn.textContent = "💾 Save All"; }, 1500);
   }
 
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshModels());
   async function refreshModels() {
     try {
       modelData = await getModels();

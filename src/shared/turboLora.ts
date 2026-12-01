@@ -6,6 +6,7 @@
 // State keys (every image tool's defaultState): turboLora ("" = none), turboStrength (1), turboMode (false).
 // Anima already had turboLora / turboMode with its own graph handling (8 steps / CFG 1), so it keeps that and only
 // shares the toggle (and turboStrength).
+import { fetchLoraNames, refreshOnApproach } from "./loraList";
 import { getComfyBase } from "./comfyBase";
 
 const BRAND = "#7612DA";
@@ -128,6 +129,8 @@ export function mountTurboSettings(ov: HTMLElement, state: TurboState, ctx: Turb
   }
   fill([]);
   loraNames().then(fill);
+  // a LoRA added to the folder later shows up when the pointer reaches the picker (no reload)
+  refreshOnApproach(sel, () => { fetchLoraNames().then((n) => { const have = new Set(Array.from(sel.options).map((o) => o.value)); if (n.some((x) => !have.has(x)) || have.size > n.length + 2) fill(n); }); });
 
   search.addEventListener("input", () => {
     const q = search.value.toLowerCase().trim();

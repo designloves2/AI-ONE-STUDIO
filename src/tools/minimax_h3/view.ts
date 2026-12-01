@@ -3,6 +3,7 @@
 // 우측 프리뷰/프롬프트 구조였다. 여기서는 그 정사각형 제약을 버리고, 넓어진 가로 폭을
 // 살려 좌측 컨트롤 레일(고정폭, 스크롤) + 우측 프리뷰/프롬프트(넓은 가변폭)로 재배치했다.
 // 백엔드 연결은 다음 단계(§4-2) — 지금은 정적 UI + 로컬 상태 저장까지만 동작한다.
+import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { viewInterval } from "../../shared/viewScope";
 import {
@@ -74,7 +75,7 @@ import { attachPanZoom } from "../../shared/panZoom";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { fetchOrModels } from "../../shared/llmBackendPanel";
 import { SAMPLERS as FULL_SAMPLERS, SCHEDULERS as FULL_SCHEDULERS, withCurrent } from "../../shared/samplerLists";
-import { applyMobileCollapsibleLayout, openFullscreen, button, checkboxRow, clear, col, el, helpDot, iconBtn, label, labelHelp, modeBar, numberField, panel, row, searchableSelect, select, promptDialog, confirmDialog } from "../../shared/ui";
+import { applyMobileCollapsibleLayout, openFullscreen, button, checkboxRow, clear, col, el, helpDot, iconBtn, label, labelHelp, modeBar, numberField, panel, row, select, promptDialog, confirmDialog } from "../../shared/ui";
 import { keepTabAlive } from "../../shared/tabKeepAlive";
 import { takeReuse } from "../../shared/galleryHandoff";
 import { openAudioGalleryPicker } from "../../shared/audioGalleryPicker";
@@ -2471,9 +2472,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       const lopts = ["none", ...availableLoras.filter((x) => x !== "none")];
       return [
         col([label(`Turbo LoRA (Text / First-Last)${isRef ? "" : " ●"}`),
-          searchableSelect(lopts, state.turboLora || "none", (v) => { state.turboLora = v; rememberImgConfig({ turbo_lora: v }); renderLeft(); }).el]),
+          loraSelect(lopts, state.turboLora || "none", (v) => { state.turboLora = v; rememberImgConfig({ turbo_lora: v }); renderLeft(); }).el]),
         col([label(`Turbo LoRA (Reference)${isRef ? " ●" : ""}`),
-          searchableSelect(lopts, state.turboLoraReference || "none", (v) => { state.turboLoraReference = v; rememberImgConfig({ turbo_lora_reference: v }); renderLeft(); }).el]),
+          loraSelect(lopts, state.turboLoraReference || "none", (v) => { state.turboLoraReference = v; rememberImgConfig({ turbo_lora_reference: v }); renderLeft(); }).el]),
         el("div", { text: isRef
             ? "● Reference mode uses the Reference slot; it falls back to the first one when that is unset."
             : "● This mode uses the first slot.",
@@ -2490,7 +2491,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (!availableLoras.length) getModels().then((d) => { availableLoras = d.loras || []; renderLeft(); }).catch(() => {});
       const lopts = ["none", ...availableLoras.filter((x) => x !== "none")];
       return [
-        col([label("SLA turbo LoRA"), searchableSelect(lopts, state.slaTurboLora || "none",
+        col([label("SLA turbo LoRA"), loraSelect(lopts, state.slaTurboLora || "none",
           (v) => { state.slaTurboLora = v; rememberImgConfig({ sla_turbo_lora: v }); renderLeft(); }).el]),
         row([
           col([label("strength"), numberField(state.slaTurboStrength ?? 1.0, (v) => { state.slaTurboStrength = v; rememberImgConfig({ sla_turbo_strength: v }); }, 0.05)]),
@@ -2512,9 +2513,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       const pddOpts = ["none", ...availableLoras.filter((x) => x !== "none")];
       return [
         col([labelHelp(`Turbo LoRA (First-Last / Text)${isRef ? "" : " ●"}`, pddHelp),
-          searchableSelect(pddOpts, state.pddFile || "none", (v) => { state.pddFile = v; rememberImgConfig({ pdd_file: v }); renderLeft(); }).el]),
+          loraSelect(pddOpts, state.pddFile || "none", (v) => { state.pddFile = v; rememberImgConfig({ pdd_file: v }); renderLeft(); }).el]),
         col([label(`Turbo LoRA (Reference)${isRef ? " ●" : ""}`),
-          searchableSelect(pddOpts, state.pddFileReference || "none", (v) => { state.pddFileReference = v; rememberImgConfig({ pdd_file_reference: v }); renderLeft(); }).el]),
+          loraSelect(pddOpts, state.pddFileReference || "none", (v) => { state.pddFileReference = v; rememberImgConfig({ pdd_file_reference: v }); renderLeft(); }).el]),
         row([
           col([label("steps"), (() => {
             return numberField(Number(state.pddNfe) || 8, (v) => { state.pddNfe = String(Math.max(1, Math.round(v))); persist(); syncTurboDependents(); if (hiresOn) { syncSplit(); refreshPlan(); } }, 1);
@@ -2843,7 +2844,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         const del = el("button", { type: "button", text: "✕", title: "Remove", style: { flexShrink: "0", cursor: "pointer", background: "transparent", color: C.err, border: "none", fontSize: "11px", padding: "2px 4px" },
           onclick: () => { ltxL.splice(i, 1); persist(); renderLtxLoras(); } });
         head.append(tog, el("div", { style: { flex: "1" } }), strWrap, del);
-        const sel = searchableSelect(loraOpts, l.name || "none", (v) => { l.name = v; persist(); });
+        const sel = loraSelect(loraOpts, l.name || "none", (v) => { l.name = v; persist(); });
         card.append(head, sel.el);
         ltxLoraWrap.appendChild(card);
       });
@@ -3157,7 +3158,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           onclick: () => { ltxL.splice(i, 1); persist(); renderLtxLoras(); },
         });
         head.append(tog, el("div", { style: { flex: "1" } }), strWrap, del);
-        const sel = searchableSelect(loraOpts, l.name || "none", (v) => { l.name = v; persist(); });
+        const sel = loraSelect(loraOpts, l.name || "none", (v) => { l.name = v; persist(); });
         lcard.append(head, sel.el);
         ltxLoraWrap.appendChild(lcard);
       });
@@ -3389,7 +3390,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (frMode === "pdd") {
         frTurboRow.push(
           label("Turbo LoRA"),
-          searchableSelect(frLoraOpts, state.frPddFile || "none", (v) => { state.frPddFile = v; persist(); renderLeft(); }).el,
+          loraSelect(frLoraOpts, state.frPddFile || "none", (v) => { state.frPddFile = v; persist(); renderLeft(); }).el,
           row([
             col([label("steps"), numberField(Number(state.frPddNfe) || 8, (v) => { state.frPddNfe = String(Math.max(1, Math.round(v))); persist(); renderLeft(); }, 1)]),
             col([label("lora strength"), numberField(state.frPddLoraStrength ?? 1.0, (v) => { state.frPddLoraStrength = v; persist(); }, 0.05)]),
@@ -3398,7 +3399,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       } else if (frMode === "larryvrh") {
         frTurboRow.push(
           label("Turbo LoRA"),
-          searchableSelect(frLoraOpts, state.frTurboLora || "none", (v) => { state.frTurboLora = v; persist(); renderLeft(); }).el,
+          loraSelect(frLoraOpts, state.frTurboLora || "none", (v) => { state.frTurboLora = v; persist(); renderLeft(); }).el,
           row([
             col([label("strength"), numberField(state.frTurboLoraStrength ?? 1.0, (v) => { state.frTurboLoraStrength = v; persist(); }, 0.05)]),
             col([label("turbo steps"), numberField(state.frTurboSteps ?? 4, (v) => { state.frTurboSteps = Math.max(1, Math.round(v)); persist(); renderLeft(); }, 1)]),
@@ -3408,7 +3409,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       } else if (frMode === "lightx2v") {
         frTurboRow.push(
           label("SLA turbo LoRA"),
-          searchableSelect(frLoraOpts, state.frSlaTurboLora || "none", (v) => { state.frSlaTurboLora = v; persist(); renderLeft(); }).el,
+          loraSelect(frLoraOpts, state.frSlaTurboLora || "none", (v) => { state.frSlaTurboLora = v; persist(); renderLeft(); }).el,
           row([
             col([label("strength"), numberField(state.frSlaTurboStrength ?? 1.0, (v) => { state.frSlaTurboStrength = v; persist(); }, 0.05)]),
             col([label("steps"), numberField(state.frSlaTurboSteps ?? 6, (v) => { state.frSlaTurboSteps = Math.max(1, Math.round(v)); persist(); renderLeft(); }, 1)]),
@@ -3466,7 +3467,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           onclick: () => { frL.splice(i, 1); persist(); renderFrLoras(); },
         });
         head.append(tog, el("div", { style: { flex: "1" } }), strWrap, del);
-        const sel = searchableSelect(loraOpts, l.name || "none", (v) => { l.name = v; persist(); });
+        const sel = loraSelect(loraOpts, l.name || "none", (v) => { l.name = v; persist(); });
         lcard.append(head, sel.el);
         frLoraWrap.appendChild(lcard);
       });
@@ -4093,7 +4094,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     leftPanel.appendChild(panel([
       label("Turbo"),
       checkboxRow("Use Turbo LoRA", turboOn, (v) => { state.imgTurboOn = v; rememberImgConfig({ img_turbo_on: v }); renderLeft(); }),
-      turboOn ? row([col([label(`Turbo LoRA (${subMode === "ref2i" ? "Reference" : "Text/First-Last"})`), searchableSelect(["none", ...availableLoras.filter((x) => x !== "none")], (state as any)[turboKey] || "none", (v) => {
+      turboOn ? row([col([label(`Turbo LoRA (${subMode === "ref2i" ? "Reference" : "Text/First-Last"})`), loraSelect(["none", ...availableLoras.filter((x) => x !== "none")], (state as any)[turboKey] || "none", (v) => {
         (state as any)[turboKey] = v;
         rememberImgConfig(subMode === "ref2i" ? { img_turbo_lora_ref2i: v } : { img_turbo_lora_t2i: v });
       }).el])]) : null,
@@ -4245,7 +4246,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         tw.title = "Added to the image prompt while this LoRA is on";
         tw.addEventListener("input", () => { l.triggerWord = tw.value; persist(); });
 
-        const picker = searchableSelect(all, l.name || "none", async (v) => {
+        const picker = loraSelect(all, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v; persist();
           if (v && v !== "none") {
@@ -5177,7 +5178,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         tw.title = "Added to every clip's prompt while this LoRA is on";
         tw.addEventListener("input", () => { l.triggerWord = tw.value; persist(); });
 
-        const picker = searchableSelect(all, l.name || "none", async (v) => {
+        const picker = loraSelect(all, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();
@@ -5384,9 +5385,9 @@ export function renderMinimaxH3(container: HTMLElement) {
             state.ppH3TurboMode, (v) => { state.ppH3TurboMode = v; persist(); renderLeft(); })]));
           if (state.ppH3TurboMode === "pdd") {
             kids.push(col([label(`Turbo LoRA (Basic)${kind === "fl" ? " ●" : ""}`),
-              searchableSelect(loraOptsPp, state.ppH3PddFile || "none", (v) => { state.ppH3PddFile = v; persist(); }).el]));
+              loraSelect(loraOptsPp, state.ppH3PddFile || "none", (v) => { state.ppH3PddFile = v; persist(); }).el]));
             kids.push(col([label(`Turbo LoRA (Reference)${kind === "ref" ? " ●" : ""}`),
-              searchableSelect(loraOptsPp, state.ppH3PddFileReference || "none", (v) => { state.ppH3PddFileReference = v; persist(); }).el]));
+              loraSelect(loraOptsPp, state.ppH3PddFileReference || "none", (v) => { state.ppH3PddFileReference = v; persist(); }).el]));
             kids.push(col([label("lora strength"), numberField(state.ppH3PddStrength ?? 1.0, (v) => { state.ppH3PddStrength = v; persist(); }, 0.05)]));
           }
           {

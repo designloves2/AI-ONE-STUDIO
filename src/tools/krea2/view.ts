@@ -2,6 +2,7 @@
 // MiniMax H3(view.ts)의 레이아웃 패턴(subBar/leftPanel/rightPanel/promptWrap/statusWrap +
 // 외부 큐 배너)을 따르되, Krea2는 단발성(single-shot) 생성이라 릴레이 루프가 없다.
 // 상태 필드/그래프는 원본 web/krea2/*.js 와 1:1로 맞춘다 (core.ts/graphBuilder.ts 주석 참고).
+import { loraSelect } from "../../shared/loraList";
 import type { Krea2State } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
@@ -458,7 +459,7 @@ export function renderKrea2(root: HTMLElement) {
         trigIn.value = l.triggerWord || "";
         trigIn.addEventListener("input", () => { l.triggerWord = trigIn.value; persist(); });
         // 원본 ui_t2i_krea2.js: LoRA 선택도 검색 가능한 드롭다운(loraSelect) + 트리거워드 자동 조회.
-        const nameSel = searchableSelect(nameOpts, l.name || "none", async (v) => {
+        const nameSel = loraSelect(nameOpts, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();

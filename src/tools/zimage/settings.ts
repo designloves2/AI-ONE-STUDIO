@@ -1,6 +1,7 @@
 // settings.ts — Z-Image Settings 오버레이 (모델 선택 + negative/suffix/저장 폴더).
 // 원본 근거: web/zimage/ui_app_settings.js — Krea2와 달리 ControlNet/Identity LoRA 슬롯이 없다
 // (그건 각각 CONTROLNET/FACE REDRAW 모드 좌측 패널에 있음 — Phase 2에서 이식 예정).
+import { autoRefreshModels } from "../../shared/modelRefresh";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -69,6 +70,8 @@ export function createSettingsOverlay(state: ZImageState, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
   ov.appendChild(panel([el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [row([modelWrap, teWrap, vaeWrap]), refreshBtn])]));
 
   const negTA = el("textarea", { placeholder: "Negative prompt…", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "7px", fontSize: "12px", fontFamily: "inherit", resize: "vertical", outline: "none", minHeight: "60px" } });

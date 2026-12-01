@@ -1,6 +1,7 @@
 // view.ts — Anima 메인 화면 조립. Z-Image의 레이아웃(450px 좌측 패널, 180px 프롬프트,
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 그대로 따르되, Anima 고유의 4모드
 // (T2I/Inpainting/Any Control/Depth Control)와 TURBO 토글(Steps/CFG 자동 전환)을 반영한다.
+import { loraSelect } from "../../shared/loraList";
 import type { AnimaState, AnimaMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
@@ -530,7 +531,7 @@ export function renderAnima(root: HTMLElement) {
         const trigIn = el("input", { type: "text", placeholder: "trigger word", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "6px", fontSize: "12px", fontFamily: "inherit", outline: "none" } }) as HTMLInputElement;
         trigIn.value = l.triggerWord || "";
         trigIn.addEventListener("input", () => { l.triggerWord = trigIn.value; persist(); });
-        const nameSel = searchableSelect(nameOpts, l.name || "none", async (v) => {
+        const nameSel = loraSelect(nameOpts, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();

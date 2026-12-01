@@ -3,6 +3,7 @@
 // DifferentialDiffusion 기반 Inpaint/Outpaint)을 반영한다. Klein/Qwen2511과 달리 Faceswap/Angle는
 // 원본에 없으므로 이식하지 않는다. Templates/Prompt-Expand는 원본에도 있고(pool="sdxl") 이 사이트
 // 초기 포팅 때 빠졌던 것 — SPEC_PROMPT_TEMPLATE_SYNC.md 계기로 추가.
+import { loraSelect } from "../../shared/loraList";
 import type { SDXLState, SDXLMode, UpscaleMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
@@ -415,7 +416,7 @@ export function renderSDXL(root: HTMLElement) {
         const trigIn = el("input", { type: "text", placeholder: "trigger word", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px", fontSize: "11px" } });
         trigIn.value = l.triggerWord || "";
         trigIn.addEventListener("input", () => { l.triggerWord = trigIn.value; persist(); });
-        const nameSel = searchableSelect(nameOpts, l.name || "none", async (v) => {
+        const nameSel = loraSelect(nameOpts, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();

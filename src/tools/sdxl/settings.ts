@@ -1,6 +1,7 @@
 // settings.ts — SDXL Settings 오버레이. 원본 근거: web/sdxl/ui_app_settings_sdxl.js.
 // Checkpoint 모드(단일 ckpt)와 Separate 모드(UNet+DualCLIP+VAE)를 토글하고, 두 모드 모두에서
 // 공용으로 Refiner Checkpoint를 선택할 수 있다 — Klein/Qwen2511에는 없는 SDXL 고유 UI.
+import { autoRefreshModels } from "../../shared/modelRefresh";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -121,6 +122,8 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
   ov.appendChild(refreshBtn);
 
   // ── Refiner step fraction ─────────────────────────────────────────────────

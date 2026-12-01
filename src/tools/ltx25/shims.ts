@@ -1,9 +1,10 @@
 // shims.ts — the few helpers the node's one_node_ltx25.js takes from ComfyUI-side modules that have no web twin as such.
-import { searchableSelect, openFullscreen } from "../../shared/ui";
+import { openFullscreen } from "../../shared/ui";
+import { loraSelect as liveLoraSelect } from "../../shared/loraList";
 
 /** The node's loraSelect(options, value, onChange): a searchable dropdown element. */
 export function loraSelect(options: string[], value: string, onChange: (v: string) => void): HTMLElement {
-  return searchableSelect(options, value, onChange).el;
+  return liveLoraSelect(options, value, onChange).el;   // re-reads the LoRA folder on approach
 }
 
 /** Full-screen video player overlay (the web's own). */

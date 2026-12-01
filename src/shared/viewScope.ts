@@ -20,6 +20,11 @@ export function viewListener(target: Document | Window, type: string, fn: (e: an
   cleanups.push(() => target.removeEventListener(type, fn, opts));
 }
 
+/** Runs `fn` when the current screen is replaced. */
+export function viewCleanup(fn: () => void): void {
+  cleanups.push(fn);
+}
+
 /** Called by the router before it draws another screen. */
 export function disposeView(): void {
   while (cleanups.length) {

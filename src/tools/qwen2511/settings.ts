@@ -2,6 +2,8 @@
 // 원본 근거: web/qwen2511/ui_app_settings_qe.js — Lightning LoRA(4-step 속도 부스트, ON 전환 시
 // Steps=8/CFG=1로 자동 세팅) + Camera Angle LoRA(ANGLE 모드 전용) 섹션이 Klein/Z-Image에는 없는
 // Qwen 2511 고유 기능이다.
+import { autoRefreshModels } from "../../shared/modelRefresh";
+import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -35,7 +37,7 @@ function simpleLoraRow(
   const wrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
   const lora = getLora();
   const opts = ["none", ...availableLoras()];
-  const sel = searchableSelect(opts, lora.name || "none", (v) => { lora.name = v; setLora(lora); persist(); });
+  const sel = loraSelect(opts, lora.name || "none", (v) => { lora.name = v; setLora(lora); persist(); });
   const strIn = el("input", { type: "number", step: "0.05", min: "0", max: "2", style: { width: "60px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "4px", fontSize: "12px", fontFamily: "inherit", outline: "none" } }) as HTMLInputElement;
   strIn.value = String(lora.strength ?? 1);
   strIn.addEventListener("input", () => { const v = parseFloat(strIn.value); lora.strength = isNaN(v) ? 1 : v; setLora(lora); persist(); });
@@ -117,6 +119,8 @@ export function createSettingsOverlay(state: QEState, ctx: SettingsCtx) {
       refreshBtn.textContent = "↻ Refresh Models";
     }
   });
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshBtn.click());
   const modelNote = el("div", { style: { fontSize: "10px", color: C.muted, marginTop: "-4px" } });
   modelNote.innerHTML = "Model → <code>models/diffusion_models/</code> · Text Encoder → <code>models/text_encoders/</code> · VAE → <code>models/vae/</code>";
   ov.appendChild(panel([el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [row([modelWrap, teWrap, vaeWrap]), modelNote, refreshBtn])]));

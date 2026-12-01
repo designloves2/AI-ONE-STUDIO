@@ -2,6 +2,7 @@
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 따르되, Moss 고유의 5모드(T2I / R2I (bboxes) / I2I [Basic·Depth] / EDIT / INPAINT)를
 // 반영한다. 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/moss/one_node_moss.js (node f730ee9, ca925eb, 680f142).
 // 노드 전용(Prompt/pipe Override, prompt/settings 출력, ModelPreviewOverrideKJ 라이브 프리뷰, 1310x1034 크기)은 옮기지 않는다.
+import { loraSelect } from "../../shared/loraList";
 import type { MossState, MossMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
@@ -9,7 +10,7 @@ import {
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed,
 } from "./core";
 import { createTurboToggle, applyTurboTemp } from "../../shared/turboLora";
-import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
+import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -595,7 +596,7 @@ export function renderMoss(root: HTMLElement) {
         const trigIn = el("input", { type: "text", placeholder: "trigger word", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "6px", fontSize: "12px", fontFamily: "inherit", outline: "none" } }) as HTMLInputElement;
         trigIn.value = l.triggerWord || "";
         trigIn.addEventListener("input", () => { l.triggerWord = trigIn.value; persist(); });
-        const nameSel = searchableSelect(nameOpts, l.name || "none", async (v) => {
+        const nameSel = loraSelect(nameOpts, l.name || "none", async (v) => {
           const prev = l.name;
           l.name = v;
           persist();

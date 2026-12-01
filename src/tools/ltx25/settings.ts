@@ -3,6 +3,8 @@
 // ui_app_settings_ltx25.js — Settings overlay for LTX 2.5 ONE STUDIO (TJ)
 // Tabs: Models · Sampling · Preview · Output. Everything here is set once and reused
 // by every clip; per-run choices live in the node's left panel instead.
+import { autoRefreshModels, pulseModels } from "../../shared/modelRefresh";
+import { loraSelect } from "../../shared/loraList";
 import { C, BRAND, el, clear, SUBFOLDER } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { panel, label, button, numberField, row, col } from "./uiCommon";
@@ -17,6 +19,8 @@ const fetch = (u: any, o?: any) => window.fetch(typeof u === "string" && u.start
 
 function searchableSelect(options, value, onChange) {
   const wrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } });
+  wrap.addEventListener("pointerenter", () => pulseModels());   // re-read the model folders on approach
+  wrap.addEventListener("focusin", () => pulseModels());
   const search = el("input", { type: "text", placeholder: "Search…", style: {
     width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text,
     border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px 7px",
@@ -170,7 +174,7 @@ export function createSettingsOverlay(state, ctx) {
     // The distilled LoRA is only needed on a non-distilled model; the usual setup runs a distilled
     // UNET, so it stays off until switched on here.
     const loraNames = ["none", ...(modelData.loras || []).filter(x => x !== "none")];
-    const dlLora = searchableSelect(loraNames, state.distilledLora || "none", v => { state.distilledLora = v === "none" ? "" : v; ctx.persist(); });
+    const dlLora = loraSelect(loraNames, state.distilledLora || "none", v => { state.distilledLora = v === "none" ? "" : v; ctx.persist(); });
     wrap.appendChild(panel([
       label("Distilled LoRA — only for a non-distilled model"),
       checkbox("Apply the distilled LoRA", state.distilledLoraOn, v => { state.distilledLoraOn = v; ctx.persist(); }),
@@ -766,6 +770,8 @@ export function createSettingsOverlay(state, ctx) {
     setTimeout(() => { saveAllBtn.textContent = "💾 Save All"; }, 1500);
   }
 
+  // re-read the model folders automatically (window focus, reaching a picker) — no click needed
+  autoRefreshModels(getModels, () => refreshModels());
   async function refreshModels() {
     try {
       modelData = await getModels();

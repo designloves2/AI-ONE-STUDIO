@@ -14,7 +14,7 @@ const P = "Q21";
 function saveNode(link: any, state: Q21State) {
   const folder = state.saveSubfolder || SUBFOLDER;
   if (state.outputMode === "preview") return { class_type: "PreviewImage", inputs: { images: link } };
-  return { class_type: "SaveImage", inputs: { images: link, filename_prefix: `${folder}/Q21` } };
+  return { class_type: "SaveImage", inputs: { images: link, filename_prefix: (state as any)._seqName ? `${folder}/${(state as any)._seqName}` : `${folder}/Q21` } };   // Folder Sequence: own file name
 }
 
 function buildPromptText(state: Q21State, mode: string): string {
@@ -191,7 +191,16 @@ export function buildEditGraph(state: Q21State): Record<string, any> {
   // annotation instead of their actual second upload). User: "이미지 1 + Draw annotation =
   // 합쳐서 이미지 1이어야되... Draw annotation이 2번이 아니야."
   g[`${P}:loadImg1`] = { class_type: "LoadImage", inputs: { image: state.editAnnotImage || state.editImage1 } };
-  const imageLinks: any[] = [resizeToMp(g, `${P}:loadImg1Mp`, [`${P}:loadImg1`, 0], state.refMaxMegapixels)];
+  // Folder Sequence (state._seqSize = { w, h, origW, origH }): the output keeps Image 1's own size — Image 1 is only
+  // scaled down when it is over the long-edge Limit, the encoder runs at resolution 0 (= each image's own size,
+  // rounded to 32) and the decoded image is scaled back to the exact w x h at the end.
+  const seq = (state as any)._seqSize as { w: number; h: number; origW: number; origH: number } | undefined;
+  let img1: any = [`${P}:loadImg1`, 0];
+  if (seq && (seq.w !== seq.origW || seq.h !== seq.origH)) {
+    g[`${P}:seqLimit`] = { class_type: "ImageScale", inputs: { image: img1, upscale_method: "lanczos", width: seq.w, height: seq.h, crop: "disabled" } };
+    img1 = [`${P}:seqLimit`, 0];
+  }
+  const imageLinks: any[] = [seq ? img1 : resizeToMp(g, `${P}:loadImg1Mp`, img1, state.refMaxMegapixels)];
 
   if (state.editImage2) {
     g[`${P}:loadImg2`] = { class_type: "LoadImage", inputs: { image: state.editImage2 } };
@@ -206,9 +215,13 @@ export function buildEditGraph(state: Q21State): Record<string, any> {
     imageLinks.push(resizeToMp(g, `${P}:editRefMp${i}`, [id, 0], state.refMaxMegapixels));
   });
 
-  const { posLink, negLink, latentLink } = addConditioning(g, clipLink, vaeLink, promptText, state.negativePrompt || "", state.width || 1024, imageLinks.slice(0, 10));
+  const { posLink, negLink, latentLink } = addConditioning(g, clipLink, vaeLink, promptText, state.negativePrompt || "", seq ? 0 : (state.width || 1024), imageLinks.slice(0, 10));
   addKSampler(g, modelLink, latentLink, state, 1.0, posLink, negLink);
   addDecodeAndSave(g, vaeLink, state);
+  if (seq && (seq.w % 32 || seq.h % 32)) {
+    g[`${P}:seqExact`] = { class_type: "ImageScale", inputs: { image: [`${P}:decode`, 0], upscale_method: "lanczos", width: seq.w, height: seq.h, crop: "disabled" } };
+    g[`${P}:save`] = saveNode([`${P}:seqExact`, 0], state);
+  }
   return g;
 }
 

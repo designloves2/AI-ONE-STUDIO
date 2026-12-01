@@ -27,8 +27,9 @@ export const IMAGE_GALLERY_TOOLS: GalleryToolDef[] = [
   { id: "zimage", label: "Z-Image", api: "/z_image_turbo", subfolder: "one_z-image" },
   { id: "klein", label: "Flux2 Klein", api: "/flux_klein", subfolder: "one_flux2-klein" },
   { id: "qwen2511", label: "Qwen Image 2511", api: "/qwen2511_one", subfolder: "one_qwen2511" },
-  { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "qwen21-one-tj" },
+  { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "one_qwen21" },
   { id: "sdxl", label: "SDXL", api: "/sdxl_one", subfolder: "one_sdxl" },
+  { id: "anima", label: "Anima", api: "/anima_one", subfolder: "one_anima" },
   { id: "moss", label: "Moss Image", api: "/moss_one", subfolder: "one_moss" },
   // MiniMax H3's Image Generator stills. Listed by H3's own /images route, which leaves out the clips' extracted last frames
   // (<folder>/frames) — those get their own tab right after it, so the image tab only shows what the Image Generator made and
@@ -37,10 +38,37 @@ export const IMAGE_GALLERY_TOOLS: GalleryToolDef[] = [
   { id: "minimaxh3f", label: "H3 Frames", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images", scope: "frames" },
 ];
 
+// Each per-tool tab reads the folder set in that tool's ⚙ Settings (save_subfolder; H3 images: img_save_subfolder,
+// then save_subfolder), and the default in the list only when nothing is set (node ui_image_gallery_picker.js
+// resolveToolSubfolders). Vertex has no folder setting and keeps its fixed folder. Kept per tool id so the Asset
+// Library import's own tab list uses the same folders.
+const liveFolders: Record<string, string> = {};
+const NO_CONFIG = new Set(["input", "output", "vertex"]);
+let foldersAt = 0;
+let foldersPending: Promise<void> | null = null;
+export function resolveToolSubfolders(): Promise<void> {
+  if (Date.now() - foldersAt < 3000) return Promise.resolve();
+  if (foldersPending) return foldersPending;
+  const cfgCache: Record<string, Promise<any>> = {};
+  const clean = (v: any) => String(v || "").trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  foldersPending = Promise.all(IMAGE_GALLERY_TOOLS.filter((t) => !NO_CONFIG.has(t.id)).map(async (t) => {
+    try {
+      cfgCache[t.api] ??= fetch(`${getComfyBase()}${t.api}/config`, { credentials: "include" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      const cfg = await cfgCache[t.api];
+      const set = t.api === "/minimax_h3_one" ? (clean(cfg.img_save_subfolder) || clean(cfg.save_subfolder)) : clean(cfg.save_subfolder);
+      if (set) liveFolders[t.id] = set; else delete liveFolders[t.id];
+    } catch { delete liveFolders[t.id]; }
+  })).then(() => { foldersAt = Date.now(); foldersPending = null; });
+  return foldersPending;
+}
+function liveSub(tool: { id?: string; subfolder: string }): string {
+  return (tool.id && liveFolders[tool.id]) || tool.subfolder;
+}
+
 // One page of a per-tool gallery (not INPUT / OUTPUT): the tool's own list route (default the generic /gallery),
 // optionally limited to a scope (H3 Frames).
-export function toolGalleryUrl(tool: { api: string; subfolder: string; route?: string; scope?: string }, offset: number, limit: number): string {
-  return `${tool.api}/${tool.route || "gallery"}?offset=${offset}&limit=${limit}&subfolder=${encodeURIComponent(tool.subfolder)}${tool.scope ? `&scope=${tool.scope}` : ""}`;
+export function toolGalleryUrl(tool: { id?: string; api: string; subfolder: string; route?: string; scope?: string }, offset: number, limit: number): string {
+  return `${tool.api}/${tool.route || "gallery"}?offset=${offset}&limit=${limit}&subfolder=${encodeURIComponent(liveSub(tool))}${tool.scope ? `&scope=${tool.scope}` : ""}`;
 }
 
 // A pseudo tool for ComfyUI's own input/ directory — not one of the 5 galleries above. Backed
@@ -115,6 +143,7 @@ async function fetchGallery(tool: GalleryToolDef, offset: number, limit: number,
   if (tool.id === INPUT_TOOL.id) return fetchRootGallery("input", offset, limit, folder);
   if (tool.id === OUTPUT_TOOL.id) return fetchRootGallery("output", offset, limit, folder);
   try {
+    await resolveToolSubfolders();
     const r = await fetch(`${BASE}${toolGalleryUrl(tool, offset, limit)}`, { credentials: "include" });
     if (!r.ok) throw new Error(String(r.status));
     return await r.json();
@@ -164,7 +193,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   const cacheBtn = createCacheButton(() => (
     activeTool.id === INPUT_TOOL.id ? { root: "input" as const, subfolder: activeFolder, recursive: false }
     : activeTool.id === OUTPUT_TOOL.id ? { root: "output" as const, subfolder: activeFolder, recursive: false }
-    : { root: "output" as const, subfolder: activeTool.subfolder, recursive: true }
+    : { root: "output" as const, subfolder: liveSub(activeTool), recursive: true }
   ), () => reloadGrid());
   topRow.appendChild(cacheBtn);
   const revealBtn = el("button", { type: "button", text: "👁 Show", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: `1px solid ${C.border}`, background: "#2a2a3a", color: "#fff" } }) as HTMLButtonElement;

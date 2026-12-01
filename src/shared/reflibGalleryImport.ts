@@ -9,7 +9,7 @@ import { C } from "./reflibDom";
 import { getComfyBase } from "./comfyBase";
 import { applyThumb, createCacheButton } from "./thumbCache";
 import { mediaKey, isBlurred, attachSensitiveToggle, wireRevealButton } from "./sensitiveMedia";
-import { toolGalleryUrl } from "./imageGalleryPicker";
+import { toolGalleryUrl, resolveToolSubfolders } from "./imageGalleryPicker";
 const API = "/minimax_h3_one";
 // The node's IMAGE_GALLERY_TOOLS list (INPUT / OUTPUT first, then each image tool) — web's own export of that name
 // omits the input/output/anima/minimaxh3 entries, so the full list lives here.
@@ -20,7 +20,7 @@ const IMAGE_GALLERY_TOOLS = [
   { id: "zimage", label: "Z-Image", api: "/z_image_turbo", subfolder: "one_z-image" },
   { id: "klein", label: "Flux2 Klein", api: "/flux_klein", subfolder: "one_flux2-klein" },
   { id: "qwen2511", label: "Qwen Image 2511", api: "/qwen2511_one", subfolder: "one_qwen2511" },
-  { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "qwen21-one-tj" },
+  { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "one_qwen21" },
   { id: "sdxl", label: "SDXL", api: "/sdxl_one", subfolder: "one_sdxl" },
   { id: "anima", label: "Anima", api: "/anima_one", subfolder: "one_anima" },
   { id: "moss", label: "Moss Image", api: "/moss_one", subfolder: "one_moss" },
@@ -60,6 +60,7 @@ async function fetchPage(tab, offset, folder, musicSub) {
   try {
     const sf = encodeURIComponent(folder || "");
     if (tab.kind === "image") {
+      if (!tab.input && !tab.output) await resolveToolSubfolders();   // the folder set in that tool's Settings
       const url = tab.input ? `${tab.api}/input_gallery?offset=${offset}&limit=${PAGE}&subfolder=${sf}`
         : tab.output ? `${tab.api}/output_gallery?offset=${offset}&limit=${PAGE}&subfolder=${sf}`
         : toolGalleryUrl(tab, offset, PAGE);

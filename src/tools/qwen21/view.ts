@@ -4,6 +4,8 @@
 // UPSCALE — Faceswap/Angle 없음. Ref to Image와 Edit의 Images 2–10은 MiniMax H3의 압축 그리드
 // (imageSlot)를 그대로 재사용하고, Edit/Inpaint는 마스크 파일 대신 새 드로잉 도구(maskDraw.ts)로
 // 주석을 그려 추가 레퍼런스 이미지로 넣는다.
+import { mountFolderSequence } from "../../shared/folderSequence";
+import { mountPreviewBg } from "../../shared/previewBg";
 import { loraSelect } from "../../shared/loraList";
 import type { Q21State, Q21Mode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -133,6 +135,14 @@ export function renderQwen21(root: HTMLElement) {
   const spinnerEl = el("div", { style: { width: "44px", height: "44px", border: `3px solid ${C.border}`, borderTop: `3px solid ${BRAND}`, borderRadius: "50%", animation: "q21v1-spin 0.8s linear infinite" } });
   loadingOv.append(spinnerEl, el("div", { text: "Generating…", style: { color: C.text, fontSize: "12px" } }));
   previewBox.append(placeholderTxt, resultImg, zoomLockBtn, clearBtn, loadingOv);
+  // EDIT: preview background box left of the ✕ / 🔓 buttons (colours / checkerboard) to check a transparent result (shared/previewBg.ts)
+  const bgBtn: any = (mountPreviewBg as any)(previewBox, state, { persist: () => persist(), right: "58px" });
+  previewBox.appendChild(bgBtn);
+  function syncPreviewBg() {
+    const on = state.mode === "edit";
+    bgBtn.style.display = on ? "block" : "none";
+    if (on) bgBtn._apply(); else { previewBox.style.backgroundImage = ""; previewBox.style.background = "#000"; }
+  }
   rightPanel.appendChild(previewBox);
 
   // ── Zoom / Pan ──────────────────────────────────────────────────────────
@@ -216,6 +226,7 @@ export function renderQwen21(root: HTMLElement) {
   type ModeResult = { filename: string; subfolder: string; type: string };
   const modeResults: Partial<Record<string, ModeResult>> = {};
   function restorePreviewForMode() {
+    syncPreviewBg();
     hideStepBar(previewBox);
     if (compareViewEl) { compareViewEl.remove(); compareViewEl = null; }
     const mr = modeResults[resultKey()];
@@ -815,6 +826,24 @@ export function renderQwen21(root: HTMLElement) {
       ]));
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
+      // 📁 Folder Sequence: every image of a folder goes into Image 1 in turn, prompt fixed, own size.
+      // The image is already uploaded to input/tj_folder_seq/ by the shared module and deleted after the run, so
+      // Image 1 (and its annotation) is put back to what it was afterwards.
+      mountFolderSequence(leftScroll, state, { persist, isBusy: () => samplingActive, runOne: async (image: string, { baseName, width, height, target }: any) => {
+        const keep = { img: state.editImage1, annot: state.editAnnotImage, strokes: state.editAnnotStrokes, size: state.editSizeSource };
+        state.editImage1 = image; state.editAnnotImage = null; state.editAnnotStrokes = []; state.editSizeSource = "img1";
+        (state as any)._seqName = baseName.replace(/[\/:*?"<>|]/g, "_");
+        (state as any)._seqSize = { w: target.w, h: target.h, origW: width, origH: height };
+        (card1 as any)._setFilename?.(image);
+        seqRun = true; seqErr = null; seqOk = false;
+        try { await generate(); }
+        finally {
+          seqRun = false; delete (state as any)._seqName; delete (state as any)._seqSize;
+          state.editImage1 = keep.img; state.editAnnotImage = keep.annot; state.editAnnotStrokes = keep.strokes; state.editSizeSource = keep.size;
+          persist(); (card1 as any)._setFilename?.(keep.annot || keep.img);
+        }
+        if (!seqOk) throw new Error(seqErr || warnTag.textContent || statusText.textContent || "failed");
+      } });
     } else if (state.mode === "inpaint") {
       const subRow = row([
         button("Inpaint", () => { state.paintSubMode = "inpaint"; persist(); renderLeftPanel(); refreshPromptBox(); restorePreviewForMode(); renderSendTo(); }, state.paintSubMode === "inpaint" ? "primary" : "default"),
@@ -1069,6 +1098,10 @@ export function renderQwen21(root: HTMLElement) {
   startQueuePolling();
 
   // ── Generate / Stop ────────────────────────────────────────────────────
+  // Folder Sequence (shared/folderSequence.ts) runs this same Generate once per image: while seqRun is set,
+  // Auto Enhance is skipped (the prompt stays fixed), errors are handed back (seqErr; the web shows them in the
+  // status line instead of alert) and the result is saved under the image's own file name (state._seqName).
+  let seqRun = false, seqErr: string | null = null, seqOk = false;
   async function generate() {
     if (samplingActive) return;
     if (!state.model || state.model === "none") { warnTag.textContent = "⚙ Set Model / Text Encoder / VAE in Settings"; return; }
@@ -1114,7 +1147,7 @@ export function renderQwen21(root: HTMLElement) {
     externalQueueBanner.style.display = "none";
     loadingOv.style.display = "flex";
 
-    if (state.autoEnhance && getModePrompt(state, state.mode).trim()) {
+    if (state.autoEnhance && !seqRun && getModePrompt(state, state.mode).trim()) {
       statusText.textContent = "Enhancing…";
       try {
         const enhanced = await promptExpandOv.enhance(getModePrompt(state, state.mode));
@@ -1165,7 +1198,9 @@ export function renderQwen21(root: HTMLElement) {
       }
       statusText.textContent = "Done";
       progressInner.style.width = "100%";
+      if (out) seqOk = true; else seqErr = "no image in the result";
     } catch (e: any) {
+      seqErr = e?.message === "cancelled" ? "cancelled" : String(e?.message || e);
       statusText.textContent = `Error: ${e.message || e}`;
       restorePreviewForMode();
     } finally {

@@ -1,6 +1,6 @@
 // core.ts — QWEN IMAGE 2.1 ONE STUDIO 상수/상태/헬퍼.
 // 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/qwen21/core_qwen21.js + web/one_node_qwen21.js.
-// 백엔드 nodes.py의 SUBFOLDER("qwen21-one-tj")/API 접두사("/qwenimage21_one")와 반드시 일치해야 한다.
+// 백엔드 nodes.py의 SUBFOLDER("one_qwen21")/API 접두사("/qwenimage21_one")와 반드시 일치해야 한다.
 // 2511과 달리 Faceswap/Angle 모드가 없고, Model Sampling은 ModelSamplingFlux(max_shift/base_shift)를
 // 쓰며, QwenImage21Cache/PathchSageAttentionKJ 토글이 있다. Model Override(node input socket)와
 // Language 셀렉터는 이 웹앱이 LiteGraph 노드가 아니므로 2511 포팅 때와 동일하게 이식하지 않는다
@@ -8,7 +8,7 @@
 export { C, BRAND } from "../../identity";
 export { el, clear } from "../../shared/ui";
 
-export const SUBFOLDER = "qwen21-one-tj";
+export const SUBFOLDER = "one_qwen21";
 export const API = "/qwenimage21_one";
 export const LS_KEY = "qwenimage21_one_tj_state_v1";
 
@@ -105,6 +105,9 @@ export interface Q21State {
 
   // Edit
   editImage1: string | null;
+  folderSeqOn: boolean;
+  folderSeqLimit: number;
+  previewBg: string;
   editImage2: string | null;
   editRefImages: RefImage[];
   editAnnotImage: string | null;
@@ -281,6 +284,9 @@ export function defaultState(saved: Partial<Q21State> = {}): Q21State {
     refDenoise: saved.refDenoise ?? 1.0,
 
     editImage1: saved.editImage1 || null,
+    folderSeqOn: !!saved.folderSeqOn,   // EDIT: 📁 Folder Sequence section open
+    folderSeqLimit: (saved.folderSeqLimit ?? 0) > 0 ? saved.folderSeqLimit! : 2048,   // long edge limit (px)
+    previewBg: typeof saved.previewBg === "string" ? saved.previewBg : "",   // preview background: "" (default) | "checker" | #rrggbb
     editImage2: saved.editImage2 || null,
     editRefImages: Array.isArray(saved.editRefImages) ? saved.editRefImages : [],
     editAnnotImage: saved.editAnnotImage || null,

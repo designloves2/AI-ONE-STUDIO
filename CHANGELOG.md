@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.26.0] — 2026-12-02
+
+### Added
+- Qwen Image 2.1 EDIT: 📁 Folder Sequence — runs every image of a folder through Image 1 one at a time with the same prompt, at its own size (scaled down only over the long-edge Limit), saved under the image's file name; Start at, Stop, Skipped list. Preview background box (colours, checkerboard, colour picker) to check transparent results. Port of the node's folder_sequence.js / preview_bg.js (`src/shared/folderSequence.ts`, `src/shared/previewBg.ts`; ledger row 116).
+
+### Changed
+- Image from gallery and the Asset Library gallery import read each tool's Settings output folder (`save_subfolder`; H3 `img_save_subfolder` first), the default only when it is empty. Image from gallery gets an Anima tab (node v1.62.0, row 118). Default folders renamed to the `one_*` names (Qwen 2.1 `one_qwen21`, Anima `one_anima`, Moss `one_moss`). Ledger row 117.
+
 ## [0.25.1] — 2026-12-01
 
 ### Fixed

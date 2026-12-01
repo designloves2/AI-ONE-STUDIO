@@ -1,10 +1,10 @@
 // core.ts — Anima ONE STUDIO 상수/상태/헬퍼.
 // 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/anima/core_anima.js + one_node_anima.js — 1:1 이식.
-// 백엔드 nodes.py의 SUBFOLDER("anima-one-tj")/API 접두사("/anima_one")와 반드시 일치해야 한다.
+// 백엔드 nodes.py의 SUBFOLDER("one_anima")/API 접두사("/anima_one")와 반드시 일치해야 한다.
 export { C, BRAND } from "../../identity";
 export { el, clear } from "../../shared/ui";
 
-export const SUBFOLDER = "anima-one-tj";
+export const SUBFOLDER = "one_anima";
 export const API = "/anima_one";
 export const LORA_UI_CAP = 3;
 export const LS_KEY = "anima_one_state_v1";

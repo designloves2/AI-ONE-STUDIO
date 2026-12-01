@@ -4,7 +4,7 @@
 export { C, BRAND } from "../../identity";
 export { el, clear } from "../../shared/ui";
 
-export const SUBFOLDER = "moss-image-one-tj";
+export const SUBFOLDER = "one_moss";
 export const API = "/moss_one";
 export const LORA_UI_CAP = 3;
 export const LS_KEY = "moss_image_one_state_v1";

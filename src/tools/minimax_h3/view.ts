@@ -126,9 +126,8 @@ import {
   type PromptSetData,
 } from "./api";
 import { comfyApi, queuePrompt } from "./comfyClient";
-import { createPromptEditPopup } from "../../shared/promptEditPopup";
-import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore";
-import { openImageGalleryPicker, INPUT_TOOL_ID } from "../../shared/imageGalleryPicker";
+import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
+import { mountLibraryRefs, emptyAssetRef, sourceToggle } from "../../shared/reflibRefpanel";
 import { buildClipGraph, buildLtxUpscaleGraph, buildFaceRefineGraph, buildOfficialImageGraph, buildCharacterSheetVideoGraph, buildCharacterSheetGridGraph, buildPostprocessGraph, NODE_IDS, ONE_TAKE_OVERLAP_FRAMES, previewNodeKey, turboEffective, turboFallbackReason, effectiveSteps } from "./graphBuilder";
 import { hiresActive, hiresSizes, hiresMp, hiresSplitStep, hiresTotalSteps, hiresHighSteps, sizeForMp, ppH3State, ppH3Kind, PP_H3_UP_MODELS, tiledTileCount, normalizeAssetRef, h3ProtectWords } from "./core";
 import { attachBilingual, type BilingualHandle } from "../../shared/bilingualUi";
@@ -1402,7 +1401,6 @@ export function renderMinimaxH3(container: HTMLElement) {
   });
   // The Image Generator's current prompt textarea (rebuilt by renderImageGenPrompt) — a template
   // applied from the overlay writes into it.
-  let imgInlineTA: HTMLTextAreaElement | null = null;
   let imgInlineBil: BilingualHandle | null = null;   // the KO / EN handle of that box
   const splitBtn = el("button", { type: "button", text: "✂ Split into clips", style: smallBtnStyle });
   const addBtn = el("button", { type: "button", text: "+ Add", style: smallBtnStyle });
@@ -3934,8 +3932,11 @@ export function renderMinimaxH3(container: HTMLElement) {
       style: { minHeight: "120px", width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "8px", fontSize: "12px", fontFamily: "inherit", outline: "none", resize: "vertical" },
     }) as HTMLTextAreaElement;
     ta.value = isCharSheet ? (state.charSheetPrompt || "") : (state.imgPrompt || "");
-    // t2i/ref2i's "🔍 Prompt Edit" needs a live handle on whichever textarea is on screen — rebuilt every render.
-    imgInlineTA = isCharSheet ? null : ta;
+    // "@" lists the R2I Asset Library references (nothing for files / T2I)
+    if (!isCharSheet) attachAtComplete(ta, async () => {
+      const ref = state.imageGenMode === "ref2i" ? imageLibraryRef(state) : null;
+      return ref ? ((await libraryContextCached(ref))?.items || []) : [];
+    });
     ta.addEventListener("input", () => {
       if (isCharSheet) state.charSheetPrompt = ta.value; else state.imgPrompt = ta.value;
       persist();
@@ -3971,7 +3972,31 @@ export function renderMinimaxH3(container: HTMLElement) {
       }),
     ]));
 
+    // R2I: Source = Files / Gallery (the slots below) or Asset Library (assets / a project; @tokens in the
+    // prompt become <Picture N> at Generate). Character Sheet keeps the file slots only (node v1.61.0).
     if (subMode === "ref2i") {
+      const useLib = state.imgRefSource === "library";
+      const kids: any[] = [label("Reference Images"), sourceToggle(useLib ? "library" : "files", (src: string) => {
+        state.imgRefSource = src as any;
+        if (src === "library" && !state.imgAssetRef) state.imgAssetRef = emptyAssetRef() as any;
+        persist(); renderLeft(); imgPromptEditOv.refreshRefs?.();
+      })];
+      if (useLib) {
+        kids.push(mountLibraryRefs({
+          mode: "reference", collapsibleReport: true,   // the Load result box folds away (narrow left menu)
+          note: "Images only, up to 9 pictures. Name them in the prompt with their @token (type @); they become <Picture N> at Generate. The file slots are not used.",
+          getRef: () => state.imgAssetRef || (state.imgAssetRef = emptyAssetRef() as any),
+          getPrompt: () => state.imgPrompt || "",
+          onChange: (ref: any) => { state.imgAssetRef = (normalizeAssetRef(ref) || emptyAssetRef()) as any; persist(); imgPromptEditOv.refreshRefs?.(); },
+        }).el);
+        kids.push(row([col([label("Reference size"), select(
+          [{ value: "match", label: "match — scale to output area (faster)" },
+           { value: "max", label: "max — 2048px short edge (best identity, slower)" }],
+          state.imgRefImageSize || "max", (v) => { state.imgRefImageSize = v; persist(); })])]));
+      }
+      leftPanel.appendChild(panel(kids));
+    }
+    if (subMode === "ref2i" && state.imgRefSource !== "library") {
       leftPanel.appendChild(panel([
         label("Reference images (up to 9)"),
         (() => {
@@ -4260,8 +4285,10 @@ export function renderMinimaxH3(container: HTMLElement) {
   async function runImageGen(opts: { final: boolean }) {
     if (running) return;
     const subMode = (state.imageGenMode === "ref2i" ? "ref2i" : "t2i") as "t2i" | "ref2i";
-    if (subMode === "ref2i" && state.imgWarnNoRef !== false && !(state.imgRefImages || []).filter(Boolean).length) {
-      showPopup('Reference to Image needs at least one reference image \u2014 add a picture in the Reference Images box first (or turn off "Warn if no reference image" to run without one).', true); return;
+    if (subMode === "ref2i" && state.imgWarnNoRef !== false && !imageRefCount(state)) {
+      showPopup(state.imgRefSource === "library"
+        ? 'Reference to Image is set to the Asset Library but no asset / project is picked \u2014 pick one in the Reference Images box (or turn off "Warn if no reference image" to run without one).'
+        : 'Reference to Image needs at least one reference image \u2014 add a picture in the Reference Images box first (or turn off "Warn if no reference image" to run without one).', true); return;
     }
     running = true; stopRequested = false;
     genBtn.disabled = true;
@@ -4277,8 +4304,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       }
       if (state.imgAutoEnhance && (state.imgPrompt || "").trim()) {
         genBtn.textContent = "⏳ Enhancing…";
-        imgPromptEditOv.syncFormat();
-        await imgPromptEditOv.enhance(state.imgPrompt || "");
+        await imgPromptEditOv.enhance();
         try { imgInlineBil?.refresh(); } catch {}
         persist();
         genBtn.textContent = "⏳ Running…";   // the render follows the enhance
@@ -4289,11 +4315,13 @@ export function renderMinimaxH3(container: HTMLElement) {
       const seed = state.seedMode === "fixed" ? (state.seed ?? 0) : randomSeed();
       if (state.seedMode !== "fixed") { state.seed = seed; persist(); seedInput.value = String(seed); }
       const turboKey = subMode === "ref2i" ? "imgTurboLoraRef2i" : "imgTurboLoraT2i";
+      // R2I with Asset Library references: @tokens -> <Picture N>, asset files copied into input/
+      const libRun = subMode === "ref2i" ? await resolveLibraryRefs(state, state.imgPrompt || "") : null;
       const built = buildOfficialImageGraph(state, ctx.availability || {}, {
         subMode, final: opts.final,
-        refImages: subMode === "ref2i" ? state.imgRefImages : null,
-        refImageMps: (state as any).imgRefImagesMp || [],
-        prompt: state.imgPrompt || "", seed, previewRes, finalRes,
+        refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : state.imgRefImages) : null,
+        refImageMps: libRun ? libRun.refImageMps : ((state as any).imgRefImagesMp || []),
+        prompt: libRun ? libRun.prompt : (state.imgPrompt || ""), seed, previewRes, finalRes,
         filenamePrefix: `${state.imgSaveSubfolder || state.saveSubfolder || SUBFOLDER}/img_${Date.now()}`,
         steps: state.imgOfficialSteps ?? 6,
         sampler: state.imgSampler, scheduler: state.imgScheduler, cfg: state.imgCfg ?? 1,
@@ -4340,7 +4368,8 @@ export function renderMinimaxH3(container: HTMLElement) {
           imgAspect: state.imgAspect || "2:3 Portrait",
           imgPreviewMp: state.imgPreviewMp ?? 0.2, imgFinalMp: state.imgFinalMp ?? 1.0,
           imgLoras: state.imgLoras || [], subMode,
-          refImages: subMode === "ref2i" ? (state.imgRefImages || []) : [],
+          refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : (state.imgRefImages || [])) : [],
+          ...(libRun ? { refSource: "library", assetRef: state.imgAssetRef, resolvedPrompt: libRun.prompt } : {}),
           refImageSize: state.imgRefImageSize || "max", seed,
           imgSampler: state.imgSampler || "euler", imgScheduler: state.imgScheduler || "simple", imgCfg: state.imgCfg ?? 1,
           imgShiftOn: !!state.imgShiftOn, imgShift: state.imgShift ?? 3, imgPromptWeight: state.imgPromptWeight !== false,
@@ -7104,7 +7133,13 @@ export function renderMinimaxH3(container: HTMLElement) {
         name: l.name || "none", strength: l.strength ?? 1.0, triggerWord: l.triggerWord || "", enabled: l.enabled !== false,
       }));
     }
-    if (Array.isArray(meta.refImages)) state.imgRefImages = meta.refImages.slice();
+    if (meta.refSource === "library" && meta.assetRef) {
+      // a library run: reuse the same assets / project (the copied input files are kept only as a record)
+      state.imgRefSource = "library"; state.imgAssetRef = normalizeAssetRef(meta.assetRef);
+    } else {
+      if (meta.subMode === "ref2i") state.imgRefSource = "files";
+      if (Array.isArray(meta.refImages)) state.imgRefImages = meta.refImages.slice();
+    }
     if (meta.refImageSize) state.imgRefImageSize = meta.refImageSize;
     if (meta.imgSteps != null) state.imgSteps = meta.imgSteps;
     if (meta.imgOfficialSteps != null) state.imgOfficialSteps = meta.imgOfficialSteps;
@@ -7169,25 +7204,16 @@ export function renderMinimaxH3(container: HTMLElement) {
     imgInlineBil?.refresh();
     persist();
   });
-  // Image Generator's "🔍 Prompt Edit" — the same merged single-screen popup (image/URL analysis, LLM backend,
-  // Enhance/Write/Apply) Krea2/Z-Image/Klein/Qwen2511/SDXL/Anima all share, reused here. t2i and ref2i share one
-  // prompt (state.imgPrompt); Character Sheet has its own system-prompt flow (sysPromptSaveBtn/Reset) and never opens it.
-  const imgLlmState = loadLLMSettings();
-  const imgPromptEditOv = createPromptEditPopup({
-    fetchApi: (path, opts) => comfyApi.fetchApi(path, opts),
-    getPrompt: () => state.imgPrompt || "",
-    setPrompt: (text) => { state.imgPrompt = text; imgInlineBil?.refresh(); persist(); },
-    persist,
-    getPromptTA: () => imgInlineTA,
-    bilingual: { target: () => state, key: "imgPrompt", protect: () => h3ProtectWords(state), onError: (m) => showPopup(m, true), getMainBil: () => imgInlineBil },
-    openImageGalleryPicker: (onPick) => openImageGalleryPicker(onPick, INPUT_TOOL_ID),
-    viewUrl: (filename) => viewUrl(filename),
-    llm: imgLlmState,
-    saveLlm: () => saveLLMSettings(imgLlmState),
-    // official T2I / R2I prompts are Model Formats (nodes.py h3_image_formats.json), picked by the current mode
-    defaultModelFormat: () => state.imageGenMode === "ref2i" ? "MiniMax H3 Image (R2I)" : state.imageGenMode === "t2i" ? "MiniMax H3 Image (T2I)" : "",
+  // Image Generator's "🔍 Prompt Edit" (T2I / R2I) — its own MiniMax H3 Image editor (imagePromptEdit.ts, node v1.61.0):
+  // the shared image popup's items plus a T2I / R2I switch with the fixed H3 Image Model Format and the R2I references
+  // (files or Asset Library, @tokens). Character Sheet keeps its own system-prompt flow and never opens it.
+  const imgPromptEditOv = createImagePromptEdit({
+    state, persist, showPopup,
     openSettings: () => settingsOv.openImageLlmSettings(),
-    title: "🔍 Prompt Edit",
+    getMainBil: () => imgInlineBil,
+    onModeChange: () => { renderLeft(); renderPrompts(); restoreModeResult(); },
+    onRefsChange: () => renderLeft(),
+    protect: () => h3ProtectWords(state),
   });
   wrap.appendChild(imgPromptEditOv.el);
   editBtn.addEventListener("click", () => {

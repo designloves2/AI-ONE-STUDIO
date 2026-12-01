@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.24.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.25.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-01 v0.25.0 (`PORT_LEDGER.md` 행 114): 노드 v1.61.0 이식 — H3 Image Generator(T2I/R2I) 전용 Prompt Edit(`src/tools/minimax_h3/imagePromptEdit.ts`, T2I/R2I 전환, 모델 형식 고정), R2I 참조를 에셋 라이브러리에서 고르기(`imgRefSource`/`imgAssetRef`, `@토큰` → Generate 때 `<Picture N>` + input 폴더 복사), R2I Write가 참조 그림을 보고 씀(`/tj_studio_one/llm/h3_image_write`, OpenRouter/Connect Custom만). Character Sheet는 그대로. 미검증: 실제 LLM 호출, 에셋 선택 후 @ 목록, 라이브러리 참조로 렌더, Reuse.
 - 2026-12-01 (문서만, `PORT_LEDGER.md` 행 113): 노드도 같은 미리보기 손잡이 수정을 v1.60.1(3f0efda)로 릴리즈. Prompt Edit LLM 동기화 문제는 노드에 원래 없음(노드는 매번 저장값을 읽음).
 - 2026-12-01 v0.24.2 (`PORT_LEDGER.md` 행 112): (1) H3·LTX 2.5 미리보기 크기 조절 손잡이가 진행 상태바 위를 지나가면 놓아도 계속 잡혀 있던 문제 — 포인터 캡처가 풀리거나 버튼이 이미 놓였으면 드래그 종료. (2) 데스크톱 앱 창이 1120px보다 좁으면 화면을 축소(`fit_zoom`, `src-tauri/src/lib.rs`)해서 모바일 화면으로 바뀌지 않음(브라우저는 그대로). 미검증: 실제 렌더 중 드래그, 설치된 앱에서 축소 화면.
 - 2026-12-01 v0.24.1 (`PORT_LEDGER.md` 행 111): Prompt Edit(H3 이미지 + 이미지 도구 8개)의 backend settings가 설정 화면에서 바꾼 LLM 값을 따라가지 않던 문제 — 팝업이 도구 화면을 열 때 한 번 읽은 사본을 계속 썼음. 팝업을 열 때마다 `reloadLLMSettings`로 다시 읽음. 미검증: 화면 확인.

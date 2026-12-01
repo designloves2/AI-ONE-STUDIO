@@ -466,6 +466,9 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   imgRefImages: string[];      // ref2i's reference set (also charsheet's input photos)
   imgRefImagesMp: number[];
   imgRefImageSize: string;     // "match" | "max"
+  // R2I references from the Asset Library instead of the file slots (Prompt Edit / left menu Source switch)
+  imgRefSource: "files" | "library";
+  imgAssetRef: AssetRef | null;
   imgAspect: string;
   imgPreviewMp: number;
   imgFinalMp: number;
@@ -2468,6 +2471,9 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     imgRefImages: Array.isArray(saved.imgRefImages) ? saved.imgRefImages.slice(0, 9) : [],
     imgRefImagesMp: Array.isArray(saved.imgRefImagesMp) ? saved.imgRefImagesMp.slice(0, 9) : [],
     imgRefImageSize: saved.imgRefImageSize || "max",
+    // R2I references from the Asset Library instead of the file slots (Prompt Edit / left menu Source switch)
+    imgRefSource: saved.imgRefSource === "library" ? "library" : "files",
+    imgAssetRef: normalizeAssetRef(saved.imgAssetRef),
     imgAspect: saved.imgAspect || "2:3 Portrait",
     imgPreviewMp: saved.imgPreviewMp ?? 0.2,
     imgFinalMp: saved.imgFinalMp ?? 1.0,

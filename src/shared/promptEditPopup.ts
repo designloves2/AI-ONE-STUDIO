@@ -18,6 +18,7 @@ import { C, BRAND } from "../identity";
 import { reloadLLMSettings } from "./llmSettingsStore";
 import { createLlmBackendGroup, backendName, type LlmBackendState } from "./llmBackendPanel";
 import { sameOriginSrc } from "./sameOriginImage";
+import { getComfyBase } from "./comfyBase";
 
 // Per-prompt options (vision task / model format / aesthetic / extra instructions / seed) live
 // on the same localStorage-backed object as the backend fields — matches node's single
@@ -126,7 +127,7 @@ function injectRingStyle() {
 }
 
 /** Dim overlay with spinner + label (node `_makeBusyOverlay`). */
-function makeBusyOverlay(label: string) {
+export function makeBusyOverlay(label: string) {
   injectRingStyle();
   const ov = document.createElement("div");
   Object.assign(ov.style, { position: "absolute", inset: "0", background: "rgba(0,0,0,0.6)", display: "none", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "10px", zIndex: "10", pointerEvents: "all", backdropFilter: "blur(1px)" });
@@ -821,4 +822,50 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   }
 
   return { el: ov, show, hide, enhance, refine: refineMain, syncFormat };
+}
+
+// ── Refine on the shared LLM settings, for a tool's own Prompt Edit (node llm_panel.js runRefine, exported through
+//    llmPanelParts for the H3 Image Generator's editor). Same request as the popup's own Refine. ─────────────────────
+async function callRefineShared(prompt: string, instruction: string): Promise<string> {
+  const l: any = loadLLMSettings();
+  const mode = l.seed_mode || "randomize";
+  if (mode === "randomize") l.seed = Math.floor(Math.random() * 1e15);
+  else if (mode === "increment") l.seed = (l.seed || 0) + 1;
+  else if (mode === "decrement") l.seed = Math.max(0, (l.seed || 0) - 1);
+  saveLLMSettings(l);
+  const backend = l.backend_text || l.backend || "custom";
+  const r = await fetch(`${getComfyBase()}/tj_studio_one/llm/enhance`, {
+    method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      prompt, refine_instruction: instruction, backend,
+      or_model: l.or_model_text || l.or_model,
+      custom_base: l.custom_base_text, custom_model: l.custom_model_text, custom_ctx: l.custom_ctx_text,
+      gguf_model: l.gguf_model, text_encoder_name: l.text_encoder_name, clip_loader_type: l.clip_loader_type,
+      n_gpu_layers: l.n_gpu_layers, n_ctx: l.n_ctx, max_tokens: l.max_tokens, temperature: l.temperature, seed: l.seed,
+      model_format: l.model_format, aesthetic: l.aesthetic, extra_instructions: l.extra_instructions,
+      ...nativeNums(backend),
+    }),
+  });
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || "error");
+  return d.result;
+}
+export async function runRefineShared(o: { getText: () => string; onApply: (t: string, ko: string) => void; setBusy?: (on: boolean) => void; protect?: () => string[]; withKo?: () => boolean }) {
+  const current = (o.getText() || "").trim();
+  if (!current) { alert("Nothing to refine yet — write a prompt first."); return; }
+  const l: any = loadLLMSettings();
+  if ((l.backend_text || l.backend || "custom") === "openrouter" && !String(l.or_model_text || l.or_model || "").trim()) { alert(OR_MODEL_MISSING); return; }
+  let instruction = await askRefineInstruction();
+  while (instruction) {
+    lastRefineInstruction = instruction;
+    let refined: string;
+    o.setBusy?.(true);
+    try { refined = await callRefineShared(current, instruction); }
+    catch (e: any) { alert("LLM error: " + (e.message || e)); return; }
+    finally { o.setBusy?.(false); }
+    const res = await showRefineResult(refined, o.protect?.() || [], o.withKo ? o.withKo() : true);
+    if (res.action === "apply") { o.onApply(res.text, res.ko); return; }
+    if (res.action === "close") return;
+    instruction = await askRefineInstruction();
+  }
 }

@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.25.0] — 2026-12-01
+
+### Added
+- MiniMax H3 Image Generator (T2I / R2I), node v1.61.0 (76459d7, SPEC_RELAY_V1_61_0): its own "🔍 MiniMax H3 Image — Prompt Edit" (`src/tools/minimax_h3/imagePromptEdit.ts`, port of `ui_image_prompt_edit_minimax.js`) with a T2I / R2I switch and the Model Format fixed per sub-mode (the shared Model Format setting is not written); R2I references from Files / Gallery or the Asset Library (`imgRefSource`, `imgAssetRef`), in the popup and in the left menu (`Reference Images` Source switch, `collapsibleReport` Load result); `@` list on the prompt boxes, `@tokens` -> `<Picture N>` and asset files copied into input/ at Generate (`resolveLibraryRefs`); R2I Write sends the reference pictures to `/tj_studio_one/llm/h3_image_write` (Open Router / Connect Custom); R2I Enhance builds the official R2I input text; gallery Reuse restores the library source. Character Sheet unchanged (ledger row 114).
+
 ## [0.24.2] — 2026-12-01
 
 ### Fixed

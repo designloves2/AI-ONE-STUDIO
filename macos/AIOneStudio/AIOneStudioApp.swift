@@ -53,8 +53,9 @@ struct RootView: View {
 @main
 struct AIOneStudioApp: App {
     @StateObject private var model = AppModel.shared
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     var body: some Scene {
-        Window("AI ONE STUDIO", id: "main") { RootView().environmentObject(model) }
+        Window("AI ONE STUDIO \(Self.version)", id: "main") { RootView().environmentObject(model) }
             .defaultSize(width: 1400, height: 900)
             .commands {
                 CommandGroup(replacing: .newItem) {}

@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.26.2] — 2026-12-02
+
+### Added
+- Video Download in the video galleries' player (H3 and LTX 2.5, web only, user request): a "⬇ Video Download" button in the player's top bar and a right-click "Video Download" menu on the clip (the app has no browser menu). Same-origin clips go straight to the browser's own download (`downloadVideo` in `src/shared/imageDownload.ts`); a hidden (blurred) clip is not downloaded until revealed. Ledger row 120.
+
 ## [0.26.1] — 2026-12-02
 
 ### Added

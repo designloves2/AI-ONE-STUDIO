@@ -2,6 +2,7 @@
 // 결과가 비디오라서 공용 shared/gallery.ts(정적 이미지 그리드)로는 부족한 기능들 —
 // 썸네일 지연로딩, 호버 미리재생, 더블클릭 풀스크린, 프롬프트 표시/Reuse/Copy, 삭제,
 // 스티치 — 을 전부 이 도구 전용 오버레이로 이식했다.
+import { downloadVideo, attachMediaContextMenu } from "../../shared/imageDownload";
 import type { MinimaxState } from "./core";
 import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, computeRtxTarget, framesToSeconds, composeStitchedPrompt } from "./core";
 import { button, el, clear, confirmDialog, alertDialog, select, numberField } from "../../shared/ui";
@@ -1236,7 +1237,14 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   const pTitle = el("div", { class: "text-[13px] font-semibold flex-1 overflow-hidden text-ellipsis whitespace-nowrap" });
   const pPos = el("div", { class: "text-[11px]", style: { color: "#9a9a9a" } });
   const pClose = el("button", { type: "button", text: "✕", title: "Close (Esc)", style: { cursor: "pointer", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none", borderRadius: "6px", width: "30px", height: "30px", fontSize: "14px" } });
-  pTop.append(pTitle, pPos, pClose);
+  // Video Download (button + right-click menu on the clip; the app has no browser menu)
+  const pDown = el("button", { type: "button", text: "⬇ Video Download", title: "Save this clip to your computer", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "0 12px", height: "30px", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none", borderRadius: "6px" } });
+  pDown.addEventListener("click", async () => {
+    const v = shown()[playIndex]; if (!v) return;
+    if (isBlurred(curSensKey!)) { pDown.textContent = "Reveal the clip first"; setTimeout(() => (pDown.textContent = "⬇ Video Download"), 2000); return; }
+    if (!(await downloadVideo(clipViewUrl(v.filename, v.subfolder), v.filename))) { pDown.textContent = "Download failed"; setTimeout(() => (pDown.textContent = "⬇ Video Download"), 2000); }
+  });
+  pTop.append(pTitle, pPos, pDown, pClose);
 
   // Wrapped so the blur shade + reveal toggle sit over the video only, not the whole player
   // (title bar / footer stay clickable underneath).
@@ -1277,6 +1285,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     else { setSensitive(curSensKey, true); loadPlayerVideo(shown()[playIndex]); }
   });
   pVideoWrap.append(pVideo, pShade, pEye);
+  attachMediaContextMenu(pVideoWrap, () => { const v = shown()[playIndex]; return v && !isBlurred(curSensKey!) ? { url: clipViewUrl(v.filename, v.subfolder), name: v.filename } : null; }, "⬇ Video Download", "video", downloadVideo);
   const pFoot = el("div", { class: "shrink-0 text-[11px] text-center", style: { padding: "8px 14px 14px", color: "#7a7a7a" } });
   pFoot.innerHTML = "<b>space</b> play/pause · <b>← →</b> ±5s · <b>Shift+← →</b> ±1s · <b>[ ]</b> previous / next clip · <b>f</b> browser fullscreen · <b>Esc</b> close";
   player.append(pTop, pVideoWrap, pFoot);

@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.26.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.26.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-02 v0.26.2 (`PORT_LEDGER.md` 행 120, 웹 전용·사용자 요청): 영상 갤러리(H3·LTX 2.5) 플레이어에 `⬇ Video Download` 버튼(상단 바, ✕ 앞)과 영상 우클릭 메뉴(`downloadVideo`/`attachMediaContextMenu`, `src/shared/imageDownload.ts`). 가려진(눈가리기) 영상은 보이게 한 뒤에만 받음. 미검증: 플레이어 화면, 실제 영상 받기, 설치된 앱.
 - 2026-12-02 v0.26.1 (`PORT_LEDGER.md` 행 119, 웹 전용·사용자 요청): 갤러리 큰 이미지 보기에 다운로드 — `⬇ Image Download` 버튼(H3 이미지 갤러리는 Previous Image와 Next Image 사이, 이미지 도구 8개는 버튼 줄)과 그림 우클릭 메뉴(앱에는 브라우저 우클릭 메뉴가 없음). `src/shared/imageDownload.ts`. 영상 갤러리·불러오기 선택 창·Compare는 미변경. 미검증: 큰 이미지 화면, 설치된 앱에서 저장 위치.
 - 2026-12-02 v0.26.0 (`PORT_LEDGER.md` 행 116·117, 노드 미커밋 작업 이식): (1) Qwen 2.1 EDIT 📁 Folder Sequence(`src/shared/folderSequence.ts`, 폴더 그림을 한 장씩 Image 1로, 원본 크기·Limit, 원본 이름으로 저장, `/tj_shared/folder_seq/discard`) + 프리뷰 배경색 상자(`src/shared/previewBg.ts`, 🔓 왼쪽). (2) 갤러리 선택 창·에셋 가져오기가 각 도구 설정 출력 폴더를 읽음(`resolveToolSubfolders`), 기본 폴더 `one_*`로 통일(Qwen 2.1 `one_qwen21`, Anima, Moss). (3) 갤러리 선택 창에 Anima 탭(노드 v1.62.0, 행 118). 미검증: Folder Sequence 화면·실제 실행(GPU)·Stop, 설정 폴더 변경 시 갤러리, 선택 창 화면.
 - 2026-12-01 v0.25.1 (`PORT_LEDGER.md` 행 115, 웹 전용·사용자 요청): 모델·LoRA 목록 자동 갱신 — 화면이 목록을 한 번만 읽던 문제. LoRA 선택 상자는 마우스를 올리거나 포커스하면 다시 읽음(`src/shared/loraList.ts`), 각 도구 설정은 창 포커스·화면 보임·선택 상자 접근 때 `/models`를 비교해 바뀌었을 때만 갱신(`src/shared/modelRefresh.ts`). 새 모델 선택 상자는 `searchableSelect`(자동 연결) 또는 LoRA면 `loraSelect`를 쓸 것. 노드와 다름 — 노드·캔버스 세션에 방식 제안함. 미검증: 도구별 화면, 데스크톱 앱, Music·왼쪽 메뉴 업스케일 칸(미변경).

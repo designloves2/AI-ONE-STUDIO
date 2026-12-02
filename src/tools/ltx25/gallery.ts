@@ -5,6 +5,7 @@
 // The node's results are videos, so the shared PNG gallery doesn't apply: this lists the
 // mp4s written into the output subfolder and plays them full screen with the keyboard
 // shortcuts you'd expect from a review pass.
+import { downloadVideo, attachMediaContextMenu } from "../../shared/imageDownload";
 import { wireGalleryTools } from "../../shared/galleryTools";
 import { composeStitchedPrompt, C, BRAND, el, clear, SUBFOLDER, framesToSeconds, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, FPS, computeRtxTarget } from "./core";
 import { button, select, numberField } from "./uiCommon";
@@ -1264,7 +1265,17 @@ export function createGalleryOverlay(state, ctx) {
     cursor: "pointer", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none",
     borderRadius: "6px", width: "30px", height: "30px", fontSize: "14px",
   }});
-  pTop.append(pTitle, pPos, pClose);
+  // Video Download (button + right-click menu on the clip; the app has no browser menu)
+  const pDown = el("button", { type: "button", text: "⬇ Video Download", title: "Save this clip to your computer", style: {
+    cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "0 12px", height: "30px",
+    background: "rgba(255,255,255,0.1)", color: "#fff", border: "none", borderRadius: "6px",
+  }});
+  pDown.addEventListener("click", async () => {
+    const v = shown()[playIndex]; if (!v) return;
+    if (isBlurred(curSensKey)) { pDown.textContent = "Reveal the clip first"; setTimeout(() => (pDown.textContent = "⬇ Video Download"), 2000); return; }
+    if (!(await downloadVideo(viewURL(v), v.filename))) { pDown.textContent = "Download failed"; setTimeout(() => (pDown.textContent = "⬇ Video Download"), 2000); }
+  });
+  pTop.append(pTitle, pPos, pDown, pClose);
 
   // Wrapped so the blur shade + reveal toggle can sit over the video only, not the
   // whole player (title bar / footer stay clickable underneath).
@@ -1309,6 +1320,7 @@ export function createGalleryOverlay(state, ctx) {
     else { setSensitive(curSensKey, true); loadPlayerVideo(shown()[playIndex]); }
   });
   pVideoWrap.append(pVideo, pShade, pEye);
+  attachMediaContextMenu(pVideoWrap, () => { const v = shown()[playIndex]; return v && !isBlurred(curSensKey) ? { url: viewURL(v), name: v.filename } : null; }, "⬇ Video Download", "video", downloadVideo);
   const pFoot = el("div", { style: {
     flexShrink: "0", padding: "8px 14px 14px", color: "#7a7a7a", fontSize: "11px",
     textAlign: "center", fontFamily: "'Segoe UI',sans-serif",

@@ -38,3 +38,4 @@ graphify-out/
 /src-tauri/target/
 /src-tauri/bundle/
 /src-tauri/gen/
+build/

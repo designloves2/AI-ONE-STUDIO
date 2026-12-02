@@ -17,12 +17,28 @@ final class WebViewHolder: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
         cfg.userContentController.addUserScript(SwitchButtonScript.make())
         view = WKWebView(frame: .zero, configuration: cfg)
         super.init()
+        view.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: view, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyZoom() }
+        }
         view.navigationDelegate = self
         view.uiDelegate = self
         view.allowsBackForwardNavigationGestures = true
         #if DEBUG
         if #available(macOS 13.3, *) { view.isInspectable = true }
         #endif
+    }
+
+    // The pages switch to their phone layout at 767 px (LTX 2.5 stacks its panels at 1100 px). The app window is never a phone:
+    // when narrower than minPageWidth the page is zoomed out (same as the Windows app, src-tauri fit_zoom). userZoom = Cmd +/-.
+    static let minPageWidth: CGFloat = 1120
+    private(set) var userZoom: CGFloat = 1
+    func zoomBy(_ f: CGFloat) { userZoom = min(3, max(0.3, userZoom * f)); applyZoom() }
+    func zoomReset() { userZoom = 1; applyZoom() }
+    func applyZoom() {
+        let w = view.bounds.width
+        let fit: CGFloat = (w > 0 && w < Self.minPageWidth) ? w / Self.minPageWidth : 1
+        view.pageZoom = userZoom * fit
     }
 
     func load(_ url: URL) { view.load(URLRequest(url: url)) }

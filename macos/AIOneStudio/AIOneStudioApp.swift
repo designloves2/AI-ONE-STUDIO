@@ -65,9 +65,9 @@ struct AIOneStudioApp: App {
                     Button(ConnectionProbe.t("다시 불러오기", "Reload")) { model.web.view.reload() }.keyboardShortcut("r", modifiers: .command)
                     Button(ConnectionProbe.t("강제 새로 고침", "Hard reload")) { model.web.view.reloadFromOrigin() }.keyboardShortcut("r", modifiers: [.command, .shift])
                     Divider()
-                    Button(ConnectionProbe.t("확대", "Zoom in")) { model.web.view.pageZoom *= 1.1 }.keyboardShortcut("+", modifiers: .command)
-                    Button(ConnectionProbe.t("축소", "Zoom out")) { model.web.view.pageZoom /= 1.1 }.keyboardShortcut("-", modifiers: .command)
-                    Button(ConnectionProbe.t("실제 크기", "Actual size")) { model.web.view.pageZoom = 1 }.keyboardShortcut("0", modifiers: .command)
+                    Button(ConnectionProbe.t("확대", "Zoom in")) { model.web.zoomBy(1.1) }.keyboardShortcut("+", modifiers: .command)
+                    Button(ConnectionProbe.t("축소", "Zoom out")) { model.web.zoomBy(1 / 1.1) }.keyboardShortcut("-", modifiers: .command)
+                    Button(ConnectionProbe.t("실제 크기", "Actual size")) { model.web.zoomReset() }.keyboardShortcut("0", modifiers: .command)
                 }
             }
     }

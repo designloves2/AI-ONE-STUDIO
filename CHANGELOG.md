@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.26.1] — 2026-12-02
+
+### Added
+- Image download in the gallery's big-image viewer (web only, user request): an "⬇ Image Download" button (H3 Image gallery: between Previous Image and Next Image; the 8 image tools: in the button row) and a right-click "Image Download" menu on the picture, which the app needs because it has no browser menu (`src/shared/imageDownload.ts`). Ledger row 119.
+
 ## [0.26.0] — 2026-12-02
 
 ### Added

@@ -1,5 +1,6 @@
 // galleryOverlay.ts — Qwen Image Edit 2511 이미지 갤러리 오버레이. Klein과 동일 패턴 + ANGLE 타깃.
 // 원본 근거: web/qwen2511/ui_gallery_qe2511.js
+import { downloadImage, attachImageContextMenu } from "../../shared/imageDownload";
 import { C, el, clear, BRAND, SUBFOLDER } from "./core";
 import { confirmDialog } from "../../shared/ui";
 import { createCacheButton, applyThumb } from "../../shared/thumbCache";
@@ -166,6 +167,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     bigBox.appendChild(eyeBtn);
     bigBox.style.overflow = "hidden";   // zoomed picture stays inside the box
     attachPanZoom(bigBox, () => bigBox.querySelectorAll("img"));
+    attachImageContextMenu(bigBox, () => ({ url, name: img.filename }));   // right-click: Image Download
     const counter = el("div", { text: `${imgIdx + 1} / ${loadedImages.length}`, style: { color: C.muted, fontSize: "11px" } });
     const promptTxt = el("div", { text: img.prompt ? img.prompt.slice(0, 240) : "", style: { color: C.muted, fontSize: "11px", maxWidth: "70vw", textAlign: "center", whiteSpace: "pre-wrap" } });
 
@@ -181,7 +183,8 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     }, "primary");
 
     const actionRow = el("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" } });
-    [closeB, reuseB, copyB, folderB, deleteB].forEach((b) => actionRow.appendChild(b));
+    const downloadB = btn("⬇ Image Download", async () => { if (!(await downloadImage(url, img.filename))) { downloadB.textContent = "Download failed"; setTimeout(() => (downloadB.textContent = "⬇ Image Download"), 2000); } });
+    [closeB, reuseB, copyB, downloadB, folderB, deleteB].forEach((b) => actionRow.appendChild(b));
 
     const sendRow = el("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "center" } });
     sendRow.appendChild(el("div", { text: "Send to:", style: { color: C.muted, fontSize: "12px", alignSelf: "center" } }));

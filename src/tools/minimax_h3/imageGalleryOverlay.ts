@@ -10,6 +10,7 @@
 // Kept from the video gallery: filter dropdown, refresh/open-folder/close, delete with
 // confirm, multi-select + bulk delete, a single-pick post-process bar (Deblur + RTX VSR
 // only — Interpolate/Resize/Stitch are video-only concepts and dropped entirely).
+import { downloadImage, attachImageContextMenu } from "../../shared/imageDownload";
 import type { MinimaxState } from "./core";
 import { SUBFOLDER } from "./core";
 import { button, el, clear } from "../../shared/ui";
@@ -579,8 +580,18 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     } });
     prevBtn.addEventListener("click", () => step(-1));
     nextBtn.addEventListener("click", () => step(1));
+    // Image Download sits between Previous / Next; the right-click menu on the picture does the same (app has no browser menu)
+    const dlBtn = el("button", { type: "button", text: "⬇ Image Download", title: "Save this image to your computer", style: {
+      cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "6px 14px",
+      borderRadius: "6px", background: "rgba(255,255,255,0.08)", color: "#fff", border: "none",
+    } });
+    dlBtn.addEventListener("click", async () => {
+      const v = filtered[i]; if (!v) return;
+      if (!(await downloadImage(imageURL(v), v.filename))) { dlBtn.textContent = "Download failed"; setTimeout(() => (dlBtn.textContent = "⬇ Image Download"), 2000); }
+    });
+    attachImageContextMenu(imgWrap, () => { const v = filtered[i]; return v ? { url: imageURL(v), name: v.filename } : null; });
     const navRow = el("div", { style: { flexShrink: "0", display: "flex", justifyContent: "center", gap: "20px", padding: "10px 14px 4px" } },
-      [prevBtn, nextBtn]);
+      [prevBtn, dlBtn, nextBtn]);
     const hintRow = el("div", { style: { flexShrink: "0", textAlign: "center", padding: "0 14px 10px", color: "#7a7a7a", fontSize: "11px" } });
     hintRow.innerHTML = "<b>Pan</b>: click drag &nbsp;/&nbsp; <b>Zoom</b>: Mouse wheel &nbsp;/&nbsp; <b>Fit-screen</b>: Double Click";
 

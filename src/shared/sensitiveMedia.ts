@@ -197,7 +197,8 @@ export function makeSensitiveControl(media: HTMLElement, key: string, afterRende
     media.style.filter = blurred ? "blur(14px)" : "";
     // monochrome text glyphs (︎ forces the b/w eye, not the colour emoji) so the toggle
     // matches the ✕ / ☆ on the same tile instead of flipping to a colour emoji when active.
-    eye.textContent = marked ? "⊘" : "👁︎"; // ⊘ hidden / 👁 visible
+    eye.style.fontSize = marked ? "calc(var(--tj-eye-fs, 11px) * 0.832)" : "var(--tj-eye-fs, 11px)";
+    eye.textContent = marked ? "◯" : "◍";
     eye.title = marked ? "Reveal this item" : "Hide this item";
     afterRender?.();
   }
@@ -240,6 +241,9 @@ export function attachSensitiveToggle(
 ) {
   const { eye, shade } = makeSensitiveControl(media, key, afterRender);
   eye.style.cssText += `;position:absolute;${CORNER_CSS[corner]};z-index:3`;
+  cell.style.containerType = "inline-size";
+  eye.style.width = "clamp(18px, 13cqw, 52px)"; eye.style.height = "clamp(18px, 13cqw, 52px)";
+  eye.style.setProperty("--tj-eye-fs", "clamp(11px, 7cqw, 30px)");
   cell.appendChild(shade);
   cell.appendChild(eye);
 }

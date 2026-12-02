@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.27.0] — 2026-12-03
+
+### Added
+- Gallery sub-folders (node d92ef6a, `SPEC_RELAY_GALLERY_FOLDERS.md`): left folder tree in the 8 image galleries, the H3 image and video galleries, LTX 2.5 and the Image-from-gallery picker (`src/shared/gallerySidebar.ts`): create / rename / delete folders (delete = merge into parent, or folder + files to Trash), 📂 Move to… (with "＋ New folder & move"), drag pictures onto a folder, width drag (remembered). Picker: tree replaces tabs / dropdown, fills the window, closes only with ✕ / Esc, ☑ Select + Move. Video galleries: Move to… for ticked clips. Galleries cover the whole window; `P` opens the gallery under the pointer (`src/shared/galleryFull.ts`). 🔍 thumbnail size slider shared by every gallery (80–480 px). New eye icons ◍ visible / ◯ hidden, scaled with the tile. Needs node pack with `/tj_shared/gallery_tools/*` (v1.56+). Ledger row 121.
+- Asset Library category management (node v1.64.0, `SPEC_RELAY_REFLIB_CATEGORIES.md`): "⚙ Manage categories" dialog (add / rename / delete with move / reorder by drag or ▲▼, `etc` fixed), category lists follow the server (`src/shared/reflibCategories.ts`, `reflibApi.ts`). Needs ComfyUI-TJ_NODE a96bfd4 + ComfyUI restart. Ledger row 122.
+
 ## [0.26.2] — 2026-12-02
 
 ### Added

@@ -3,6 +3,8 @@
 import { downloadImage, attachImageContextMenu } from "../../shared/imageDownload";
 import { C, el, clear, BRAND, SUBFOLDER } from "./core";
 import { confirmDialog } from "../../shared/ui";
+import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
+import { fullWindowGallery } from "../../shared/galleryFull";
 import { createCacheButton, applyThumb } from "../../shared/thumbCache";
 import { wireGalleryTools } from "../../shared/galleryTools";
 import { sendImagesToMinimax } from "../../shared/minimaxSend";
@@ -35,11 +37,21 @@ function btn(text: string, onClick: () => void, variant?: "primary" | "danger") 
 
 export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: (meta: any) => void, onSendTo: (mode: string, field: string, extra: string | undefined, filename: string) => void) {
   const ov = el("div", { style: { position: "absolute", inset: "0", zIndex: "55", background: "rgba(11,11,11,0.97)", borderRadius: "inherit", display: "none", flexDirection: "column", padding: "12px", gap: "8px", boxSizing: "border-box" } });
+  fullWindowGallery(ov);
 
   const topRow = el("div", { class: "aos-gallery-hdr", style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   topRow.appendChild(el("div", { text: "🖼 Gallery — Qwen 2.1", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
   const favBtn = btn("☆ Favs", () => { favOnly = !favOnly; favBtn.textContent = favOnly ? "★ Favs (ON)" : "☆ Favs"; reset(); });
   const selectModeBtn = btn("Select", () => toggleSelectMode());
+  const moveBtn = btn("📂 Move to…", async () => {
+    if (!selected.size) return;
+    const dest = await sb.pickDestination(galleryTool);
+    if (dest == null) return;
+    const files = Array.from(selected).map((k) => { const i = k.lastIndexOf("/"); return { subfolder: k.slice(0, i), filename: k.slice(i + 1) }; });
+    await sb.moveFiles(galleryTool, files, dest);
+    selectMode = true; toggleSelectMode(); reset();
+  });
+  moveBtn.style.display = "none";
   const deleteSelBtn = btn("Delete 0 Image(s)", () => deleteSelected(), "danger");
   deleteSelBtn.style.display = "none";
   const sendFLBtn = btn("→ FL2VA", () => sendSelectedToMinimax("firstlast"));
@@ -53,9 +65,13 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
   wireRevealButton(revealBtn);
   const refreshBtn = btn("↻ Reload", () => reset());
   const closeBtn = btn("✕ Close", () => (ov.style.display = "none"), "danger");
-  topRow.append(deleteSelBtn, selectModeBtn, favBtn, sendFLBtn, sendRefBtn, cacheBtn, toolsBtn, revealBtn, refreshBtn, closeBtn);
+  topRow.append(deleteSelBtn, moveBtn, selectModeBtn, favBtn, sendFLBtn, sendRefBtn, cacheBtn, toolsBtn, revealBtn, refreshBtn, closeBtn);
   ov.appendChild(topRow);
 
+  // folder tree (node SPEC_RELAY_GALLERY_FOLDERS): activeSub = the folder shown ("" = this tool's own output folder)
+  let activeSub = "";
+  const rootSub = () => state.saveSubfolder || SUBFOLDER;
+  const galleryTool = { id: "qwen21", label: "Qwen 2.1", nodeKey: "qwen21" };
   let favOnly = false, offset = 0, total = 0, loading = false;
   let loadedImages: GalleryImage[] = [];
   let selectMode = false;
@@ -76,6 +92,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     selectModeBtn.textContent = selectMode ? `${selected.size} Select` : "Select";
     deleteSelBtn.textContent = `Delete ${selected.size} Image(s)`;
     deleteSelBtn.style.display = selectMode && selected.size > 0 ? "inline-block" : "none";
+    moveBtn.style.display = selectMode && selected.size > 0 ? "inline-block" : "none";
   }
 
   async function deleteSelected() {
@@ -147,14 +164,14 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
       }
     }
     renderBig();
-    const eyeBtn = el("button", { type: "button", text: isSensitive(sensKey) ? "⊘" : "👁︎", title: "Hide / reveal this image", style: {
+    const eyeBtn = el("button", { type: "button", text: isSensitive(sensKey) ? "◯" : "◍", title: "Hide / reveal this image", style: {
       position: "absolute", top: "-2px", right: "-2px", zIndex: "3", width: "32px", height: "32px",
       borderRadius: "8px", background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", fontSize: "15px", cursor: "pointer",
     } });
     eyeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       setSensitive(sensKey, !isSensitive(sensKey));
-      eyeBtn.textContent = isSensitive(sensKey) ? "⊘" : "👁︎";
+      eyeBtn.textContent = isSensitive(sensKey) ? "◯" : "◍";
       renderBig();
     });
     bigBox.appendChild(eyeBtn);
@@ -205,6 +222,13 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     const url = outputViewUrl(img.filename, img.subfolder || "", img.mtime);
     const k = keyOf(img);
     const cell = el("div", { style: { position: "relative", borderRadius: "4px", overflow: "hidden", border: `1px solid ${C.border}`, background: C.bg2, cursor: "pointer" } });
+    cell.draggable = true;   // drag onto a folder in the left tree
+    cell.addEventListener("dragstart", (e) => {
+      const keys = selectMode && selected.has(k) ? Array.from(selected) : [k];
+      const files = keys.map((kk) => { const i = kk.lastIndexOf("/"); return { subfolder: kk.slice(0, i), filename: kk.slice(i + 1) }; });
+      e.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(files));
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    });
     const im = el("img", { style: { width: "100%", height: "auto", display: "block" } });
     applyThumb(im as HTMLImageElement, url);
     im.addEventListener("click", () => { if (selectMode) { toggleSel(k, cell); } else { openViewer(img, idx); } });
@@ -246,7 +270,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     if (loading) return;
     loading = true; moreBtn.textContent = "Loading…";
     try {
-      const data = await getGallery({ offset, limit: LIMIT, subfolder: state.saveSubfolder || SUBFOLDER, favonly: favOnly });
+      const data = await getGallery({ offset, limit: LIMIT, subfolder: activeSub || rootSub(), favonly: favOnly });
       const imgs = data.images || []; total = data.total || 0;
       imgs.forEach((img, i) => grid.appendChild(thumb(img, offset + i)));
       loadedImages = loadedImages.concat(imgs); offset += imgs.length;
@@ -258,12 +282,20 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
   }
   function reset() { clear(grid); offset = 0; loadedImages = []; loadMore(); }
 
-  ov.appendChild(grid);
-  ov.appendChild(el("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexShrink: "0" } }, [statusEl, moreBtn]));
+  const sb = createGallerySidebar({
+    tools: [galleryTool], getSub: rootSub,
+    onSelect: (_t: any, p: string) => { activeSub = p && p !== rootSub() ? p : ""; reset(); },
+    onChanged: () => reset(),
+    onToast: (m: string) => { statusEl.textContent = m; },
+  });
+  const mainCol = el("div", { style: { flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "8px" } });
+  mainCol.appendChild(grid);
+  mainCol.appendChild(el("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexShrink: "0" } }, [statusEl, moreBtn]));
+  ov.appendChild(el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } }, [sb.el, mainCol]));
 
   return {
     el: ov,
-    show() { ov.style.display = "flex"; reset(); },
+    show() { ov.style.display = "flex"; activeSub = ""; sb.state.tool = galleryTool; sb.state.path = rootSub(); sb.state.open.add(galleryTool.id + ":" + rootSub()); sb.refresh(); reset(); },
     hide() { ov.style.display = "none"; },
   };
 }

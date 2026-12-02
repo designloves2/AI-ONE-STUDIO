@@ -4,7 +4,8 @@
 // replace, save and delete. Modelled on ComfyUI-TJ_NODE's "Reference Asset Browser" node.
 // `mountAssetBrowser` returns { el, reload } and has no idea which node hosts it.
 import { C } from "./reflibDom";
-import { reflib, reflibError, CATEGORIES } from "./reflibApi";
+import { reflib, reflibError, CATEGORIES, loadCategories } from "./reflibApi";
+import { openCategoryManager } from "./reflibCategories";
 import { el, btn, fieldStyle } from "./reflibDom";
 import { openGalleryImport } from "./reflibGalleryImport";
 import { loadLimits, limitWarning } from "./reflibLimits";
@@ -229,6 +230,11 @@ export function mountAssetBrowser({ height }) {
     display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px", padding: "6px", borderTop: `1px solid ${C.border}` } },
     btnReplace, btnSave, btnDelete);
   view.box.appendChild(actions);
+  cats.box.appendChild(el("div", { style: { padding: "6px", borderTop: `1px solid ${C.border}` } },
+    btn("⚙ Manage categories", () => openCategoryManager({ onChange: async () => {
+      if (S.category !== "all" && !CATEGORIES.includes(S.category)) S.category = "all";
+      await reload();
+    } }), { width: "100%" })));
   // Web-only: on phones the viewer opens as a full-screen sheet over the list; this closes it (the node has no such control).
   const closeSheet = btn("✕", () => { S.id = null; S.detail = null; drawList(); drawView(); }, {
     position: "absolute", top: "4px", right: "6px", zIndex: "2", display: "none", background: "#c0392b", color: "#fff", border: "none", padding: "5px 12px" });
@@ -560,6 +566,7 @@ export function mountAssetBrowser({ height }) {
 
   async function reload() {
     loadLimits();
+    await loadCategories();
     const r = await reflib.list();
     if (!r.ok) {
       S.assets = [];

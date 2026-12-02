@@ -8,6 +8,7 @@ import { createCacheButton, applyThumb } from "./thumbCache";
 import { getComfyBase } from "./comfyBase";
 import { attachSensitiveToggle, mediaKey, isBlurred, wireRevealButton } from "./sensitiveMedia";
 import { mountGalleryLayout } from "./galleryLayout";
+import { createGallerySidebar, DRAG_TYPE } from "./gallerySidebar";
 
 const BASE = getComfyBase();
 
@@ -20,21 +21,25 @@ export interface GalleryToolDef {
   route?: string;
   /** limits the list to a scope (H3 Frames) */
   scope?: string;
+  /** gallery_tools node key: this gallery folders can be managed / pictures moved */
+  nodeKey?: string;
+  hide?: string[];
+  countKind?: "image" | "video";
 }
 
 export const IMAGE_GALLERY_TOOLS: GalleryToolDef[] = [
-  { id: "krea2", label: "Krea2", api: "/krea2_one", subfolder: "one_krea2" },
-  { id: "zimage", label: "Z-Image", api: "/z_image_turbo", subfolder: "one_z-image" },
-  { id: "klein", label: "Flux2 Klein", api: "/flux_klein", subfolder: "one_flux2-klein" },
-  { id: "qwen2511", label: "Qwen Image 2511", api: "/qwen2511_one", subfolder: "one_qwen2511" },
-  { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "one_qwen21" },
-  { id: "sdxl", label: "SDXL", api: "/sdxl_one", subfolder: "one_sdxl" },
-  { id: "anima", label: "Anima", api: "/anima_one", subfolder: "one_anima" },
-  { id: "moss", label: "Moss Image", api: "/moss_one", subfolder: "one_moss" },
+  { id: "krea2", label: "Krea2", api: "/krea2_one", subfolder: "one_krea2", nodeKey: "krea2" },
+  { id: "zimage", label: "Z-Image", api: "/z_image_turbo", subfolder: "one_z-image", nodeKey: "zimage" },
+  { id: "klein", label: "Flux2 Klein", api: "/flux_klein", subfolder: "one_flux2-klein", nodeKey: "klein" },
+  { id: "qwen2511", label: "Qwen Image 2511", api: "/qwen2511_one", subfolder: "one_qwen2511", nodeKey: "qwen2511" },
+  { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "one_qwen21", nodeKey: "qwen21" },
+  { id: "sdxl", label: "SDXL", api: "/sdxl_one", subfolder: "one_sdxl", nodeKey: "sdxl_one" },
+  { id: "anima", label: "Anima", api: "/anima_one", subfolder: "one_anima", nodeKey: "anima" },
+  { id: "moss", label: "Moss Image", api: "/moss_one", subfolder: "one_moss", nodeKey: "moss" },
   // MiniMax H3's Image Generator stills. Listed by H3's own /images route, which leaves out the clips' extracted last frames
   // (<folder>/frames) — those get their own tab right after it, so the image tab only shows what the Image Generator made and
   // the frames can still be picked as an attachment.
-  { id: "minimaxh3", label: "H3 Image", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images" },
+  { id: "minimaxh3", label: "H3 Image", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images", nodeKey: "minimax_h3", hide: ["frames", "_latent_checkpoints", "_manifests"], countKind: "image" },
   { id: "minimaxh3f", label: "H3 Frames", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images", scope: "frames" },
 ];
 
@@ -67,8 +72,8 @@ function liveSub(tool: { id?: string; subfolder: string }): string {
 
 // One page of a per-tool gallery (not INPUT / OUTPUT): the tool's own list route (default the generic /gallery),
 // optionally limited to a scope (H3 Frames).
-export function toolGalleryUrl(tool: { id?: string; api: string; subfolder: string; route?: string; scope?: string }, offset: number, limit: number): string {
-  return `${tool.api}/${tool.route || "gallery"}?offset=${offset}&limit=${limit}&subfolder=${encodeURIComponent(liveSub(tool))}${tool.scope ? `&scope=${tool.scope}` : ""}`;
+export function toolGalleryUrl(tool: { id?: string; api: string; subfolder: string; route?: string; scope?: string }, offset: number, limit: number, sub?: string): string {
+  return `${tool.api}/${tool.route || "gallery"}?offset=${offset}&limit=${limit}&subfolder=${encodeURIComponent(sub || liveSub(tool))}${tool.scope ? `&scope=${tool.scope}` : ""}`;
 }
 
 // A pseudo tool for ComfyUI's own input/ directory — not one of the 5 galleries above. Backed
@@ -144,7 +149,7 @@ async function fetchGallery(tool: GalleryToolDef, offset: number, limit: number,
   if (tool.id === OUTPUT_TOOL.id) return fetchRootGallery("output", offset, limit, folder);
   try {
     await resolveToolSubfolders();
-    const r = await fetch(`${BASE}${toolGalleryUrl(tool, offset, limit)}`, { credentials: "include" });
+    const r = await fetch(`${BASE}${toolGalleryUrl(tool, offset, limit, folder)}`, { credentials: "include" });
     if (!r.ok) throw new Error(String(r.status));
     return await r.json();
   } catch {
@@ -184,7 +189,8 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   let activeFolder = ""; // "" = the tab's own root (INPUT folder / OUTPUT folder) — loose files only, not a recursive dump; only meaningful for INPUT/OUTPUT, reset on every tool switch
 
   const ov = el("div", { style: { position: "fixed", inset: "0", background: "rgba(0,0,0,0.75)", zIndex: "100000", display: "flex", alignItems: "center", justifyContent: "center" } });
-  const box = el("div", { style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", padding: "12px", width: "min(1056px, 96vw)", height: "min(840px, 92vh)", minHeight: "0", boxShadow: "0 10px 40px rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", gap: "10px" } });
+  ov.setAttribute("data-tj-gallery", "1");
+  const box = el("div", { style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "0", padding: "12px", width: "100vw", height: "100vh", boxSizing: "border-box", minHeight: "0", boxShadow: "0 10px 40px rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", gap: "10px" } });
 
   const topRow = el("div", { class: "aos-gallery-hdr", style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   topRow.appendChild(el("div", { text: "🖼 Pick an image from the gallery", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
@@ -193,7 +199,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   const cacheBtn = createCacheButton(() => (
     activeTool.id === INPUT_TOOL.id ? { root: "input" as const, subfolder: activeFolder, recursive: false }
     : activeTool.id === OUTPUT_TOOL.id ? { root: "output" as const, subfolder: activeFolder, recursive: false }
-    : { root: "output" as const, subfolder: liveSub(activeTool), recursive: true }
+    : { root: "output" as const, subfolder: activeFolder || liveSub(activeTool), recursive: true }
   ), () => reloadGrid());
   topRow.appendChild(cacheBtn);
   const revealBtn = el("button", { type: "button", text: "👁 Show", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: `1px solid ${C.border}`, background: "#2a2a3a", color: "#fff" } }) as HTMLButtonElement;
@@ -201,79 +207,60 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   topRow.appendChild(revealBtn);
   topRow.appendChild(closeBtn);
 
-  const toolBar = el("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", flexShrink: "0" } });
-  function renderToolBar() {
-    clear(toolBar);
-    ALL_PICKER_TOOLS.forEach((t) => {
-      const active = t.id === activeTool.id;
-      const b = el("button", {
-        type: "button", text: t.label,
-        style: { cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "5px 10px", borderRadius: "14px", background: active ? BRAND : C.bg2, color: active ? "#fff" : C.text, border: `1px solid ${active ? BRAND : C.border}`, fontWeight: active ? "700" : "400" },
-      });
-      b.addEventListener("click", () => { if (activeTool.id !== t.id) { activeTool = t; activeFolder = ""; reset(); } });
-      toolBar.appendChild(b);
-    });
-  }
-  renderToolBar();
-
-  // Only INPUT/OUTPUT get a folder dropdown — the 5 per-tool tabs each have one fixed
-  // subfolder already (nothing to navigate). "INPUT folder"/"OUTPUT folder" first (loose root files only, named after the tab — user explicitly said no generic "(All)"), then the 2-level tree with
-  // space-indentation for the sub-level, mirroring node `6487c40`'s own dropdown shape.
-  const folderSel = el("select", {
-    style: { cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "5px 8px", borderRadius: "6px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, display: "none" },
-  }) as HTMLSelectElement;
-  folderSel.addEventListener("change", () => { activeFolder = folderSel.value; reloadGrid(); });
-  async function renderFolderSel() {
-    if (activeTool.id !== INPUT_TOOL.id && activeTool.id !== OUTPUT_TOOL.id) {
-      folderSel.style.display = "none";
-      return;
-    }
-    const root = activeTool.id === INPUT_TOOL.id ? "input" : "output";
-    const tree = await fetchFolderTree(root);
-    if (activeTool.id !== INPUT_TOOL.id && activeTool.id !== OUTPUT_TOOL.id) return; // switched away while awaiting
-    clear(folderSel);
-    // Default entry is named after the tab itself (user: "최상위는 OUTPUT 폴더와 INPUT폴더로
-    // 이름 만들고") rather than a generic "(All)"/"(Root)" — it shows only images sitting
-    // directly in input//output/'s own root, same as any other single-folder pick.
-    folderSel.appendChild(el("option", { value: "", text: activeTool.id === INPUT_TOOL.id ? "INPUT folder" : "OUTPUT folder" }));
-    tree.forEach((top) => {
-      folderSel.appendChild(el("option", { value: top.path, text: top.label }));
-      top.children.forEach((sub) => folderSel.appendChild(el("option", { value: sub.path, text: `  ${sub.label}` })));
-    });
-    folderSel.value = activeFolder;
-    folderSel.style.display = tree.length ? "" : "none";
-  }
-  // The underlying scan is always live server-side, but this dropdown only re-fetched on
-  // tab-switch/folder-pick — a folder created on disk while the picker sat open wouldn't show
-  // up. User: "실시간 갱신도 되야해." A background poll keeps the list current while the
-  // picker is open. Mirrors node `8b74eb4`.
-  //
-  // A `mousedown`-triggered refresh (rebuild the <option> list right as the native dropdown is
-  // about to open) was tried first and reverted — user: "드롭다운에서 폴더를 선택했어. 그리고
-  // 다시 드롭다운을 누르면 최상단으로 가는데 이러면 불편해." The rebuild only resolves after
-  // fetchFolderTree()'s async round trip, landing after the native popup had already started
-  // painting at its default (top) scroll position, so every re-open jumped away from whatever
-  // folder was selected. Mirrors node `33047e2` — removed entirely; the poll (guarded to skip
-  // while the dropdown has focus, so it can't rebuild mid-interaction either) is enough.
-  function refreshFolderSel() {
-    if (activeTool.id === INPUT_TOOL.id) delete folderTreeCache.input;
-    else if (activeTool.id === OUTPUT_TOOL.id) delete folderTreeCache.output;
-    else return;
-    renderFolderSel(); // cheap now — folder names only, no image scan
-  }
-  const folderPollTimer = window.setInterval(() => {
-    if (document.activeElement === folderSel) return; // don't rebuild options while it's focused/open
-    if (activeTool.id === INPUT_TOOL.id || activeTool.id === OUTPUT_TOOL.id) refreshFolderSel();
-  }, 5000);
+  // Left: file-browser style tree (one entry per gallery, real sub-folders under it). INPUT / OUTPUT are read-only trees.
+  const toNodes = (nodes: FolderNode[]): any[] => nodes.map((n) => ({ name: n.label, path: n.path, children: toNodes(n.children) }));
+  const treeOf = async (root: "input" | "output") => { delete folderTreeCache[root]; return toNodes(await fetchFolderTree(root)); };
+  const sidebar = createGallerySidebar({
+    tools: ALL_PICKER_TOOLS.map((t) => (t.id === INPUT_TOOL.id || t.id === OUTPUT_TOOL.id) ? Object.assign(t, { children: () => treeOf(t.id === INPUT_TOOL.id ? "input" : "output") }) : t),
+    getSub: (t: GalleryToolDef) => liveSub(t),
+    onSelect: (t: GalleryToolDef, path: string) => {
+      const next = ALL_PICKER_TOOLS.find((x) => x.id === t.id)!;
+      activeTool = next;
+      // per-tool entries: a path equal to the tool own folder = its whole gallery
+      activeFolder = (next.id === INPUT_TOOL.id || next.id === OUTPUT_TOOL.id) ? (path || "") : (path && path !== liveSub(next) ? path : "");
+      reset();
+    },
+    onChanged: () => reset(),
+    onToast: (m: string) => { statusEl.textContent = m; },
+  });
+  sidebar.state.tool = activeTool;
+  const folderPollTimer = window.setInterval(() => { sidebar.refresh(); }, 5000);
 
   const grid = el("div", { style: { display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gridAutoRows: "min-content", gap: "6px", overflowY: "auto", flex: "1", minHeight: "0", alignContent: "start" } });
+  const selected = new Map<string, PickerImage>();   // key -> img (select mode)
+  let selectMode = false;
+  const selBar = el("div", { style: { display: "none", alignItems: "center", gap: "8px", flexShrink: "0", fontSize: "11px", color: C.text } });
+  const selInfo = el("span", { style: { flex: "1" } });
+  const moveBtn = el("button", { type: "button", text: "📂 Move to…", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "5px 10px", borderRadius: "6px", border: `1px solid ${BRAND}`, background: BRAND, color: "#fff" } });
+  selBar.append(selInfo, moveBtn);
+  const selectBtn = el("button", { type: "button", text: "☑ Select", title: "Select pictures to move them into another folder", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: `1px solid ${C.border}`, background: C.bg2, color: C.text } });
+  const selKey = (img: PickerImage) => (img.subfolder || "") + "/" + img.filename;
+  function updateSel() {
+    selInfo.textContent = `${selected.size} selected — click pictures, then Move to… (or drag them onto a folder on the left)`;
+    selBar.style.display = selectMode && activeTool.nodeKey ? "flex" : "none";
+    selectBtn.style.background = selectMode ? BRAND : C.bg2; selectBtn.style.color = selectMode ? "#fff" : C.text;
+    selectBtn.style.display = activeTool.nodeKey ? "" : "none";
+  }
+  selectBtn.addEventListener("click", () => { selectMode = !selectMode; selected.clear(); reset(); });
+  moveBtn.addEventListener("click", async () => {
+    if (!selected.size) return;
+    const dest = await sidebar.pickDestination(activeTool);
+    if (!dest) return;
+    await sidebar.moveFiles(activeTool, [...selected.values()].map((i) => ({ filename: i.filename, subfolder: i.subfolder || "" })), dest);
+    selected.clear();
+  });
   mountGalleryLayout(grid, topRow, { colMin: 120, before: closeBtn, like: closeBtn });
+  topRow.insertBefore(selectBtn, cacheBtn);
   const statusEl = el("div", { style: { color: C.muted, fontSize: "11px", flexShrink: "0" } });
   const moreBtn = el("button", { type: "button", text: "Load more", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "6px 10px", borderRadius: "6px", border: `1px solid ${C.border}`, background: C.bg2, color: C.text, flexShrink: "0" } });
   moreBtn.style.display = "none";
   moreBtn.addEventListener("click", () => loadMore());
 
-  box.append(topRow, toolBar, folderSel, grid, statusEl, moreBtn);
+  const main = el("div", { style: { flex: "1", minWidth: "0", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px" } });
+  main.append(selBar, grid, statusEl, moreBtn);
+  const body = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
+  body.append(sidebar.el, main);
+  box.append(topRow, body);
   ov.appendChild(box);
 
   function close() {
@@ -283,11 +270,9 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   }
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
-  ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
 
   function reset() {
-    renderToolBar();
-    renderFolderSel();
+    updateSel();
     reloadGrid();
   }
 
@@ -319,8 +304,24 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
       // is a one-click action with no "are you sure", so a blurred item must not reach onPick.
       const k = mediaKey(img.filename, img.subfolder || "");
       attachSensitiveToggle(cell, im, k, "tl");
+      if (tool.nodeKey) {
+        cell.draggable = true;
+        cell.addEventListener("dragstart", (e) => {
+          const files = selectMode && selected.has(selKey(img)) ? [...selected.values()] : [img];
+          e.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(files.map((i) => ({ filename: i.filename, subfolder: i.subfolder || "" }))));
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+        });
+      }
+      const mark = () => { const on = selected.has(selKey(img)); cell.style.outline = on ? `3px solid ${BRAND}` : ""; cell.style.opacity = on ? "0.8" : ""; };
+      mark();
       cell.addEventListener("click", async () => {
         if (picking) return;
+        if (selectMode && tool.nodeKey) {
+          const kk = selKey(img);
+          selected.has(kk) ? selected.delete(kk) : selected.set(kk, img);
+          mark(); updateSel();
+          return;
+        }
         if (isBlurred(k)) return;
         picking = true;
         const prevOpacity = cell.style.opacity;
@@ -342,6 +343,12 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
     loading = false;
   }
 
+  resolveToolSubfolders().then(() => {
+    const t = activeTool;
+    sidebar.state.path = t.nodeKey ? liveSub(t) : "";
+    sidebar.state.open.add(t.id + ":" + (t.nodeKey ? liveSub(t) : ""));
+    return sidebar.refresh();
+  });
   reset();
   document.body.appendChild(ov);
 }

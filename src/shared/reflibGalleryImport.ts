@@ -28,7 +28,7 @@ const IMAGE_GALLERY_TOOLS = [
   { id: "minimaxh3f", label: "H3 Frames", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images", scope: "frames" },
 ];
 const base = () => getComfyBase();
-import { reflib, reflibError, CATEGORIES } from "./reflibApi";
+import { reflib, reflibError, CATEGORIES, loadCategories } from "./reflibApi";
 import { el, btn, fieldStyle } from "./reflibDom";
 
 const BRAND = C.lime;
@@ -164,6 +164,11 @@ export function openGalleryImport(onDone, options = {}) {
 
   // Register bar
   const cat = el("select", { style: { ...fieldStyle, width: "auto" } }, CATEGORIES.map(c => el("option", { value: c, text: c })));
+  loadCategories().then(() => {
+    const keep = cat.value;
+    cat.replaceChildren(...CATEGORIES.map(c => el("option", { value: c, text: c })));
+    if (CATEGORIES.includes(keep)) cat.value = keep;
+  });
   const sub = el("input", { type: "text", placeholder: "sub-category (optional)", style: { ...fieldStyle, width: "190px" } });
   const countLabel = el("span", { style: { color: C.muted } });
   const goBtn = btn("Register selected", () => register(), { background: BRAND, color: "#fff", border: "none", fontWeight: "700" });
@@ -186,7 +191,7 @@ export function openGalleryImport(onDone, options = {}) {
     setBtn.disabled = busy;
     // The category follows the kind of what is selected, unless it has been chosen by hand.
     const kinds = new Set([...picked.values()].map(r => r.kind));
-    if (kinds.size === 1 && !cat.dataset.touched) cat.value = DEFAULT_CATEGORY[[...kinds][0]];
+    if (kinds.size === 1 && !cat.dataset.touched && CATEGORIES.includes(DEFAULT_CATEGORY[[...kinds][0]])) cat.value = DEFAULT_CATEGORY[[...kinds][0]];
   }
   cat.addEventListener("change", () => { cat.dataset.touched = "1"; });
 

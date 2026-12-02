@@ -7,6 +7,9 @@
 // shortcuts you'd expect from a review pass.
 import { downloadVideo, attachMediaContextMenu } from "../../shared/imageDownload";
 import { wireGalleryTools } from "../../shared/galleryTools";
+import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
+import { mountGalleryLayout } from "../../shared/galleryLayout";
+import { fullWindowGallery } from "../../shared/galleryFull";
 import { composeStitchedPrompt, C, BRAND, el, clear, SUBFOLDER, framesToSeconds, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, FPS, computeRtxTarget } from "./core";
 import { button, select, numberField } from "./uiCommon";
 import { galleryPageSize, fetchFirst, mergeUnique, loadMoreButton } from "../../shared/galleryMore";
@@ -241,6 +244,11 @@ export function createGalleryOverlay(state, ctx) {
   });
   // ── stitch mode (A6) — pick clips in click order, then concat server-side ──────────
   let stitchMode = false;
+  // Move clips between sub-folders: "Select" ticks clips (own set, independent of the stitch / post picks)
+  let moveMode = false;
+  const moveSel = new Set();    // vKey(v)
+  let activeSub = "";           // sub-folder picked in the tree ("" = the gallery's own folder)
+  const galleryTool = { id: "ltx25", label: "LTX 2.5", nodeKey: "ltx25", hide: ["frames", "_latent_checkpoints", "_manifests"], countKind: "video" };
   let stitchOrder = [];   // array of video keys (filename|subfolder), in pick order
   const vKey = v => `${v.subfolder || ""}|${v.filename}`;
 
@@ -330,7 +338,22 @@ export function createGalleryOverlay(state, ctx) {
   wireRevealButton(revealBtn);
   const toolsBtn = button("🧹 Tools", () => {});
   wireGalleryTools(toolsBtn, () => ({ nodeKey: "ltx25", folder: state.saveSubfolder || SUBFOLDER, onChanged: () => refresh() }));
-  hdr.append(filterSel, stitchBtn, upBtn, rifeBtn, resizeBtn, revealBtn, toolsBtn, refreshBtn, folderBtn, button("✕ Close", () => hide(), "danger"));
+  const moveBtn = button("📂 Move to…", async () => {
+    const files = videos.filter(v => moveSel.has(vKey(v))).map(v => ({ filename: v.filename, subfolder: v.subfolder || "" }));
+    if (!files.length) return;
+    const dest = await sb.pickDestination(galleryTool);
+    if (!dest) return;
+    await sb.moveFiles(galleryTool, files, dest);
+    moveSel.clear(); moveMode = false; paintMoveBtns(); renderGrid();
+  });
+  const selectMoveBtn = button("Select", () => { moveMode = !moveMode; moveSel.clear(); paintMoveBtns(); renderGrid(); });
+  function paintMoveBtns() {
+    selectMoveBtn.textContent = moveMode && moveSel.size ? `${moveSel.size} Select` : "Select";
+    selectMoveBtn.style.background = moveMode ? BRAND : C.bg2;
+    moveBtn.style.display = moveMode && moveSel.size ? "" : "none";
+  }
+  moveBtn.style.display = "none";
+  hdr.append(moveBtn, selectMoveBtn, filterSel, stitchBtn, upBtn, rifeBtn, resizeBtn, revealBtn, toolsBtn, refreshBtn, folderBtn, button("✕ Close", () => hide(), "danger"));
 
   const stitchBar = el("div", { style: {
     display: "none", flexShrink: "0", alignItems: "center", gap: "8px",
@@ -1248,7 +1271,24 @@ export function createGalleryOverlay(state, ctx) {
   hint.innerHTML = "double-click a clip to play it full screen · "
     + "<b>space</b> play/pause · <b>← →</b> seek · <b>[ ]</b> previous / next · <b>Esc</b> close";
 
-  ov.append(hdr, stitchBar, audioOverrideBar, upBar, rifeBar, resizeBar, grid, hint);
+  mountGalleryLayout(grid, hdr, { colMin: 168, before: refreshBtn, like: refreshBtn });
+  const sb = createGallerySidebar({
+    tools: [galleryTool],
+    getSub: () => state.saveSubfolder || SUBFOLDER,
+    onSelect: (t, path) => { activeSub = path && path !== (state.saveSubfolder || SUBFOLDER) ? path : ""; refresh(); },
+    onChanged: () => refresh(),
+    onToast: (m) => { countTag.textContent = m; },
+  });
+  function openTree() {
+    activeSub = ""; sb.state.tool = galleryTool; sb.state.path = state.saveSubfolder || SUBFOLDER;
+    sb.state.open.add(galleryTool.id + ":" + (state.saveSubfolder || SUBFOLDER)); sb.refresh();
+  }
+  const mainCol = el("div", { style: { flex: "1", minWidth: "0", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px" } });
+  mainCol.append(stitchBar, audioOverrideBar, upBar, rifeBar, resizeBar, grid, hint);
+  const bodyRow = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
+  bodyRow.append(sb.el, mainCol);
+  ov.append(hdr, bodyRow);
+  fullWindowGallery(ov, "9998");
 
   // ── fullscreen player ──────────────────────────────────────────────────────
   const player = el("div", { style: {
@@ -1304,7 +1344,7 @@ export function createGalleryOverlay(state, ctx) {
     if (!curSensKey) return;
     const marked = isSensitive(curSensKey);
     pShade.style.display = isBlurred(curSensKey) ? "flex" : "none";
-    pEye.textContent = marked ? "⊘" : "\u{1F441}︎";
+    pEye.textContent = marked ? "◯" : "\u{1F441}︎";
     pEye.title = marked ? "Reveal this clip" : "Hide this clip";
   }
   const revealAndPlay = () => {
@@ -1547,7 +1587,18 @@ export function createGalleryOverlay(state, ctx) {
         hoverVideo.currentTime = 0; hoverVideo.play?.().catch(() => {});
       });
       thumbWrap.addEventListener("mouseleave", stopGridVideos);
-      if (stitchMode) {
+      if (moveMode && !stitchMode && !postMode && !pickCallback) {
+        const mk = vKey(v);
+        card.addEventListener("click", () => { moveSel.has(mk) ? moveSel.delete(mk) : moveSel.add(mk); paintMoveBtns(); renderGrid(); });
+        if (moveSel.has(mk)) {
+          card.style.borderColor = BRAND;
+          card.appendChild(el("div", { text: "✓", style: {
+            position: "absolute", top: "5px", left: "5px", zIndex: "2",
+            width: "20px", height: "20px", borderRadius: "50%", background: BRAND, color: "#fff",
+            fontSize: "12px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center",
+          }}));
+        }
+      } else if (stitchMode) {
         card.addEventListener("click", () => {
           const key = vKey(v);
           const idx = stitchOrder.indexOf(key);
@@ -1645,6 +1696,13 @@ export function createGalleryOverlay(state, ctx) {
         );
         meta.appendChild(bar);
       }
+      card.draggable = true;
+      card.addEventListener("dragstart", (e) => {
+        const key = vKey(v);
+        const files = moveSel.has(key) ? videos.filter(x => moveSel.has(vKey(x))) : [v];
+        e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(files.map(i => ({ filename: i.filename, subfolder: i.subfolder || "" }))));
+        e.dataTransfer.effectAllowed = "move";
+      });
       card.append(thumbWrap, meta);
       grid.appendChild(card);
     });
@@ -1653,7 +1711,7 @@ export function createGalleryOverlay(state, ctx) {
     if (postMode) refreshPostBars();
   }
 
-  const fetchVideoPage = (offset, limit) => listVideos(state.saveSubfolder || SUBFOLDER, { offset, limit });
+  const fetchVideoPage = (offset, limit) => listVideos(activeSub || state.saveSubfolder || SUBFOLDER, { offset, limit });
 
   // A refresh (or a delete) re-fetches at least as many clips as were showing, so the
   // grid does not snap back to the first page.
@@ -1888,6 +1946,7 @@ ${vision}
   }
 
   function hide() {
+    moveMode = false; moveSel.clear(); paintMoveBtns();
     closePlayer(); stopGridVideos(); ov.style.display = "none";
     clear(grid);
     if (!postRunning) setMode(null, false);
@@ -1898,11 +1957,11 @@ ${vision}
   return {
     el: ov,
     playerEl: player,
-    show() { ov.style.display = "flex"; refresh(); resumePostJob(); },
+    show() { ov.style.display = "flex"; openTree(); refresh(); resumePostJob(); },
     // Open this same gallery in "pick a clip" mode — a card click copies it into input/
     // and hands (inputFilename, videoItem) to onPick, then closes. Used wherever a
     // feature needs a source clip instead of a separate, badge-less picker of its own.
-    showPicker(onPick, opts) { pickCallback = onPick; pickOpts = opts || null; ov.style.display = "flex"; refresh(); },
+    showPicker(onPick, opts) { pickCallback = onPick; pickOpts = opts || null; ov.style.display = "flex"; openTree(); refresh(); },
     hide,
     isOpen: () => ov.style.display !== "none",
     isPlaying: () => player.style.display !== "none",

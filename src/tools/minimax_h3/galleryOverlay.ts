@@ -7,6 +7,8 @@ import type { MinimaxState } from "./core";
 import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, computeRtxTarget, framesToSeconds, composeStitchedPrompt } from "./core";
 import { button, el, clear, confirmDialog, alertDialog, select, numberField } from "../../shared/ui";
 import { wireGalleryTools } from "../../shared/galleryTools";
+import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
+import { mountGalleryLayout } from "../../shared/galleryLayout";
 import { C, BRAND } from "../../identity";
 
 // "This is a stitch result" (card border / ★ badge / ★-only filter / Stitch mode button) used
@@ -324,6 +326,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     deleteSelBtn.textContent = n ? `🗑 Delete Selection (${n})` : "🗑 Delete Selection";
     deleteSelBtn.disabled = n === 0;
     deleteSelBtn.style.opacity = n === 0 ? "0.5" : "1";
+    moveBtn.style.display = n ? "" : "none";
   }
   deleteSelBtn.addEventListener("click", async () => {
     const picked = [...selectedKeys].map((k) => videos.find((v) => vKey(v) === k)).filter(Boolean) as GalleryVideo[];
@@ -346,6 +349,21 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     else ctx.showPopup(`Deleted ${picked.length} clip(s).`, false);
   });
 
+  // Move the ticked clips into a sub-folder (the left tree manages the folders themselves)
+  let activeSub = "";   // sub-folder picked in the tree ("" = the gallery's own folder)
+  const galleryTool = { id: "minimaxh3video", label: "H3 Video", nodeKey: "minimax_h3", hide: ["frames", "_latent_checkpoints", "_manifests"], countKind: "video" };
+  const moveBtn = el("button", {
+    type: "button", text: "📂 Move to…", title: "Move the checked clips into a folder",
+    style: { cursor: "pointer", fontFamily: "inherit", fontSize: "10.5px", padding: "5px 11px", borderRadius: "6px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, display: "none" },
+  }) as HTMLButtonElement;
+  moveBtn.addEventListener("click", async () => {
+    const files = [...selectedKeys].map((k) => videos.find((v) => vKey(v) === k)).filter(Boolean).map((v: any) => ({ filename: v.filename, subfolder: v.subfolder || "" }));
+    if (!files.length) return;
+    const dest = await sb.pickDestination(galleryTool);
+    if (!dest) return;
+    await sb.moveFiles(galleryTool, files, dest);
+    selectedKeys.clear(); refreshDeleteSelBtn(); renderGrid();
+  });
   const filterSel = select(GALLERY_FILTERS.map((f) => ({ value: f.value, label: f.label })), galleryFilter, (v) => { galleryFilter = v; renderGrid(); });
   (filterSel as HTMLElement).style.cssText += "width:auto;font-size:10.5px;padding:5px 8px;";
   const refreshBtn = toolBtn("↻", "Refresh");
@@ -407,7 +425,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   wireRevealButton(revealBtn);
   const toolsBtn = button("🧹 Tools", () => {});
   wireGalleryTools(toolsBtn, () => ({ nodeKey: "minimax_h3", folder: state.saveSubfolder || SUBFOLDER, onChanged: () => refresh() }));
-  hdr.append(deleteSelBtn, filterSel, stitchBtn, upscaleBtn, interpBtn, resizeBtn, revealBtn, toolsBtn, refreshBtn, folderBtn, button("✕ Close", () => hide(), "danger"));
+  hdr.append(deleteSelBtn, moveBtn, filterSel, stitchBtn, upscaleBtn, interpBtn, resizeBtn, revealBtn, toolsBtn, refreshBtn, folderBtn, button("✕ Close", () => hide(), "danger"));
 
   const stitchBar = el("div", { class: "hidden items-center gap-2 shrink-0 rounded-lg", style: { background: C.bg1, border: `1px solid ${BRAND}`, padding: "7px 10px" } });
   const stitchInfo = el("div", { class: "flex-1 text-[10.5px]", style: { color: C.text } });
@@ -1229,7 +1247,24 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   const hint = el("div", { class: "shrink-0 text-[10px] text-center", style: { color: C.muted } });
   hint.innerHTML = "double-click a clip to play it full screen · <b>space</b> play/pause · <b>← →</b> seek · <b>[ ]</b> previous / next · <b>Esc</b> close";
 
-  ov.append(hdr, stitchBar, audioOverrideBar, upscaleBar, interpBar, resizeBar, grid, hint);
+  mountGalleryLayout(grid, hdr, { colMin: 168, before: refreshBtn, like: refreshBtn });
+  // Left: file-browser style folder tree (create / rename / delete sub-folders, move clips into them)
+  const sb = createGallerySidebar({
+    tools: [galleryTool],
+    getSub: () => state.saveSubfolder || SUBFOLDER,
+    onSelect: (_t: any, path: string) => { activeSub = path && path !== (state.saveSubfolder || SUBFOLDER) ? path : ""; refresh(); },
+    onChanged: () => refresh(),
+    onToast: (m: string) => { countTag.textContent = m; },
+  });
+  function openTree() {
+    activeSub = ""; sb.state.tool = galleryTool; sb.state.path = state.saveSubfolder || SUBFOLDER;
+    sb.state.open.add(galleryTool.id + ":" + (state.saveSubfolder || SUBFOLDER)); sb.refresh();
+  }
+  const mainCol = el("div", { style: { flex: "1", minWidth: "0", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px" } });
+  mainCol.append(stitchBar, audioOverrideBar, upscaleBar, interpBar, resizeBar, grid, hint);
+  const bodyRow = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
+  bodyRow.append(sb.el, mainCol);
+  ov.append(hdr, bodyRow);
 
   // ── fullscreen player ───────────────────────────────────────────────────
   const player = el("div", { class: "hidden fixed inset-0 z-[100000] flex-col", style: { display: "none", background: "rgba(0,0,0,0.97)" } });
@@ -1269,7 +1304,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     if (!curSensKey) return;
     const marked = isSensitive(curSensKey);
     pShade.style.display = isBlurred(curSensKey) ? "flex" : "none";
-    pEye.textContent = marked ? "⊘" : "👁︎";
+    pEye.textContent = marked ? "◯" : "◍";
     pEye.title = marked ? "Reveal this clip" : "Hide this clip";
   }
   const revealAndPlay = () => {
@@ -1586,6 +1621,13 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
         );
         meta.appendChild(bar);
       }
+      card.draggable = true;
+      card.addEventListener("dragstart", (e) => {
+        const key = vKey(v);
+        const files = selectedKeys.has(key) ? videos.filter((x) => selectedKeys.has(vKey(x))) : [v];
+        e.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(files.map((i: any) => ({ filename: i.filename, subfolder: i.subfolder || "" }))));
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+      });
       card.append(thumbWrap, meta);
       grid.appendChild(card);
     });
@@ -1594,7 +1636,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     else if (mode === "upscale" || mode === "rife" || mode === "resize") refreshPostBar();
   }
 
-  const fetchVideoPage = (offset: number, limit: number) => listVideos(state.saveSubfolder || SUBFOLDER, { offset, limit });
+  const fetchVideoPage = (offset: number, limit: number) => listVideos(activeSub || state.saveSubfolder || SUBFOLDER, { offset, limit });
 
   // A refresh (or a delete) re-fetches at least as many clips as were showing, so the
   // grid does not snap back to the first page.
@@ -1800,6 +1842,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     show() {
       fitBelowTopbar();
       ov.style.display = "flex";
+      openTree();
       refresh();
       resumePostJob();
     },
@@ -1811,6 +1854,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       pickCallback = onPick;
       mode = null; stitchOrder = []; postPick = null;
       ov.style.display = "flex";
+      openTree();
       refresh();
     },
     hide,

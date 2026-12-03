@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.28.0] — 2026-12-03
+
+### Added
+- H3 Image Generator ⏭ Next Gen (node v1.65.0, `SPEC` relay from the studio session): while a final T2I / Reference to Image run renders, ⏭ Next Gen copies the whole panel into the same Next Gen queue the video mode uses (📋 list with ✕ Cancel); when the run finishes cleanly, entry #1 takes over the panel and starts. Stop empties the whole queue. Preview runs and Character Sheet are not queued. The queue list shows `T2I | R2I | Character Sheet · <first 40 characters of the prompt>`. Ledger row 123.
+
 ## [0.27.0] — 2026-12-03
 
 ### Added

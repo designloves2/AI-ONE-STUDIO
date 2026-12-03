@@ -4295,6 +4295,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     genBtn.disabled = true;
     const genLabel = genBtn.textContent;
     genBtn.textContent = "⏳ Running…";
+    if (opts.final) nextGenBtn.style.display = "";   // Next Gen: queue the panel as it is now (final runs only)
     setStatus(opts.final ? "Image Generator — rendering…" : "Image Generator — preview…");
     resetPreview();
     startClock();
@@ -4389,10 +4390,23 @@ export function renderMinimaxH3(container: HTMLElement) {
       setStatus(`Error: ${why || e.message}`);
       showPopup(why || e.message, true);
     } finally {
-      running = false; stopRequested = false;
+      // Next Gen (final runs only): entry #1 takes over the panel once this run finished cleanly; Stop drops the whole queue.
+      const queued = (opts.final && !stopRequested && nextQueue.length) ? nextQueue.shift() : null;
+      if (opts.final && stopRequested) nextQueue = [];
+      if (opts.final && !queued) nextGenBtn.style.display = "none";
+      running = false;
+      if (opts.final) stopRequested = false;
       genBtn.disabled = false; genBtn.textContent = genLabel || "▶ Generate";
       try { await freeMemory(); } catch {}
+      renderNextQueue();
       stopClock();
+      if (queued) {
+        Object.assign(state, queued);
+        persist();
+        renderPills();
+        renderLeft();
+        setTimeout(() => dispatchGenerate(), 50);
+      }
     }
   }
 
@@ -6124,6 +6138,11 @@ export function renderMinimaxH3(container: HTMLElement) {
   queueListBtn.appendChild(queueCountDot);
   let nextQueue: MinimaxState[] = [];
   function summarizeQueued(snap: MinimaxState) {
+    if (snap.generationMode === "imagegen") {
+      const kind = snap.imageGenMode === "charsheet" ? "Character Sheet" : snap.imageGenMode === "ref2i" ? "R2I" : "T2I";
+      const t = String(snap.imgPrompt || "");
+      return `${kind} · ${t.slice(0, 40)}${t.length > 40 ? "…" : ""}`;
+    }
     const active = (snap.prompts || []).filter((p) => p && p.enabled !== false && (p.text || "").trim());
     const first = active[0]?.text || "(no prompt text)";
     return `${active.length} clip${active.length === 1 ? "" : "s"} · ${String(first).slice(0, 40)}${first.length > 40 ? "…" : ""}`;
@@ -6518,7 +6537,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
   }
 
-  genBtn.addEventListener("click", () => {
+  genBtn.addEventListener("click", () => dispatchGenerate());
+  function dispatchGenerate() {
     if (state.generationMode === "ltxupscale") { runLtxUpscale(); return; }
     if (state.generationMode === "facerefine") { runFaceRefine(); return; }
     if (state.generationMode === "imagegen") {
@@ -6527,7 +6547,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
     if (state.generationMode === "postprocess") { runPostprocess({ full: true }); return; }
     runGenerate();
-  });
+  }
 
   async function runGenerate(resume?: RunProgress) {
     if (running) return;
@@ -6874,7 +6894,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         persist();
         renderPills();
         renderLeft();
-        setTimeout(() => runGenerate(), 50);
+        setTimeout(() => dispatchGenerate(), 50);
       }
     }
   }

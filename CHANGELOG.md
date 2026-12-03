@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.29.1] — 2026-12-03
+
+### Fixed
+- Galleries keep the scroll position on "Load more" (node v1.66.1): it jumped back to the top. Masonry re-measuring restores the position (`src/shared/galleryLayout.ts`), and the H3 video / H3 image / LTX 2.5 galleries rebuild their grid through the new `keepScroll`. Ledger row 125.
+
 ## [0.29.0] — 2026-12-03
 
 ### Added

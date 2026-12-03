@@ -8,7 +8,7 @@
 import { downloadVideo, attachMediaContextMenu } from "../../shared/imageDownload";
 import { wireGalleryTools } from "../../shared/galleryTools";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
-import { mountGalleryLayout } from "../../shared/galleryLayout";
+import { mountGalleryLayout, keepScroll } from "../../shared/galleryLayout";
 import { fullWindowGallery } from "../../shared/galleryFull";
 import { composeStitchedPrompt, C, BRAND, el, clear, SUBFOLDER, framesToSeconds, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, FPS, computeRtxTarget } from "./core";
 import { button, select, numberField } from "./uiCommon";
@@ -1729,7 +1729,7 @@ export function createGalleryOverlay(state, ctx) {
     const d = await fetchVideoPage(videos.length, galleryPageSize(state));
     videos = mergeUnique(videos, d.videos || []);
     videoTotal = (d.videos || []).length ? Number(d.total) || videos.length : videos.length;
-    renderGrid();
+    keepScroll(grid, renderGrid);
   }
 
   // Shared by the card's own mini-buttons and Prompt View popup's footer buttons below.

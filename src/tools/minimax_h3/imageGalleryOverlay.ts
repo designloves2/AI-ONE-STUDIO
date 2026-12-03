@@ -22,7 +22,7 @@ import { galleryPageSize, fetchFirst, mergeUnique, loadMoreButton } from "../../
 import { queuePrompt } from "./comfyClient";
 import { buildImageUpscaleGraph } from "./graphBuilder";
 import { makeSensitiveControl, mediaKey, isBlurred, attachSensitiveToggle, wireRevealButton } from "../../shared/sensitiveMedia";
-import { mountGalleryLayout } from "../../shared/galleryLayout";
+import { mountGalleryLayout, keepScroll } from "../../shared/galleryLayout";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
 import { fullWindowGallery } from "../../shared/galleryFull";
 import { attachPanZoom } from "../../shared/panZoom";
@@ -749,7 +749,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     const d = await fetchImagePage(images.length, galleryPageSize(state));
     images = mergeUnique(images, d.images || []);
     imageTotal = (d.images || []).length ? Number(d.total) || images.length : images.length;
-    renderGrid();
+    keepScroll(grid, renderGrid);
   }
 
   function show() {

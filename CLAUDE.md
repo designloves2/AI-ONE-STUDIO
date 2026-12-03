@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.29.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.29.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-03 v0.29.1 (`PORT_LEDGER.md` 행 125): 노드 v1.66.1 이식 — 갤러리 Load more를 눌러도 보던 위치 유지(`galleryLayout.ts`의 `keepScroll` + Masonry 재계산 때 스크롤 복원). Krea2·H3 영상·H3 이미지에서 Grid/Masonry 확인. 미검증: LTX 갤러리(Load more가 뜰 만큼 영상이 없음), 불러오기 창, 설치된 앱, 터치 기기.
 - 2026-12-03 v0.29.0 (`PORT_LEDGER.md` 행 124): 노드 v1.66.0 이식 — 갤러리 Privacy 스위치(👁 Show 앞 `🔒 Privacy ON/🔓 OFF`, ON = 가린 사진을 썸네일에서 완전히 제외, 기본 OFF, `tj_gallery_privacy`). `sensitiveMedia.ts`의 `addPrivacyFilter`; H3 영상 갤러리는 카드를 직접 넘김; 음악 커버는 제외. 미검증: H3/LTX 영상 갤러리·불러오기 창·ITDA 화면.
 - 2026-12-03 v0.28.0 (`PORT_LEDGER.md` 행 123): 노드 v1.65.0 이식 — H3 Image Generator(T2I/R2I 최종 실행)에 ⏭ Next Gen(영상 모드와 같은 큐·📋 목록, 끝나면 1번 항목이 패널을 이어받아 실행, Stop = 큐 전체 비움, 미리보기·Character Sheet는 큐 대상 아님). `dispatchGenerate()`로 모드별 실행기를 고름. 미검증: 실제 렌더(GPU)·큐 화면·Stop 동작.
 - 2026-12-03 v0.27.0 (`PORT_LEDGER.md` 행 121·122): (1) 노드 d92ef6a 갤러리 개편 이식 — 왼쪽 폴더 트리(`src/shared/gallerySidebar.ts`, 만들기/이름변경/삭제/Move to…/끌어놓기), 이미지 도구 8개·H3 이미지·H3 영상·LTX·불러오기 선택 창에 적용, 갤러리 전체 창 + `P` 키(`galleryFull.ts`), 🔍 썸네일 슬라이더(`tj_gallery_thumb`), 눈 아이콘 ◍/◯. 노드 팩 v1.56+ 필요. H3 영상 갤러리는 원래 있던 카드 체크박스로 Move(별도 Select 없음). (2) 노드 v1.64.0 Asset 카테고리 관리(`reflibCategories.ts`, 서버는 TJ_NODE a96bfd4 — ComfyUI 재시작 필요). 미검증: 실제 폴더 만들기·이동·삭제, 끌어놓기, P 키, 카테고리 추가·이름변경·삭제·순서, 설치된 앱.

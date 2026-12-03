@@ -8,7 +8,7 @@ import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, compute
 import { button, el, clear, confirmDialog, alertDialog, select, numberField } from "../../shared/ui";
 import { wireGalleryTools } from "../../shared/galleryTools";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
-import { mountGalleryLayout } from "../../shared/galleryLayout";
+import { mountGalleryLayout, keepScroll } from "../../shared/galleryLayout";
 import { C, BRAND } from "../../identity";
 
 // "This is a stitch result" (card border / ★ badge / ★-only filter / Stitch mode button) used
@@ -1654,7 +1654,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     const d = await fetchVideoPage(videos.length, galleryPageSize(state));
     videos = mergeUnique(videos, d.videos || []);
     videoTotal = (d.videos || []).length ? Number(d.total) || videos.length : videos.length;
-    renderGrid();
+    keepScroll(grid, renderGrid);
   }
 
   // Shared by the card's own mini-buttons and Prompt View popup's footer buttons below.

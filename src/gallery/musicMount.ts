@@ -208,7 +208,7 @@ export function createMusicGalleryMount(): GalleryMount {
     if (t.cover) cover.style.backgroundImage = coverURL(t.cover);
     else cover.appendChild(coverPlaceholder(t));
     if (t.seconds) cover.appendChild(el("div", { className: "mmm-dur", text: fmtDur(t.seconds) }));
-    attachSensitiveToggle(cover, cover, mediaKey(t.filename, t.subfolder || SUB()), "tl");
+    attachSensitiveToggle(cover, cover, mediaKey(t.filename, t.subfolder || SUB()), "tl", undefined, { filter: false });
 
     const mid = el("div", { style: { flex: "1", minWidth: 0 } });
     const title = el("div", { className: "mmm-tt", text: t.title || t.filename, title: "Tap to play/pause · double-tap to restart" });

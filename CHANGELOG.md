@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.29.0] — 2026-12-03
+
+### Added
+- Gallery Privacy switch (node v1.66.0): a "🔒 Privacy ON / 🔓 Privacy OFF" button in front of 👁 Show in every gallery header. ON leaves the pictures marked hidden (◍/◯ eye) out of the thumbnails completely; OFF lists everything (hidden ones blurred, as before); 👁 Show still reveals them while ON. One setting for all galleries, remembered (`tj_gallery_privacy`, default OFF). `src/shared/sensitiveMedia.ts` (`isPrivacyOn`, `setPrivacy`, `addPrivacyFilter`); Music covers are not filtered. Ledger row 124.
+
 ## [0.28.0] — 2026-12-03
 
 ### Added

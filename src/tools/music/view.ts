@@ -342,7 +342,7 @@ export function renderMusic(container: HTMLElement) {
     cover.appendChild(art);
     if (t.seconds) cover.appendChild(el("div", { className: "mmm-dur", text: fmtDur(t.seconds) }));
     // "tl" — the duration badge (`.mmm-dur`) already owns the bottom-right corner.
-    attachSensitiveToggle(cover, art, mediaKey(t.filename, t.subfolder || SUB()), "tl");
+    attachSensitiveToggle(cover, art, mediaKey(t.filename, t.subfolder || SUB()), "tl", undefined, { filter: false });
     const mid = el("div", { style: { flex: "1", minWidth: 0 } });
     const title = el("div", { className: "mmm-tt", text: t.title || t.filename, title: "Tap to play/pause · double-tap to restart" });
     // Play SYNCHRONOUSLY in the tap handler — iOS Safari only lets a detached <audio> start

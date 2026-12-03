@@ -40,6 +40,18 @@ let loadingPromise: Promise<void> | null = null;
 // has left the DOM (galleries rebuild their grid on refresh).
 const painters = new Set<{ render: () => void; alive: () => boolean }>();
 
+// Privacy: ON = pictures marked hidden are left out of the gallery thumbnails entirely; OFF = every thumbnail is listed
+// (marked ones blurred). One setting for all galleries, remembered (localStorage tj_gallery_privacy). Mirrors node v1.66.0.
+const PRIVACY_KEY = "tj_gallery_privacy";
+let privacyOn = false;
+try { privacyOn = localStorage.getItem(PRIVACY_KEY) === "1"; } catch { /* storage blocked */ }
+export function isPrivacyOn(): boolean { return privacyOn; }
+export function setPrivacy(on: boolean) {
+  privacyOn = !!on;
+  try { localStorage.setItem(PRIVACY_KEY, privacyOn ? "1" : "0"); } catch { /* storage blocked */ }
+  repaintAll();
+}
+
 function repaintAll() {
   for (const p of [...painters]) {
     if (!p.alive()) { painters.delete(p); continue; }
@@ -98,6 +110,20 @@ function safeSet(k: string, v: string) {
 /** Header button that peeks at every hidden item at once; clicking again re-hides them
  *  (session-only, shared by every open gallery/picker — mirrors the node's wireRevealButton). */
 export function wireRevealButton(button: HTMLButtonElement) {
+  // Privacy switch next to it (same look): ON removes the hidden pictures from the thumbnails, OFF lists them all.
+  const priv = document.createElement("button");
+  priv.type = "button";
+  priv.style.cssText = button.style.cssText;
+  priv.addEventListener("click", () => setPrivacy(!privacyOn));
+  const syncPriv = () => {
+    priv.textContent = privacyOn ? "🔒 Privacy ON" : "🔓 Privacy OFF";
+    priv.title = privacyOn ? "Hidden pictures are left out of the thumbnails — click to list every thumbnail"
+      : "Every thumbnail is listed (hidden ones blurred) — click to leave the hidden pictures out";
+  };
+  painters.add({ render: syncPriv, alive: () => priv.isConnected || button.isConnected });
+  syncPriv();
+  if (button.parentNode) button.parentNode.insertBefore(priv, button);
+  else queueMicrotask(() => { if (button.parentNode && !priv.parentNode) button.parentNode.insertBefore(priv, button); });
   const sync = () => {
     button.textContent = revealAll ? "🙈 Hide" : "👁 Show";
     button.title = revealAll ? "Hide the hidden items again" : "Temporarily show every hidden item";
@@ -237,13 +263,31 @@ export function attachSensitiveToggle(
   media: HTMLElement,
   key: string,
   corner: Corner = "br",
-  afterRender?: () => void
+  afterRender?: () => void,
+  opts: { filter?: boolean } = {}
 ) {
   const { eye, shade } = makeSensitiveControl(media, key, afterRender);
+  if (opts.filter !== false) addPrivacyFilter(cell, key);
   eye.style.cssText += `;position:absolute;${CORNER_CSS[corner]};z-index:3`;
   cell.style.containerType = "inline-size";
   eye.style.width = "clamp(18px, 13cqw, 52px)"; eye.style.height = "clamp(18px, 13cqw, 52px)";
   eye.style.setProperty("--tj-eye-fs", "clamp(11px, 7cqw, 30px)");
   cell.appendChild(shade);
   cell.appendChild(eye);
+}
+
+/**
+ * Privacy ON: the whole tile disappears while its picture is marked hidden (and not being peeked at). The H3 / LTX /
+ * ITDA / H3-image cards pass an inner full-width wrapper as `cell`, so their whole card (its parent) is the tile.
+ */
+export function addPrivacyFilter(cell: HTMLElement, key: string) {
+  let saved: string | null = null;
+  const apply = () => {
+    const tile = (cell.style.width === "100%" && cell.parentElement) ? cell.parentElement : cell;
+    if (!tile.isConnected) return;
+    if (saved === null) saved = tile.style.display || "";
+    tile.style.display = (privacyOn && !revealAll && cache.has(key)) ? "none" : saved;
+  };
+  painters.add({ render: apply, alive: () => cell.isConnected });
+  setTimeout(apply, 0);
 }

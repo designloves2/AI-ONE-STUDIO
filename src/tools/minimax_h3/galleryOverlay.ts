@@ -41,7 +41,7 @@ import { queuePrompt, type QueueResult } from "./comfyClient";
 import { buildInterpolateGraph, buildUpscaleGraph, buildResizeGraph } from "./graphBuilder";
 import { galleryPageSize, fetchFirst, mergeUnique, loadMoreButton } from "../../shared/galleryMore";
 import { keepTabAlive } from "../../shared/tabKeepAlive";
-import { makeSensitiveControl, mediaKey, isBlurred, isSensitive, setSensitive, wireRevealButton } from "../../shared/sensitiveMedia";
+import { addPrivacyFilter, makeSensitiveControl, mediaKey, isBlurred, isSensitive, setSensitive, wireRevealButton } from "../../shared/sensitiveMedia";
 
 // A single-shot post-process (upscale/deblur/interpolate) queues its ComfyUI job, then does the
 // meta write + cleanup client-side. If the tab is reloaded or iOS-discarded in between, the job
@@ -1495,6 +1495,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
           // otherwise the toggle only "takes" once the mouse leaves and the video is removed.
           if (hoverVideo.parentElement === thumbWrap) hoverVideo.style.filter = isBlurred(mk) ? "blur(14px)" : "";
         });
+        addPrivacyFilter(card, mk);
         bar.appendChild(eye);
         marks.forEach(([glyph, tip]) => bar.appendChild(el("div", {
           text: glyph, title: tip,

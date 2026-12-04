@@ -82,6 +82,7 @@
 - 최신 릴리즈 **v0.29.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-04 (헤드리스만, 릴리즈 없음): `h3-image-headless/` 추가 — Hermes용 MiniMax H3 Image Generator CLI(공식 노드 T2I/R2I, 웹 `buildOfficialImageGraph` 이식; 설명은 폴더의 README.md). 기존 `h3-headless`의 `imagegen_*`는 예전 영상 파이프라인 방식. 확인: 서버에 `--dry-run`(노드 존재·필수 입력). 미검증: 실제 생성·업로드·갤러리 메타 저장·맥 실행.
 - 2026-12-03 v0.29.1 (`PORT_LEDGER.md` 행 125): 노드 v1.66.1 이식 — 갤러리 Load more를 눌러도 보던 위치 유지(`galleryLayout.ts`의 `keepScroll` + Masonry 재계산 때 스크롤 복원). Krea2·H3 영상·H3 이미지에서 Grid/Masonry 확인. 미검증: LTX 갤러리(Load more가 뜰 만큼 영상이 없음), 불러오기 창, 설치된 앱, 터치 기기.
 - 2026-12-03 v0.29.0 (`PORT_LEDGER.md` 행 124): 노드 v1.66.0 이식 — 갤러리 Privacy 스위치(👁 Show 앞 `🔒 Privacy ON/🔓 OFF`, ON = 가린 사진을 썸네일에서 완전히 제외, 기본 OFF, `tj_gallery_privacy`). `sensitiveMedia.ts`의 `addPrivacyFilter`; H3 영상 갤러리는 카드를 직접 넘김; 음악 커버는 제외. 미검증: H3/LTX 영상 갤러리·불러오기 창·ITDA 화면.
 - 2026-12-03 v0.28.0 (`PORT_LEDGER.md` 행 123): 노드 v1.65.0 이식 — H3 Image Generator(T2I/R2I 최종 실행)에 ⏭ Next Gen(영상 모드와 같은 큐·📋 목록, 끝나면 1번 항목이 패널을 이어받아 실행, Stop = 큐 전체 비움, 미리보기·Character Sheet는 큐 대상 아님). `dispatchGenerate()`로 모드별 실행기를 고름. 미검증: 실제 렌더(GPU)·큐 화면·Stop 동작.

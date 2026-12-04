@@ -11,6 +11,7 @@ server-side automation. Each runs standalone — copy the folder, `node index.mj
 | package | what | modes |
 |---|---|---|
 | `h3-headless/` | MiniMax H3 video / image | ref2va / fl2va / l2va / t2va, **onetake** (N clips chained + auto-stitch), facerefine, imagegen_t2i / imagegen_ref2i, charsheet, imageupscale (LTX Upscale + Postprocess family NOT ported) |
+| `h3-image-headless/` | MiniMax H3 Image Generator, official image nodes (same as the studio today) | t2i, r2i |
 | `krea2-headless/` | Krea2 image | t2i, i2i, identity-edit (+ optional ControlNet) |
 | `zimage-headless/` | Z-Image Turbo image | t2i, i2i |
 | `klein-headless/` | Flux2 Klein image | t2i, i2i, edit, inpaint, outpaint, faceswap |

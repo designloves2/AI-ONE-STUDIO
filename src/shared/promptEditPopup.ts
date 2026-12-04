@@ -88,6 +88,8 @@ export interface PromptEditPopupHandle {
   /** Refine on the tool's main prompt without opening Prompt Edit (node `llmApi.refine()`): instruction popup -> LLM ->
    *  original / refined compare -> Apply writes the current mode's prompt back. */
   refine(): Promise<void>;
+  /** Prompt Enhance on the main prompt box without opening Prompt Edit (node `llmApi.enhanceMain()`). */
+  enhanceMain(): Promise<void>;
   /** Set the Model Format to the tool's current default (a function `defaultModelFormat` follows the tool's mode), also over a format the
    *  user picked by hand — called when the mode changes (node attachLLMPanel `syncFormat`). */
   syncFormat(): void;
@@ -732,17 +734,19 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   // Main PROMPT box (no Prompt Edit needed): reads/writes the current mode's prompt; the box is
   // disabled and covered by an overlay while the LLM runs.
   let mainBusy: ReturnType<typeof makeBusyOverlay> | null = null;
-  function setMainBusy(on: boolean) {
+  function setMainBusy(on: boolean, label = "Prompt: Refine. The results window will appear shortly.") {
     const pta = cfg.getPromptTA?.(); if (!pta?.parentElement) return;
     if (!mainBusy) {
-      mainBusy = makeBusyOverlay("Prompt: Refine. The results window will appear shortly.");
+      mainBusy = makeBusyOverlay(label);
       pta.parentElement.style.position = "relative";
       pta.parentElement.appendChild(mainBusy.el);
     }
+    if (on) mainBusy.setLabel(label);
     Object.assign(mainBusy.el.style, { inset: "auto", top: pta.offsetTop + "px", left: pta.offsetLeft + "px", width: pta.offsetWidth + "px", height: pta.offsetHeight + "px", borderRadius: "6px", display: on ? "flex" : "none" });
     pta.disabled = on;
   }
   function refineMain() {
+    reloadLLMSettings(llm); // Settings may have saved other values since this popup was built
     return runRefine({
       setBusy: setMainBusy,
       getText: () => (bil && bilCfg ? fieldText(bilCfg.target(), bilKey()) : cfg.getPrompt()),   // what the box shows: Korean or English
@@ -753,6 +757,20 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
         cfg.setPrompt(text); promptTA.value = text; cfg.persist(); syncButtons();
       },
     });
+  }
+
+  // What the main box shows goes in, the result comes back into it.
+  async function enhanceMain() {
+    const text = (bil && bilCfg ? fieldText(bilCfg.target(), bilKey()) : cfg.getPrompt()) || "";
+    if (!text.trim()) { alert("Nothing to enhance yet — write a prompt first."); return; }
+    reloadLLMSettings(llm);
+    promptTA.value = text;
+    setMainBusy(true, "Prompt: Enhance…");
+    try {
+      await doEnhance();
+      if (!bil) { cfg.setPrompt(promptTA.value); syncMain(promptTA.value); }
+      cfg.persist();
+    } finally { setMainBusy(false); }
   }
 
   // defaultModelFormat may be a function of the tool's current mode (H3 Image Generator: Text to Image / Reference to Image).
@@ -831,7 +849,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     return promptTA.value;
   }
 
-  return { el: ov, show, hide, enhance, refine: refineMain, syncFormat };
+  return { el: ov, show, hide, enhance, refine: refineMain, enhanceMain, syncFormat };
 }
 
 // ── Refine on the shared LLM settings, for a tool's own Prompt Edit (node llm_panel.js runRefine, exported through

@@ -25,12 +25,13 @@ export async function getTemplates(pool: TemplatePool): Promise<PromptTemplate[]
 }
 
 export async function saveTemplates(pool: TemplatePool, templates: PromptTemplate[]): Promise<void> {
-  await fetch(`${getComfyBase()}/shared/prompt_templates?pool=${encodeURIComponent(pool)}`, {
+  const r = await fetch(`${getComfyBase()}/shared/prompt_templates?pool=${encodeURIComponent(pool)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ templates }),
     credentials: "include",
-  }).catch(() => {});
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
 }
 
 // Tag presets: {mode: [{cat, items: [{label, prompt, dual?}]}]}; a mode that is not in the

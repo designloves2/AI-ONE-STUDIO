@@ -9,6 +9,7 @@ import {
   LORA_UI_CAP, MAX_EDIT_REFS, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, SEND_TO,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
+import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { effectiveModeKey } from "./core";
@@ -315,6 +316,13 @@ export function renderKlein(root: HTMLElement) {
   }, [autoEnhanceChk, el("span", { text: "Auto Enhance" })]);
   promptHdr.appendChild(autoEnhanceLbl);
   promptHdr.append(refineHdrBtn, expandBtn, templatesBtn);
+  // ✨ Prompt Enhance / ⌨️ Save Prompt
+  mountPromptButtons(promptHdr, {
+    pool: "klein", refine: refineHdrBtn, edit: expandBtn,
+    enhance: async () => { await promptExpandOv.enhanceMain(); refreshPromptBox(); },
+    ensureEnglish: () => imgBil.ensure(),
+    getPrompt: () => getModePrompt(state, state.mode) || "",
+  });
 
   const promptTA = el("textarea", { placeholder: state.mode === "inpaint" && state.paintSubMode === "outpaint" ? "Scene description only — system prompt is auto-added" : "Describe what you want to generate…", style: { width: "100%", boxSizing: "border-box", background: C.bg1, color: C.text, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "9px", fontSize: "13px", fontFamily: "inherit", resize: "vertical", minHeight: "180px", outline: "none" } });
   function updatePromptCount() {

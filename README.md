@@ -104,6 +104,11 @@ combo box and the viewer a full-screen sheet (same labels and behaviour). The de
 the tunnel add `{ "allowed_origins": ["https://studio.tjtj.cloud"] }` to `tj_reflib.json` in ComfyUI's user folder yourself
 (a security setting — that origin can then also delete / replace assets).
 
+### 이미지 도구 — Camera Control · 프롬프트 버튼 / Image tools: Camera Control and prompt buttons
+- **Camera Control** (SEED 위 스위치, 기본 꺼짐): 3D 보드와 H(방향) · V(앵글) · Y(높이) · Z(거리) 로 카메라를 정하면, 그 설명 문장이 생성할 때와 Write / Enhance / Refine 요청에 함께 들어갑니다. 프롬프트 입력칸의 글은 바뀌지 않습니다. 문장은 ComfyUI-TJ_NODE 서버가 만들며 v2.32.0 이상(좌/우 표기는 v2.34.0 이상)이 필요합니다.
+- **✨ Prompt Enhance** 는 편집 창 없이 입력칸의 글을 향상하고, **⌨️ Save Prompt** 는 그 도구의 Prompt Preset에 저장합니다.
+  <sub>Camera Control (switch above SEED, off by default) adds a camera sentence from ComfyUI-TJ_NODE (v2.32.0+, v2.34.0+ for left / right) when generating and with the LLM requests; the prompt box is not changed. ✨ Prompt Enhance works on the main prompt box; ⌨️ Save Prompt adds it to the tool's Prompt Preset.</sub>
+
 ### LLM 연결 / LLM backends
 모든 프롬프트 LLM 선택창(MiniMax H3 Brief/Vision/LTX Upscale, 이미지 도구의 Prompt Enhance·Image → Prompt Write,
 MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. API 키는 서버 메모리에만 보관되고

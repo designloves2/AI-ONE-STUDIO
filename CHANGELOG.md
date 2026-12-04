@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.31.0] — 2026-12-05
+
+### Added
+- README: Camera Control and the two prompt buttons.
+- Image tools: "✨ Prompt Enhance" (enhances the main prompt box without opening Prompt Edit) and "⌨️ Save Prompt" (adds the English prompt to that tool's Prompt Preset) in the prompt header (node v1.68.0). `src/shared/promptHeader.ts`. Ledger row 127.
+
+### Changed
+- Camera Control (node v1.68.0): teal arc = angle, new orange bar = height, fixed-height scrolling sentence box, foldable panel, left / right view names matching ComfyUI-TJ_NODE v2.34.0 (STUDIO_ONE 3251333); changing the height keeps the chosen angle (9c96db9).
+- Web only: the prompt header wraps; Prompt Preset reads its list again every time it opens (so a just-saved preset is there and is not overwritten); a failed preset save is reported; main Refine re-reads the LLM settings first.
+
 ## [0.30.0] — 2026-12-05
 
 ### Added

@@ -14,6 +14,7 @@ import {
   LORA_UI_CAP, MAX_REF_IMAGES, MAX_EDIT_EXTRA, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, SEND_TO,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
+import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
@@ -367,6 +368,13 @@ export function renderQwen21(root: HTMLElement) {
   const expandBtn = purpleHdrBtn("🔍 Prompt Edit", () => promptExpandOv.show());
   const templatesBtn = purpleHdrBtn("📋 Prompt Preset", () => templateOv.show());
   promptHdr.append(refineHdrBtn, expandBtn, templatesBtn);
+  // ✨ Prompt Enhance / ⌨️ Save Prompt
+  mountPromptButtons(promptHdr, {
+    pool: "qwen21", refine: refineHdrBtn, edit: expandBtn,
+    enhance: async () => { await promptExpandOv.enhanceMain(); refreshPromptBox(); },
+    ensureEnglish: () => imgBil.ensure(),
+    getPrompt: () => getModePrompt(state, state.mode) || "",
+  });
 
   const promptTA = el("textarea", { placeholder: "Describe what you want to generate…", style: { width: "100%", boxSizing: "border-box", background: C.bg1, color: C.text, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "9px", fontSize: "13px", fontFamily: "inherit", resize: "vertical", minHeight: "180px", outline: "none" } }) as HTMLTextAreaElement;
   function updatePromptCount() {

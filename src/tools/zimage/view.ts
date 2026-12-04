@@ -12,6 +12,7 @@ import {
   LORA_UI_CAP, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, SEND_TO, IMPLEMENTED_MODES,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8, buildAgentJob,
 } from "./core";
+import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
@@ -288,6 +289,13 @@ export function renderZImage(root: HTMLElement) {
   }, [autoEnhanceChk, el("span", { text: "Auto Enhance" })]);
   promptHdr.appendChild(autoEnhanceLbl);
   promptHdr.append(refineHdrBtn, expandBtn, templatesBtn, agentJsonHdrBtn);
+  // ✨ Prompt Enhance / ⌨️ Save Prompt
+  mountPromptButtons(promptHdr, {
+    pool: "zimage", refine: refineHdrBtn, edit: expandBtn,
+    enhance: async () => { await promptExpandOv.enhanceMain(); refreshPromptBox(); },
+    ensureEnglish: () => imgBil.ensure(),
+    getPrompt: () => getModePrompt(state, state.mode) || "",
+  });
 
   const promptTA = el("textarea", { placeholder: "Prompt…", style: { width: "100%", boxSizing: "border-box", background: C.bg1, color: C.text, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "9px", fontSize: "13px", fontFamily: "inherit", resize: "vertical", minHeight: "180px", outline: "none" } });
   function updatePromptCount() {

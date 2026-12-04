@@ -245,7 +245,7 @@ export function createTemplateOverlay(
     show() {
       ov.style.display = "flex";
       renderBuiltIn();
-      if (!loaded && !loading) {
+      if (!loading) { // every time: ⌨️ Save Prompt adds to the same list
         loading = true;
         getTemplates(pool).then((templates) => {
           customTemplates = templates;

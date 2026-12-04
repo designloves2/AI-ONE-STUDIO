@@ -9,6 +9,7 @@ import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS, SEND_TO, LORA_UI_CAP, snap16,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed,
 } from "./core";
+import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
@@ -314,6 +315,13 @@ export function renderMoss(root: HTMLElement) {
   }, [autoEnhanceChk, el("span", { text: "Auto Enhance" })]);
   promptHdr.appendChild(autoEnhanceLbl);
   promptHdr.append(refineHdrBtn, expandBtn, templatesBtn);
+  // ✨ Prompt Enhance / ⌨️ Save Prompt
+  mountPromptButtons(promptHdr, {
+    pool: "moss", refine: refineHdrBtn, edit: expandBtn,
+    enhance: async () => { await promptExpandOv.enhanceMain(); refreshPromptBox(); },
+    ensureEnglish: () => imgBil.ensure(),
+    getPrompt: () => getModePrompt(state, state.mode) || "",
+  });
 
   const promptTA = el("textarea", { placeholder: "Prompt…", style: { width: "100%", boxSizing: "border-box", background: C.bg1, color: C.text, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "9px", fontSize: "13px", fontFamily: "inherit", resize: "vertical", minHeight: "180px", outline: "none" } });
   function updatePromptCount() {

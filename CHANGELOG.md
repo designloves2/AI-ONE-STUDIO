@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.30.0] — 2026-12-05
+
+### Added
+- Camera Control in the 8 image tools (node v1.67.0): a switch above SEED and a panel at the top of the left menu (3D board, H / V / Z, angle, side, frame, lens, focus, subject). The camera sentence comes from ComfyUI-TJ_NODE (v2.32.0+, `/tj/camera/preview`) and joins the prompt only while the graph is built, and goes with Write / Enhance / Refine; the prompt box is never changed. Off by default. `src/shared/cameraControl.ts`, `src/shared/cameraScene.ts`, `comfy_paths.json` (`/tj/camera`). Web only: finger dragging and larger selects on phones; texts are English unless `tj_lang` is `ko`. Ledger row 126.
+
 ## [0.29.1] — 2026-12-03
 
 ### Fixed

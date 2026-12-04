@@ -9,7 +9,9 @@ import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS, SEND_TO, LORA_UI_CAP, snap16,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed,
 } from "./core";
-import { createTurboToggle, applyTurboTemp } from "../../shared/turboLora";
+import { createCameraControl } from "../../shared/cameraControl";
+import { getComfyBase } from "../../shared/comfyBase";
+import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
 import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
@@ -320,15 +322,25 @@ export function renderMoss(root: HTMLElement) {
     charCount.style.color = n < 10 ? C.warn : C.muted;
   }
   const imgBil = createImagePromptBilingual({ state, getModePrompt: (m: any) => getModePrompt(state, m), setModePrompt: (m: any, v: string) => setModePrompt(state, m, v), persist, onError: (m) => alert(m) });
+  // Camera Control (TJ_NODE sentence); off by default
+  const cameraImg = (f: string | null | undefined) => (f ? `${getComfyBase()}/view?filename=${encodeURIComponent(f)}&type=input` : "");
+  const cameraCtl = createCameraControl(state, {
+    persist,
+    getReference: () => ["i2i", "edit", "inpaint"].includes((state as any).mode),
+    getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).mode === "edit" ? (state as any).editImage : (state as any).mode === "inpaint" ? (state as any).inpaintImage : null),
+    getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
+    visible: () => (state as any).mode !== "upscale",
+    usesSuffix: () => false,
+  });
   function refreshPromptBox() {
     imgBil.refresh();
     promptTA.placeholder = state.mode === "r2i" ? "Describe the whole image (the boxes carry the details)…"
       : state.mode === "edit" ? "Change only the X to Y. Keep the face, pose, background and composition unchanged."
       : "Describe what you want to generate…";
-    updatePromptCount();
+    updatePromptCount(); cameraCtl.refresh();
   }
   refreshPromptBox();
-  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); });
+  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); cameraCtl.refresh(); });
 
   promptWrap.append(promptHdr, imgBil.attach(promptTA as HTMLTextAreaElement).el);
   rightPanel.appendChild(promptWrap);
@@ -336,6 +348,7 @@ export function renderMoss(root: HTMLElement) {
   const llmState = loadLlmState();
   const promptExpandOv = createPromptEditPopup({
     bilingual: imgBil.panel,
+    camera: cameraCtl,
     getPromptTA: () => promptTA as HTMLTextAreaElement,
     fetchApi: (path, opts) => comfyApi.fetchApi(path, opts),
     getPrompt: () => getModePrompt(state, state.mode),
@@ -368,6 +381,7 @@ export function renderMoss(root: HTMLElement) {
   const turboCtx: any = { persist };
   const turboToggle = createTurboToggle(state as any, turboCtx);
   seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(cameraCtl.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -808,6 +822,8 @@ export function renderMoss(root: HTMLElement) {
       samplingSection(undefined, false).forEach((p) => leftScroll.appendChild(p));
       leftScroll.appendChild(panel([label("LoRA"), loraSection()]));
     }
+    leftScroll.prepend(cameraCtl.panel);
+    cameraCtl.refresh();
   }
   renderLeftPanel();
 
@@ -864,7 +880,9 @@ export function renderMoss(root: HTMLElement) {
     }
 
     try {
-      const _turbo = applyTurboTemp(state as any);
+      // Camera Control: its sentence joins the prompt only while the graph is built
+      const cam = await cameraCtl.applyTemp();
+      const _turbo = chainRestore(cam?.restore ?? null, applyTurboTemp(state as any));
       let graph: any;
       try {
         graph =
@@ -889,7 +907,7 @@ export function renderMoss(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

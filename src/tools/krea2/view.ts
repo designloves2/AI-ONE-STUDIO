@@ -10,7 +10,9 @@ import {
   LORA_UI_CAP, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, DEPTH_CKPTS, SEND_TO,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8, buildAgentJob,
 } from "./core";
-import { createTurboToggle, applyTurboTemp } from "../../shared/turboLora";
+import { createCameraControl } from "../../shared/cameraControl";
+import { getComfyBase } from "../../shared/comfyBase";
+import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
 import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
@@ -292,9 +294,19 @@ export function renderKrea2(root: HTMLElement) {
     charCount.style.color = n < 20 ? C.warn : C.muted;
   }
   const imgBil = createImagePromptBilingual({ state, getModePrompt: (m: any) => getModePrompt(state, m), setModePrompt: (m: any, v: string) => setModePrompt(state, m, v), persist, onError: (m) => alert(m) });
-  function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); }
+  // Camera Control (TJ_NODE sentence); off by default
+  const cameraImg = (f: string | null | undefined) => (f ? `${getComfyBase()}/view?filename=${encodeURIComponent(f)}&type=input` : "");
+  const cameraCtl = createCameraControl(state, {
+    persist,
+    getReference: () => (state as any).mode === "i2i" || (state as any).mode === "identity",
+    getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).identityImage),
+    getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
+    visible: () => (state as any).mode !== "upscale",
+    usesSuffix: () => (state as any).mode !== "identity",
+  });
+  function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); cameraCtl.refresh(); }
   refreshPromptBox();
-  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); });
+  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); cameraCtl.refresh(); });
 
   promptWrap.append(promptHdr, imgBil.attach(promptTA as HTMLTextAreaElement).el);
   rightPanel.appendChild(promptWrap);
@@ -302,6 +314,7 @@ export function renderKrea2(root: HTMLElement) {
   const llmState = loadLlmState();
   const promptExpandOv = createPromptEditPopup({
     bilingual: imgBil.panel,
+    camera: cameraCtl,
     getPromptTA: () => promptTA as HTMLTextAreaElement,
     fetchApi: (path, opts) => comfyApi.fetchApi(path, opts),
     getPrompt: () => getModePrompt(state, state.mode),
@@ -335,6 +348,7 @@ export function renderKrea2(root: HTMLElement) {
   const turboCtx: any = { persist };
   const turboToggle = createTurboToggle(state as any, turboCtx);
   seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(cameraCtl.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -782,6 +796,8 @@ export function renderKrea2(root: HTMLElement) {
         row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
       ]));
     }
+    leftScroll.prepend(cameraCtl.panel);
+    cameraCtl.refresh();
   }
   renderLeftPanel();
 
@@ -855,7 +871,9 @@ export function renderKrea2(root: HTMLElement) {
     }
 
     try {
-      const _turbo = applyTurboTemp(state as any);
+      // Camera Control: its sentence joins the prompt only while the graph is built
+      const cam = await cameraCtl.applyTemp();
+      const _turbo = chainRestore(cam?.restore ?? null, applyTurboTemp(state as any));
       let graph: any;
       try { graph = buildGraph(state); } finally { _turbo?.(); }
       await addLivePreview(graph, "krea2", comfyApi);
@@ -872,7 +890,7 @@ export function renderKrea2(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

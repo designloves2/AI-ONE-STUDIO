@@ -9,7 +9,10 @@ import {
   LORA_UI_CAP, MAX_EDIT_REFS, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, SEND_TO,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
-import { createTurboToggle, applyTurboTemp } from "../../shared/turboLora";
+import { createCameraControl } from "../../shared/cameraControl";
+import { getComfyBase } from "../../shared/comfyBase";
+import { effectiveModeKey } from "./core";
+import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
 import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
@@ -320,13 +323,23 @@ export function renderKlein(root: HTMLElement) {
     charCount.style.color = n < 30 ? C.warn : C.muted;
   }
   const imgBil = createImagePromptBilingual({ state, getModePrompt: (m: any) => getModePrompt(state, m), setModePrompt: (m: any, v: string) => setModePrompt(state, m, v), persist, onError: (m) => alert(m) });
+  // Camera Control (TJ_NODE sentence); off by default
+  const cameraImg = (f: string | null | undefined) => (f ? `${getComfyBase()}/view?filename=${encodeURIComponent(f)}&type=input` : "");
+  const cameraCtl = createCameraControl(state, {
+    persist,
+    getReference: () => ["i2i", "edit", "inpaint"].includes((state as any).mode),
+    getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).mode === "edit" ? (state as any).editImage1 : (state as any).mode === "inpaint" ? (state as any).inpaintImage : null),
+    getPrompt: () => getModePrompt(state, state.mode),
+    visible: () => (state as any).mode !== "faceswap" && (state as any).mode !== "upscale",
+    getKey: () => effectiveModeKey(state, state.mode),
+  });
   function refreshPromptBox() {
     imgBil.refresh();
     promptTA.placeholder = state.mode === "inpaint" && state.paintSubMode === "outpaint" ? "Scene description only — system prompt is auto-added" : "Describe what you want to generate…";
-    updatePromptCount();
+    updatePromptCount(); cameraCtl.refresh();
   }
   refreshPromptBox();
-  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); });
+  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); cameraCtl.refresh(); });
 
   promptWrap.append(promptHdr, imgBil.attach(promptTA as HTMLTextAreaElement).el);
   rightPanel.appendChild(promptWrap);
@@ -334,6 +347,7 @@ export function renderKlein(root: HTMLElement) {
   const llmState = loadLlmState();
   const promptExpandOv = createPromptEditPopup({
     bilingual: imgBil.panel,
+    camera: cameraCtl,
     getPromptTA: () => promptTA as HTMLTextAreaElement,
     fetchApi: (path, opts) => comfyApi.fetchApi(path, opts),
     getPrompt: () => getModePrompt(state, state.mode),
@@ -366,6 +380,7 @@ export function renderKlein(root: HTMLElement) {
   const turboCtx: any = { persist };
   const turboToggle = createTurboToggle(state as any, turboCtx);
   seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(cameraCtl.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -756,6 +771,8 @@ export function renderKlein(root: HTMLElement) {
         row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
       ]));
     }
+    leftScroll.prepend(cameraCtl.panel);
+    cameraCtl.refresh();
   }
 
   // Inpaint 모드는 마스크를 그려야 해서 beforeGenerate에서 자동 저장 훅이 필요.
@@ -848,7 +865,9 @@ export function renderKlein(root: HTMLElement) {
     }
 
     try {
-      const _turbo = applyTurboTemp(state as any);
+      // Camera Control: its sentence joins the prompt only while the graph is built
+      const cam = await cameraCtl.applyTemp();
+      const _turbo = chainRestore(cam?.restore ?? null, applyTurboTemp(state as any));
       let graph: any;
       try { graph = await buildGraph(state); } finally { _turbo?.(); }
       await addLivePreview(graph, "klein", comfyApi);
@@ -865,7 +884,7 @@ export function renderKlein(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

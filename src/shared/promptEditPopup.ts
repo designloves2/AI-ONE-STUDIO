@@ -39,6 +39,8 @@ export interface PromptEditLlmState extends LlmBackendState {
 }
 
 export interface PromptEditPopupConfig {
+  /** Camera Control (cameraControl.ts): its sentence goes with every Write / Enhance / Refine request. */
+  camera?: { llmText(): Promise<string>; markResult(text: string): void } | null;
   /** Wraps fetch with this tool's ComfyUI base + credentials (same as its api.ts). */
   fetchApi: (path: string, opts?: RequestInit) => Promise<Response>;
   getPrompt: () => string;
@@ -591,6 +593,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     (btnWrite as HTMLButtonElement).disabled = true;
     setBusy(true, "Analyzing image…");
     try {
+      const cam = (await cfg.camera?.llmText()) || "";
+      if (cam) contextInstruction += (contextInstruction ? "\n\n" : "") + cam;
       const r = await cfg.fetchApi("/tj_studio_one/llm/image_to_prompt", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -619,6 +623,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "error");
       setResult(d.result);
+      cfg.camera?.markResult(d.result);
       setLastDebug(d.debug_thought);
       syncButtons();
     } catch (e: any) { alert("LLM error: " + (e.message || e)); }
@@ -636,10 +641,11 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     setBusy(true, "Enhancing prompt…");
     try {
       const sysPrompt = typeof cfg.systemPrompt === "function" ? cfg.systemPrompt() : cfg.systemPrompt; // may depend on the current mode
+      const cam = (await cfg.camera?.llmText()) || "";
       const r = await cfg.fetchApi("/tj_studio_one/llm/enhance", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt,
+          prompt: cam ? `${prompt}\n\n${cam}` : prompt,
           backend: llm.backend_text || "custom",
           or_model: llm.or_model,
           custom_base: llm.custom_base_text,
@@ -663,6 +669,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "error");
       setResult(d.result);
+      cfg.camera?.markResult(d.result);
       setLastDebug(d.debug_thought);
       syncButtons();
     } catch (e: any) { alert("LLM error: " + (e.message || e)); }
@@ -702,11 +709,14 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
       lastRefineInstruction = instruction;
       let refined: string;
       o.setBusy?.(true);
-      try { refined = await callRefine(current, instruction); }
+      try {
+        const cam = (await cfg.camera?.llmText()) || "";
+        refined = await callRefine(cam ? `${current}\n\n${cam}` : current, instruction);
+      }
       catch (e: any) { alert("LLM error: " + (e.message || e)); return; }
       finally { o.setBusy?.(false); }
       const res = await showRefineResult(refined, o.protect?.() || [], o.withKo ? o.withKo() : true);
-      if (res.action === "apply") { o.onApply(res.text, res.ko); return; }
+      if (res.action === "apply") { o.onApply(res.text, res.ko); cfg.camera?.markResult(res.text); return; }
       if (res.action === "close") return;
       instruction = await askRefineInstruction();
     }

@@ -104,6 +104,10 @@ export interface AnimaState {
 
   useBaseVariant: "base" | "preview3"; // T2I 전용
   turboMode: boolean;
+  /** Camera Control (shared/cameraControl.ts): switch, camera state, per mode the LLM result that carries it */
+  cameraOn: boolean;
+  camera: any;
+  cameraApplied: Record<string, { sig: string; text: string }>;
   steps: number;
   cfg: number;
   sampler: string;
@@ -204,6 +208,9 @@ export function defaultState(saved: Partial<AnimaState> = {}): AnimaState {
 
     useBaseVariant: (saved.useBaseVariant as "base" | "preview3") || "base",
     turboMode: saved.turboMode ?? false,
+    cameraOn: saved.cameraOn ?? false,
+    camera: saved.camera || null,
+    cameraApplied: saved.cameraApplied || {},
     steps: saved.steps ?? BASE_STEPS,
     cfg: saved.cfg ?? BASE_CFG,
     sampler: saved.sampler || "euler",

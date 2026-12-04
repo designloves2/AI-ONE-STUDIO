@@ -9,6 +9,8 @@ import {
   SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, BASE_STEPS, BASE_CFG, TURBO_STEPS, TURBO_CFG, LORA_UI_CAP,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed,
 } from "./core";
+import { createCameraControl } from "../../shared/cameraControl";
+import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle } from "../../shared/turboLora";
 import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
@@ -298,9 +300,19 @@ export function renderAnima(root: HTMLElement) {
     charCount.style.color = n < 10 ? C.warn : C.muted;
   }
   const imgBil = createImagePromptBilingual({ state, getModePrompt: (m: any) => getModePrompt(state, m), setModePrompt: (m: any, v: string) => setModePrompt(state, m, v), persist, onError: (m) => alert(m) });
-  function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); }
+  // Camera Control (TJ_NODE sentence); off by default
+  const cameraImg = (f: string | null | undefined) => (f ? `${getComfyBase()}/view?filename=${encodeURIComponent(f)}&type=input` : "");
+  const cameraCtl = createCameraControl(state, {
+    persist,
+    getReference: () => ["inpaint", "anycontrol", "depthcontrol"].includes((state as any).mode),
+    getImageURL: () => cameraImg((state as any).mode === "inpaint" ? (state as any).inpaintImage : (state as any).mode === "anycontrol" ? (state as any).anyControlImage : (state as any).mode === "depthcontrol" ? (state as any).depthControlImage : null),
+    getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
+    visible: () => (state as any).mode !== "upscale",
+    usesSuffix: () => false,
+  });
+  function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); cameraCtl.refresh(); }
   refreshPromptBox();
-  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); });
+  promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); cameraCtl.refresh(); });
 
   promptWrap.append(promptHdr, imgBil.attach(promptTA as HTMLTextAreaElement).el);
   rightPanel.appendChild(promptWrap);
@@ -308,6 +320,7 @@ export function renderAnima(root: HTMLElement) {
   const llmState = loadLlmState();
   const promptExpandOv = createPromptEditPopup({
     bilingual: imgBil.panel,
+    camera: cameraCtl,
     getPromptTA: () => promptTA as HTMLTextAreaElement,
     fetchApi: (path, opts) => comfyApi.fetchApi(path, opts),
     getPrompt: () => getModePrompt(state, state.mode),
@@ -342,6 +355,7 @@ export function renderAnima(root: HTMLElement) {
     persist(); renderLeftPanel();
   } });
   seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(cameraCtl.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -657,6 +671,8 @@ export function renderAnima(root: HTMLElement) {
         row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
       ]));
     }
+    leftScroll.prepend(cameraCtl.panel);
+    cameraCtl.refresh();
   }
   renderLeftPanel();
 
@@ -719,12 +735,17 @@ export function renderAnima(root: HTMLElement) {
     }
 
     try {
-      const graph =
+      // Camera Control: its sentence joins the prompt only while the graph is built
+      const cam = await cameraCtl.applyTemp();
+      let graph: any;
+      try {
+        graph =
         state.mode === "t2i" ? buildT2IGraph(state) :
         state.mode === "inpaint" ? buildInpaintGraph(state) :
         state.mode === "anycontrol" ? buildAnyControlGraph(state) :
         state.mode === "upscale" ? buildUpscaleGraph(state) :
         buildDepthControlGraph(state);
+      } finally { cam?.restore?.(); }
       await addLivePreview(graph, "anima", comfyApi);
       const result = await queuePrompt(graph, {
         onProgress: (v, m) => {
@@ -739,7 +760,7 @@ export function renderAnima(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

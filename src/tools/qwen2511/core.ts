@@ -73,6 +73,10 @@ export interface QEState {
   turboLora: string;
   turboStrength: number;
   turboMode: boolean;
+  /** Camera Control (shared/cameraControl.ts): switch, camera state, per mode the LLM result that carries it */
+  cameraOn: boolean;
+  camera: any;
+  cameraApplied: Record<string, { sig: string; text: string }>;
   autoEnhance: boolean;
 
   lightningLora: SimpleLora;
@@ -267,6 +271,9 @@ export function defaultState(saved: Partial<QEState> = {}): QEState {
     turboLora: saved.turboLora || "",
     turboStrength: saved.turboStrength ?? 1,
     turboMode: saved.turboMode ?? false,
+    cameraOn: saved.cameraOn ?? false,
+    camera: saved.camera || null,
+    cameraApplied: saved.cameraApplied || {},
     autoEnhance: saved.autoEnhance ?? false,
 
     lightningLora: saved.lightningLora

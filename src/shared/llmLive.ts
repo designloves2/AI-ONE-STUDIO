@@ -158,9 +158,9 @@ function wireApi(api: { addEventListener: (type: string, fn: (e: any) => void) =
 }
 
 /** True while a GPU LLM call is reporting progress (also one started before a reload or from elsewhere). */
-export function llmRunning(): boolean {
+export function llmRunning(ignoreCustom = false): boolean {
   const now = Date.now();
-  return [...calls.entries()].some(([id, c]) => !c.hideAt && !id.startsWith("native-") && !/open ?router/i.test(c.ev.backend || "") && now - c.seen < 20000);
+  return [...calls.entries()].some(([id, c]) => !c.hideAt && !id.startsWith("native-") && !/open ?router/i.test(c.ev.backend || "") && !(ignoreCustom && /custom/i.test(c.ev.backend || "")) && now - c.seen < 20000);
 }
 
 let started = false;

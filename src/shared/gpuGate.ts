@@ -1,7 +1,7 @@
 // gpuGate.ts — one GPU job at a time (web only, user request): a local LLM request is refused while ComfyUI is generating
 // or another LLM is running, and a generation is refused while an LLM is running. It wraps window.fetch, so every tool is
-// covered. OpenRouter does not use this GPU and always passes; Connect Custom is treated as using it (it may be a local
-// server). Translation is a background step of other actions, so it waits for its turn instead of being refused.
+// covered. Only OpenRouter and the Vertex proxy (Connect Custom pointed at it; it runs here, the model does not) are not
+// limited; every other backend, any other Connect Custom address included, counts as using this GPU. Translation is a background step of other actions, so it waits for its turn instead of being refused.
 import { llmRunning } from "./llmLive";
 
 const LLM_ROUTE = /\/(tj_studio_one\/llm\/(enhance|image_to_prompt|h3_image_write)|minimax_h3_one\/llm\/(analyze|write_brief|custom_analyze|custom_write_brief)|ltx25_one\/llm\/(analyze|write_brief|custom_analyze|custom_write_brief)|music_one\/llm\/run)$/;
@@ -11,8 +11,21 @@ export const BUSY_RENDER = "The GPU is busy: ComfyUI is still generating. Wait f
 let llm = 0;          // LLM requests of this page now on the GPU
 let translating = 0;  // translations of this page now on the GPU
 let queuing = 0;      // generation requests being handed to ComfyUI
+let vertex = 0;       // Vertex proxy requests in flight (their live line looks like any Connect Custom call)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let rawFetch: typeof fetch = (...a) => window.fetch(...a);
+
+const sameHost = (u: string) => u.trim().toLowerCase().replace("//localhost", "//127.0.0.1").replace(/\/+$/, "");
+/** Is this Connect Custom address the Vertex proxy (config_vertex.json proxyUrl)? Unknown = no, so the limit stays. */
+export async function isVertexProxy(base: string, address: unknown): Promise<boolean> {
+  const a = sameHost(String(address || ""));
+  if (!a) return false;
+  try {
+    const proxy = sameHost(String((await (await rawFetch(`${base}/tj_vertex/config`, { credentials: "include", cache: "no-store" })).json()).proxyUrl || ""));
+    return !!proxy && (a === proxy || a.startsWith(proxy + "/"));
+  } catch { return false; }
+}
+const otherLlm = () => llmRunning(vertex > 0);
 
 async function comfyBusy(base: string): Promise<boolean> {
   try {
@@ -32,7 +45,7 @@ async function stillBusy(base: string) {
 // same for the live line: its "done" event can arrive a moment after the answer itself
 async function stillRunning() {
   for (let i = 0; i < 4; i++) {
-    if (!llmRunning()) return false;
+    if (!otherLlm()) return false;
     await sleep(500);
   }
   return true;
@@ -40,7 +53,7 @@ async function stillRunning() {
 
 /** Run a translation when the GPU is free (it waits, it is never refused). */
 export async function translateInTurn<T>(base: string, run: () => Promise<T>): Promise<T> {
-  while (llm || translating || queuing || llmRunning() || (await comfyBusy(base))) await sleep(1000);
+  while (llm || translating || queuing || otherLlm() || (await comfyBusy(base))) await sleep(1000);
   translating++;
   try { return await run(); } finally { translating--; }
 }
@@ -57,7 +70,19 @@ export function installGpuGate() {
     const base = url.href.slice(0, url.href.length - url.pathname.length - url.search.length);
 
     if (LLM_ROUTE.test(url.pathname)) {
-      if (/open_?router|^or$/i.test(String(parse(init?.body).backend || ""))) return real(input, init);
+      const body = parse(init?.body);
+      const backend = String(body.backend || "");
+      if (/open_?router|^or$/i.test(backend)) return real(input, init);
+      // the custom_* routes carry base_url; the others carry custom_base when the backend is Connect Custom
+      const address = /\/llm\/custom_/.test(url.pathname) ? body.base_url : backend === "custom" ? body.custom_base : "";
+      if (await isVertexProxy(base, address)) {
+        vertex++;
+        try {
+          const r = await real(input, init);
+          await r.clone().arrayBuffer();
+          return r;
+        } finally { vertex--; }
+      }
       while (translating) await sleep(300);
       if (llm) return refuse({ ok: false, error: BUSY_LLM }, 200);
       llm++; // claimed before the checks, so a second click cannot slip in

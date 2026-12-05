@@ -128,6 +128,9 @@ import {
 } from "./api";
 import { comfyApi, queuePrompt } from "./comfyClient";
 import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
+import { createCameraControl, type CameraControl } from "../../shared/cameraControl";
+import { mountPromptButtons } from "../../shared/promptHeader";
+import { reflib } from "../../shared/reflibApi";
 import { mountLibraryRefs, emptyAssetRef, sourceToggle } from "../../shared/reflibRefpanel";
 import { buildClipGraph, buildLtxUpscaleGraph, buildFaceRefineGraph, buildOfficialImageGraph, buildCharacterSheetVideoGraph, buildCharacterSheetGridGraph, buildPostprocessGraph, NODE_IDS, ONE_TAKE_OVERLAP_FRAMES, previewNodeKey, turboEffective, turboFallbackReason, effectiveSteps } from "./graphBuilder";
 import { hiresActive, hiresSizes, hiresMp, hiresSplitStep, hiresTotalSteps, hiresHighSteps, sizeForMp, ppH3State, ppH3Kind, PP_H3_UP_MODELS, tiledTileCount, normalizeAssetRef, h3ProtectWords } from "./core";
@@ -1411,6 +1414,22 @@ export function renderMinimaxH3(container: HTMLElement) {
   const mergeBtn = el("button", { type: "button", text: "🔗 Merge clips", title: "Join clips into longer ones: pick which clips go together", style: smallBtnStyle });
   mergeBtn.addEventListener("click", () => { void promptEditOv?.openMerge(); });
   promptHdr.append(commonBtn, autoEnhLbl, refineBtn, writeBtn, editBtn, tplBtn, sysPromptSaveBtn, sysPromptResetBtn, splitBtn, mergeBtn, addBtn, resetTAHBtn);
+  // Image Generator T2I / R2I only: ✨ Prompt Enhance (left of Refine), ⌨️ Save Prompt (right of Prompt Edit)
+  // and Camera Control (created further down)
+  let cameraCtl: CameraControl | null = null;
+  const imgButtons = mountPromptButtons(promptHdr, {
+    pool: "minimax_h3",
+    refine: refineBtn, edit: editBtn, keepLayout: true,
+    getPrompt: () => state.imgPrompt || "",
+    ensureEnglish: () => ensureEnglishPrompts("image"),
+    enhance: async () => {
+      await ensureEnglishPrompts("image");
+      if (!(state.imgPrompt || "").trim()) { alert("Nothing to enhance yet — write a prompt first."); return; }
+      setPromptBusy(true, "✨ Prompt: Enhance…");
+      try { await imgPromptEditOv.enhance(); } finally { setPromptBusy(false); cameraCtl?.refresh(); }
+    },
+  });
+  imgButtons.enhance.style.display = imgButtons.save.style.display = "none";
 
   const promptList = el("div", { class: "flex flex-col gap-2 flex-1 overflow-y-auto" });
   // Sibling wrapper, not a child of promptList itself — promptList gets its innerHTML wiped
@@ -1958,6 +1977,14 @@ export function renderMinimaxH3(container: HTMLElement) {
     // hidden for Character Sheet, which uses sysPromptSaveBtn/ResetBtn in this same slot instead.
     editBtn.style.display = isCharSheetHdr || isPostprocess ? "none" : "";
     tplBtn.style.display = isImageGen && !isCharSheetHdr ? "" : "none";
+    for (const b of [imgButtons.enhance, imgButtons.save]) b.style.display = isImgPrompt ? "" : "none";
+    // T2I / R2I has six header controls: let them wrap on narrower windows (web only)
+    promptHdr.style.height = isImgPrompt ? "auto" : "";
+    promptRight.style.flexWrap = isImgPrompt ? "wrap" : "";
+    promptRight.style.justifyContent = isImgPrompt ? "flex-end" : "";
+    promptRight.style.minWidth = isImgPrompt ? "0" : "";
+    promptRight.style.flex = isImgPrompt ? "1" : "";
+    cameraCtl?.refresh();
     sysPromptSaveBtn.style.display = isCharSheetHdr ? "" : "none";
     sysPromptResetBtn.style.display = isCharSheetHdr ? "" : "none";
     promptTitle.textContent = isLtx ? "UPSCALE PROMPT" : isFaceRefine ? "FACE REFINE PROMPT"
@@ -3940,7 +3967,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     });
     ta.addEventListener("input", () => {
       if (isCharSheet) state.charSheetPrompt = ta.value; else state.imgPrompt = ta.value;
-      persist();
+      persist(); cameraCtl?.refresh();
     });
     ta.addEventListener("focus", () => (ta.style.borderColor = BRAND));
     ta.addEventListener("blur", () => (ta.style.borderColor = C.border));
@@ -3972,6 +3999,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         state.imageGenMode = v; persist(); try { imgPromptEditOv.syncFormat(); } catch {} renderLeft(); renderPrompts(); restoreModeResult();
       }),
     ]));
+    if (cameraCtl) { leftPanel.appendChild(cameraCtl.panel); cameraCtl.refresh(); }
 
     // R2I: Source = Files / Gallery (the slots below) or Asset Library (assets / a project; @tokens in the
     // prompt become <Picture N> at Generate). Character Sheet keeps the file slots only (node v1.61.0).
@@ -4319,11 +4347,12 @@ export function renderMinimaxH3(container: HTMLElement) {
       const turboKey = subMode === "ref2i" ? "imgTurboLoraRef2i" : "imgTurboLoraT2i";
       // R2I with Asset Library references: @tokens -> <Picture N>, asset files copied into input/
       const libRun = subMode === "ref2i" ? await resolveLibraryRefs(state, state.imgPrompt || "") : null;
+      const cam = (await cameraCtl?.applyText(libRun ? libRun.prompt : (state.imgPrompt || ""))) || null;
       const built = buildOfficialImageGraph(state, ctx.availability || {}, {
         subMode, final: opts.final,
         refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : state.imgRefImages) : null,
         refImageMps: libRun ? libRun.refImageMps : ((state as any).imgRefImagesMp || []),
-        prompt: libRun ? libRun.prompt : (state.imgPrompt || ""), seed, previewRes, finalRes,
+        prompt: cam ? cam.text : libRun ? libRun.prompt : (state.imgPrompt || ""), seed, previewRes, finalRes,
         filenamePrefix: `${state.imgSaveSubfolder || state.saveSubfolder || SUBFOLDER}/img_${Date.now()}`,
         steps: state.imgOfficialSteps ?? 6,
         sampler: state.imgSampler, scheduler: state.imgScheduler, cfg: state.imgCfg ?? 1,
@@ -4369,7 +4398,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           w: finalRes.width, h: finalRes.height,
           imgAspect: state.imgAspect || "2:3 Portrait",
           imgPreviewMp: state.imgPreviewMp ?? 0.2, imgFinalMp: state.imgFinalMp ?? 1.0,
-          imgLoras: state.imgLoras || [], subMode,
+          imgLoras: state.imgLoras || [], subMode, ...(cam?.meta || {}),
           refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : (state.imgRefImages || [])) : [],
           ...(libRun ? { refSource: "library", assetRef: state.imgAssetRef, resolvedPrompt: libRun.prompt } : {}),
           refImageSize: state.imgRefImageSize || "max", seed,
@@ -7228,8 +7257,26 @@ export function renderMinimaxH3(container: HTMLElement) {
   // Image Generator's "🔍 Prompt Edit" (T2I / R2I) — its own MiniMax H3 Image editor (imagePromptEdit.ts, node v1.61.0):
   // the shared image popup's items plus a T2I / R2I switch with the fixed H3 Image Model Format and the R2I references
   // (files or Asset Library, @tokens). Character Sheet keeps its own system-prompt flow and never opens it.
+  // Camera Control: T2I / R2I only (Character Sheet and the video modes never see it)
+  cameraCtl = createCameraControl(state, {
+    persist,
+    visible: () => state.generationMode === "imagegen" && state.imageGenMode !== "charsheet",
+    getKey: () => state.imageGenMode === "ref2i" ? "h3img_ref2i" : "h3img_t2i",
+    getPrompt: () => state.imgPrompt || "",
+    getReference: () => state.imageGenMode === "ref2i" && imageRefCount(state) !== 0,
+    getImageURL: () => {
+      if (state.imgRefSource === "library") {
+        const id = imageLibraryRef(state)?.ids?.[0];
+        return id != null ? reflib.fileUrl({ id }) : "";
+      }
+      const file = (state.imgRefImages || []).find(Boolean);
+      return file ? outputViewUrl(file, "", "input") : "";
+    },
+  });
+  seedGenWrap.prepend(cameraCtl.el);   // hidden outside Image Generator T2I / R2I
   const imgPromptEditOv = createImagePromptEdit({
     state, persist, showPopup,
+    camera: () => cameraCtl,
     openSettings: () => settingsOv.openImageLlmSettings(),
     getMainBil: () => imgInlineBil,
     onModeChange: () => { renderLeft(); renderPrompts(); restoreModeResult(); },

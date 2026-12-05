@@ -1,5 +1,5 @@
 // @ts-nocheck
-// cameraScene.ts — copied from ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/camera_scene.js (v1.68.0). Only the document
+// cameraScene.ts — copied from ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/camera_scene.js (v1.69.0). Only the document
 // listeners differ (viewListener, so they go away with the screen). Keep it a copy: change the node first.
 import { viewListener } from "./viewScope";
 
@@ -43,6 +43,7 @@ export function normalizeState(raw) {
             if (list.some((o) => o[0] === String(data[key]))) st[key] = String(data[key]);
         }
         st.angle = data.angle;
+        if (data.values === true) st.values = true;   // numbers in the sentence (off = no key)
     }
     if (!ANGLES[st.height].includes(st.angle)) st.angle = ANGLES[st.height][0];
     if (st.distance === "wide" && st.focus === "eyes") st.focus = "subject";

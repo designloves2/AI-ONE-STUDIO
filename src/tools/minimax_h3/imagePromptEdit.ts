@@ -227,7 +227,8 @@ function llmSummary() {
  * @param o.onRefsChange   () => void   (references changed in the popup: re-render the left menu)
  * @param o.protect        () => words never translated
  */
-export function createImagePromptEdit({ state, persist, showPopup, openSettings, getMainBil, onModeChange, onRefsChange, protect }) {
+// camera: () => Camera Control (shared/cameraControl.ts) or null; its sentence goes with Write / Enhance / Refine.
+export function createImagePromptEdit({ state, persist, showPopup, openSettings, getMainBil, onModeChange, onRefsChange, protect, camera = (): any => null }) {
   const phone = () => window.innerWidth <= 767;
   // web: a window-level overlay like the other image tools' Prompt Edit (the node draws it over its own node)
   const root = el("div", { style: { position: "fixed", inset: "0", zIndex: "10001", background: "rgba(0,0,0,0.85)", display: "none",
@@ -566,16 +567,18 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     const instruction = typed || "Combine the reference pictures into one coherent target image.";
     setBusy(true, "Analyzing the image…");
     try {
+      const cam = (await camera()?.llmText()) || "";
       const ar = String(state.imgAspect || "").match(/\d+\s*:\s*\d+/)?.[0]?.replace(/\s/g, "");
       const r = await fetchApi("/tj_studio_one/llm/h3_image_write", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        model_format: H3_IMAGE_FORMATS.ref2i, images: pics, instruction, aspect: ar || "adaptive", notes: llm.extra_instructions || "",
+        model_format: H3_IMAGE_FORMATS.ref2i, images: pics, instruction: [instruction, cam].filter(Boolean).join("\n\n"), aspect: ar || "adaptive", notes: llm.extra_instructions || "",
         backend, or_model: llm.or_model_vision || llm.or_model,
         custom_base: llm.custom_base_vision, custom_model: llm.custom_model_vision, custom_ctx: llm.custom_ctx_vision,
         max_tokens: llm.max_tokens, temperature: llm.temperature,
       }) });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "error");
-      setResult(tagsToTokens(d.result, map)); setLog(d.debug_thought);
+      const out = tagsToTokens(d.result, map);
+      setResult(out); camera()?.markResult(out); setLog(d.debug_thought);
     } catch (e) { say("LLM error: " + e.message); }
     finally { setBusy(false); }
   }
@@ -592,7 +595,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
       const existing = useExisting.checked ? tokensToTags(promptTA.value.trim(), map) : "";
       ci = await instructions([existing ? "The user has already written this description — use it as context and produce ONE integrated, polished prompt that "
         + "incorporates it with what you see in the image. Rewrite it as a single cohesive prompt; do not simply append your description after it.\n\nExisting text:\n"
-        + existing : "", llm.extra_instructions].filter(Boolean).join("\n\n"), map);
+        + existing : "", llm.extra_instructions, (await camera()?.llmText()) || ""].filter(Boolean).join("\n\n"), map);
     } catch (e) { say(e.message); return; }
     setBusy(true, "Analyzing the image…");
     try {
@@ -606,7 +609,8 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
       }) });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "error");
-      setResult(tagsToTokens(d.result, map)); setLog(d.debug_thought || `INSTRUCTION:\n${ci}\n\nRAW RESULT:\n${d.result}`);
+      const out = tagsToTokens(d.result, map);
+      setResult(out); camera()?.markResult(out); setLog(d.debug_thought || `INSTRUCTION:\n${ci}\n\nRAW RESULT:\n${d.result}`);
     } catch (e) { say("LLM error: " + e.message); }
     finally { setBusy(false); }
   }
@@ -622,6 +626,9 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
       map = await libraryTagMap(state);
       extra = await instructions(llm.extra_instructions, map);
       prompt = tokensToTags(prompt, map);
+      // the server replaces the system prompt for this format, so the camera sentence travels in the user text
+      const cam = (await camera()?.llmText()) || "";
+      if (cam) prompt = `${prompt}\n\n${cam}`;
       if (subModeOf(state) === "ref2i") prompt = r2iUserText(prompt, state, map, llm.extra_instructions);
     } catch (e) { say(e.message); return; }
     setBusy(true, "Enhancing the prompt…");
@@ -636,7 +643,8 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
       }) });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "error");
-      setResult(tagsToTokens(d.result, map));
+      const out = tagsToTokens(d.result, map);
+      setResult(out); camera()?.markResult(out);
       setLog(d.debug_thought || `EXTRA INSTRUCTIONS (after the "${H3_IMAGE_FORMATS[subModeOf(state)]}" system prompt):\n${extra}\n\nPROMPT SENT:\n${prompt}\n\nRAW RESULT:\n${d.result}`);
     } catch (e) { say("LLM error: " + e.message); }
     finally { setBusy(false); }
@@ -650,6 +658,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
       protect: () => protect?.() || [],
       withKo: () => useKoFor(root),
       setBusy: (on) => setBusy(on, "Refining the prompt…"),
+      camera: camera(),
     });
   }
 

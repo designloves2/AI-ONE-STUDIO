@@ -109,6 +109,9 @@ the tunnel add `{ "allowed_origins": ["https://studio.tjtj.cloud"] }` to `tj_ref
 - **✨ Prompt Enhance** 는 편집 창 없이 입력칸의 글을 향상하고, **⌨️ Save Prompt** 는 그 도구의 Prompt Preset에 저장합니다.
   <sub>Camera Control (switch above SEED, off by default) adds a camera sentence from ComfyUI-TJ_NODE (v2.32.0+, v2.34.0+ for left / right) when generating and with the LLM requests; the prompt box is not changed. ✨ Prompt Enhance works on the main prompt box; ⌨️ Save Prompt adds it to the tool's Prompt Preset.</sub>
 
+MiniMax H3 Image Generator의 T2I / R2I에서도 같은 Camera Control과 두 버튼을 씁니다. "Numbers in sentence"를 켜면 거리·각도 수치가 문장에 들어갑니다(TJ_NODE v2.36.0 이상).
+  <sub>The same camera switch and buttons are in MiniMax H3 Image Generator (T2I / R2I). "Numbers in sentence" adds distance and angle values (TJ_NODE v2.36.0+).</sub>
+
 ### LLM 연결 / LLM backends
 모든 프롬프트 LLM 선택창(MiniMax H3 Brief/Vision/LTX Upscale, 이미지 도구의 Prompt Enhance·Image → Prompt Write,
 MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. API 키는 서버 메모리에만 보관되고

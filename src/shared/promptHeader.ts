@@ -62,6 +62,7 @@ export function mountPromptButtons(header: HTMLElement, o: {
   edit: HTMLElement;
   ensureEnglish: () => Promise<unknown>;
   getPrompt: () => string;
+  keepLayout?: boolean; // the header already wraps / aligns its own way (MiniMax H3)
 }) {
   const like = (src: HTMLElement, text: string, title: string) => {
     const b = h("button", src.style.cssText, text);
@@ -82,6 +83,9 @@ export function mountPromptButtons(header: HTMLElement, o: {
   });
   o.refine.before(enhance);
   o.edit.after(save);
-  header.style.flexWrap = "wrap";
-  header.style.justifyContent = "flex-end";
+  if (!o.keepLayout) {
+    header.style.flexWrap = "wrap";
+    header.style.justifyContent = "flex-end";
+  }
+  return { enhance, save };
 }

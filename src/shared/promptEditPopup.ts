@@ -878,7 +878,7 @@ async function callRefineShared(prompt: string, instruction: string): Promise<st
   if (!d.ok) throw new Error(d.error || "error");
   return d.result;
 }
-export async function runRefineShared(o: { getText: () => string; onApply: (t: string, ko: string) => void; setBusy?: (on: boolean) => void; protect?: () => string[]; withKo?: () => boolean }) {
+export async function runRefineShared(o: { getText: () => string; onApply: (t: string, ko: string) => void; setBusy?: (on: boolean) => void; protect?: () => string[]; withKo?: () => boolean; camera?: { llmText(): Promise<string>; markResult(text: string): void } | null }) {
   const current = (o.getText() || "").trim();
   if (!current) { alert("Nothing to refine yet — write a prompt first."); return; }
   const l: any = loadLLMSettings();
@@ -888,11 +888,14 @@ export async function runRefineShared(o: { getText: () => string; onApply: (t: s
     lastRefineInstruction = instruction;
     let refined: string;
     o.setBusy?.(true);
-    try { refined = await callRefineShared(current, instruction); }
+    try {
+      const cam = (await o.camera?.llmText()) || "";
+      refined = await callRefineShared(cam ? `${current}\n\n${cam}` : current, instruction);
+    }
     catch (e: any) { alert("LLM error: " + (e.message || e)); return; }
     finally { o.setBusy?.(false); }
     const res = await showRefineResult(refined, o.protect?.() || [], o.withKo ? o.withKo() : true);
-    if (res.action === "apply") { o.onApply(res.text, res.ko); return; }
+    if (res.action === "apply") { o.onApply(res.text, res.ko); o.camera?.markResult(res.text); return; }
     if (res.action === "close") return;
     instruction = await askRefineInstruction();
   }

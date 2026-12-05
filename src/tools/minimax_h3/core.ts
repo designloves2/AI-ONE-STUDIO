@@ -373,7 +373,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   recavsrTransformer: string; recavsrVae: string; relayvsrUnet: string; relayvsrVae: string;
   relayvsrSeed: number;   // fixed by default, editable (same idea as recavsrSeed)
   // official MiniMax H3 Image nodes (T2I / R2I): own steps + optional image-only models (empty = fall back to the video models)
-  imgOfficialSteps: number; imgSampler: string; imgScheduler: string; imgCfg: number; imgShiftOn: boolean; imgShift: number; imgPromptWeight: boolean; imgWarnNoRef: boolean; imgAutoEnhance: boolean; imgUnetT2i: string; imgUnetRef2i: string; imgClip: string; imgVae: string;
+  imgOfficialSteps: number; imgSampler: string; imgScheduler: string; imgCfg: number; imgShiftOn: boolean; imgShift: number; imgPromptWeight: boolean; imgWarnNoRef: boolean; imgAutoEnhance: boolean; cameraOn: boolean; camera: any; cameraApplied: Record<string, any>; imgUnetT2i: string; imgUnetRef2i: string; imgClip: string; imgVae: string;
 
   // Sigma shift (MiniMaxH3SigmaShift)
   shiftVideo: number;
@@ -2489,6 +2489,7 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     imgShiftOn: !!saved.imgShiftOn, imgShift: saved.imgShift ?? 3,
     imgPromptWeight: saved.imgPromptWeight ?? true, imgWarnNoRef: saved.imgWarnNoRef ?? true,
     imgAutoEnhance: saved.imgAutoEnhance ?? false,
+    cameraOn: saved.cameraOn === true, camera: saved.camera || null, cameraApplied: saved.cameraApplied || {},   // Camera Control (T2I / R2I)
     imgUnetT2i: saved.imgUnetT2i || "", imgUnetRef2i: saved.imgUnetRef2i || "",
     imgClip: saved.imgClip || "", imgVae: saved.imgVae || "",
     imgSecondPassSteps: saved.imgSecondPassSteps ?? 3,

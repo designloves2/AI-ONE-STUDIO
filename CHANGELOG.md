@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.32.0] — 2026-12-05
+
+### Added
+- MiniMax H3 Image Generator (T2I / R2I): Camera Control, "✨ Prompt Enhance" and "⌨️ Save Prompt" (node v1.69.0). Character Sheet and the video modes are unchanged. Ledger row 128.
+- Camera Control: "Numbers in sentence" checkbox, off by default (needs ComfyUI-TJ_NODE v2.36.0+).
+
+### Changed
+- Camera Control shows turns as CW / CCW (H value and the Subject list).
+- Web only: the H3 image prompt buttons wrap to a second line when the window is narrow.
+
 ## [0.31.0] — 2026-12-05
 
 ### Added

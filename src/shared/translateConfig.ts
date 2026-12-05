@@ -4,6 +4,8 @@
 // It lives on the server (config_translate.json), not in a tool: any tool can change it and the server pushes the
 // new value to every open page ("tj_translate_config"), so all tools see the same setting at the same moment.
 // translateLlm() is the `llm(system, user) => text` function bilingual.ts needs.
+import { translateInTurn } from "./gpuGate";
+import { getComfyBase } from "./comfyBase";
 import { comfyFetch, onComfyMessage } from "./comfySocket";
 import { writeBriefNative } from "../tools/minimax_h3/api";
 import type { LlmFn } from "./bilingual";
@@ -69,10 +71,11 @@ export function translateLlm(): LlmFn {
       return writeBriefNative(c.native_clip, system, user);
     }
     if (c.backend === "openrouter" && !String(c.or_model || "").trim()) throw new Error(OR_MODEL_MISSING_TRANSLATE);
-    const r = await comfyFetch("/tj_shared/translate_llm", {
+    const call = async () => (await comfyFetch("/tj_shared/translate_llm", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, user }),
-    });
-    const d = await r.json();
+    })).json();
+    // OpenRouter does not use this GPU; the other backends wait for their turn (gpuGate.ts)
+    const d: any = c.backend === "openrouter" ? await call() : await translateInTurn(getComfyBase(), call);
     if (!d.ok) throw new Error(d.error || "Translate failed");
     return d.text;
   };

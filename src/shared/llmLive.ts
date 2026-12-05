@@ -157,6 +157,12 @@ function wireApi(api: { addEventListener: (type: string, fn: (e: any) => void) =
   api.addEventListener("execution_interrupted", d(onFail));
 }
 
+/** True while a GPU LLM call is reporting progress (also one started before a reload or from elsewhere). */
+export function llmRunning(): boolean {
+  const now = Date.now();
+  return [...calls.entries()].some(([id, c]) => !c.hideAt && !id.startsWith("native-") && !/open ?router/i.test(c.ev.backend || "") && now - c.seen < 20000);
+}
+
 let started = false;
 /** Start the monitor once for the whole page (listener on the shared websocket + the 1 s tick). */
 export function startLlmLive() {

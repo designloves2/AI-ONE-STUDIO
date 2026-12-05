@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.32.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.32.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-05 v0.32.1 (`PORT_LEDGER.md` 행 129, 웹 전용·사용자 요청): GPU 작업은 한 번에 하나(`src/shared/gpuGate.ts` — 로컬 LLM과 생성이 서로 거절, 번역은 대기, OpenRouter는 제외, Connect Custom은 GPU로 간주). 새 LLM 라우트를 쓰면 `LLM_ROUTE`에 추가할 것. H3 Image 메인 Refine 진행 표시. 미검증: 실제 LLM·렌더, 도구별 안내창, 설치된 앱.
 - 2026-12-05 v0.32.0 (`PORT_LEDGER.md` 행 128): 노드 v1.69.0 이식 — H3 Image T2I/R2I에 Camera Control·✨ Prompt Enhance·⌨️ Save Prompt, 카메라 "Numbers in sentence"·CW/CCW 표시(TJ_NODE v2.36.0+). 요청을 가로챈 화면 확인만. 미검증: R2I 생성·Write, 에셋 참조, Auto Enhance, 실제 LLM·렌더, 설치된 앱.
 - 2026-12-05 v0.31.0 (`PORT_LEDGER.md` 행 127): 노드 v1.68.1까지 이식(H 좌/우 이름 수정, 높이를 바꿔도 고른 앵글 유지) — 이미지 도구 8개 ✨ Prompt Enhance·⌨️ Save Prompt(`src/shared/promptHeader.ts`), 카메라 패널(앵글 호·높이 바·아코디언·문장 칸 고정). 미검증: 실제 LLM, 실제 프리셋 저장, 렌더 방향, 실기기 터치, 설치된 앱.
 - 2026-12-05 v0.30.0 (`PORT_LEDGER.md` 행 126): 노드 v1.67.0 이식 — 이미지 도구 8개 Camera Control(`src/shared/cameraControl.ts`·`cameraScene.ts`, 노드 팩 TJ_NODE v2.32.0+ 필요, `comfy_paths.json`에 `/tj/camera`). 요청을 가로챈 화면 확인만 함. 미검증: 실제 렌더·LLM, Image→Prompt Write, 갤러리 기록, 실기기 터치, 설치된 앱.

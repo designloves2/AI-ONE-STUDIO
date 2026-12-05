@@ -3,6 +3,7 @@
 // ⚙ Settings toggle and a live ComfyUI-queue readout, then the picked tool's real gallery
 // (browse / favourite / delete / copy prompt / open folder / reuse / send-to all work —
 // Reuse and Send-to hop to the generator app).
+import { installGpuGate } from "../shared/gpuGate";
 import "../style.css";
 import { createTopbar } from "../shared/topbar";
 import { TOOLS, toolFromHash, type ToolId } from "../shared/tools";
@@ -10,6 +11,8 @@ import { setGalleryNavTarget } from "../shared/galleryNav";
 import { getQueueCounts } from "../shared/queueStatus";
 import { isRevealAll, setRevealAll } from "../shared/sensitiveMedia";
 import { createGalleryMount, type GalleryMount } from "./mounts";
+
+installGpuGate(); // one GPU job at a time: LLM or generation
 
 // From this separate document, a "go to tool" action must load the generator app.
 setGalleryNavTarget((toolHash) => location.assign("/" + toolHash));

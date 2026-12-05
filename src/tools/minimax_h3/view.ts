@@ -7298,7 +7298,10 @@ export function renderMinimaxH3(container: HTMLElement) {
     return Number.isFinite(idx) ? idx : null;
   };
   refineBtn.addEventListener("click", () => {
-    if (state.generationMode === "imagegen" && state.imageGenMode !== "charsheet") { void imgPromptEditOv.refine(); return; }   // Image Generator: its own prompt box
+    if (state.generationMode === "imagegen" && state.imageGenMode !== "charsheet") {   // Image Generator: its own prompt box
+      void imgPromptEditOv.refine((on) => { refineBtn.disabled = on; setPromptBusy(on, "🔧 Refining the prompt…"); });
+      return;
+    }
     promptEditOv.openRefine(lastFocusedClipIndex());
   });
   writeBtn.addEventListener("click", () => promptEditOv.openWrite(lastFocusedClipIndex()));

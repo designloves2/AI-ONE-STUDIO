@@ -1,6 +1,7 @@
 import "./style.css";
 import { createTopbar } from "./shared/topbar";
 import { startLlmLive } from "./shared/llmLive";
+import { installGpuGate } from "./shared/gpuGate";
 import { renderLanding } from "./landing/menu";
 import { registerTool, startRouter } from "./router";
 import { renderMinimaxH3 } from "./tools/minimax_h3/view";
@@ -35,6 +36,7 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.className = "flex flex-col h-screen overflow-hidden";
 
 app.appendChild(createTopbar());
+installGpuGate(); // one GPU job at a time: LLM or generation
 startLlmLive();   // the LLM live line at the bottom-left (node web/shared/llm_live.js)
 
 const content = document.createElement("main");

@@ -651,13 +651,13 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   }
   // Refine keeps the reference names: the protect list carries <Picture N> / @tokens through translation,
   // and the instruction box gets the reference block as a hint.
-  function doRefine({ main = false } = {}) {
+  function doRefine({ main = false, onBusy = (_on: boolean) => {} } = {}) {
     return runRefineShared({
       getText: () => main ? fieldText(state, "imgPrompt") : promptTA.value,
       onApply: (text, ko) => setResult(text, ko),
       protect: () => protect?.() || [],
       withKo: () => useKoFor(root),
-      setBusy: (on) => setBusy(on, "Refining the prompt…"),
+      setBusy: (on) => { setBusy(on, "Refining the prompt…"); onBusy(on); },
       camera: camera(),
     });
   }
@@ -676,7 +676,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   return {
     el: root, show, hide,
     enhance: () => doEnhance(state.imgPrompt || ""),   // Auto Enhance before Generate: the English master
-    refine: () => doRefine({ main: true }),
+    refine: (onBusy?: (on: boolean) => void) => doRefine({ main: true, onBusy }),
     syncFormat: () => { if (root.style.display !== "none") { renderModes(); renderRefs(); } },
     refreshRefs: () => { if (root.style.display !== "none") renderRefs(); },
     setText: () => bil.refresh(),

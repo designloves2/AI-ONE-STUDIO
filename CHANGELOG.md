@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.32.1] — 2026-12-05
+
+### Changed
+- One GPU job at a time (web only): a local LLM request is refused while ComfyUI is generating or another LLM job runs, and Generate is refused while an LLM job runs. Translation waits for its turn. OpenRouter is not limited. Ledger row 129.
+
+### Fixed
+- MiniMax H3 Image: the main-screen Refine showed no progress; it now shows "Refining the prompt…" and locks the button.
+
 ## [0.32.0] — 2026-12-05
 
 ### Added

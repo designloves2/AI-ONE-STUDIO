@@ -112,6 +112,10 @@ the tunnel add `{ "allowed_origins": ["https://studio.tjtj.cloud"] }` to `tj_ref
 MiniMax H3 Image Generator의 T2I / R2I에서도 같은 Camera Control과 두 버튼을 씁니다. "Numbers in sentence"를 켜면 거리·각도 수치가 문장에 들어갑니다(TJ_NODE v2.36.0 이상).
   <sub>The same camera switch and buttons are in MiniMax H3 Image Generator (T2I / R2I). "Numbers in sentence" adds distance and angle values (TJ_NODE v2.36.0+).</sub>
 
+### GPU 작업은 한 번에 하나 / One GPU job at a time
+로컬 LLM이 도는 동안에는 LLM·Generate가, 생성 중에는 LLM이 시작되지 않고 안내가 뜹니다. 번역은 차례를 기다립니다. OpenRouter는 제한하지 않습니다.
+  <sub>While a local LLM job runs, other LLM requests and Generate are refused; LLM requests are refused during generation. Translation waits. OpenRouter is not limited.</sub>
+
 ### LLM 연결 / LLM backends
 모든 프롬프트 LLM 선택창(MiniMax H3 Brief/Vision/LTX Upscale, 이미지 도구의 Prompt Enhance·Image → Prompt Write,
 MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. API 키는 서버 메모리에만 보관되고

@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.32.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.32.3**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-05 v0.32.3 (행 131): H3 Image R2I 카메라 보드 이미지 깜빡임 수정 — `getImageURL`에는 시각 값이 붙지 않는 주소를 줄 것(`outputViewUrl` 쓰지 말 것). 미검증: 화면 확인.
 - 2026-12-05 v0.32.2 (행 130): GPU 장치에서 제한 없는 것은 **OpenRouter와 Vertex 프록시뿐**(사용자 지정). 서버 장치(노드 `llm_gpu_gate.py`)도 같은 규칙으로 바꿨다고 스튜디오 세션이 알림(그쪽 미커밋). 미검증: 실제 Vertex 호출.
 - 2026-12-05 v0.32.1 (`PORT_LEDGER.md` 행 129, 웹 전용·사용자 요청): GPU 작업은 한 번에 하나(`src/shared/gpuGate.ts` — 로컬 LLM과 생성이 서로 거절, 번역은 대기, OpenRouter는 제외, Connect Custom은 GPU로 간주). 새 LLM 라우트를 쓰면 `LLM_ROUTE`에 추가할 것. H3 Image 메인 Refine 진행 표시. 미검증: 실제 LLM·렌더, 도구별 안내창, 설치된 앱.
 - 2026-12-05 v0.32.0 (`PORT_LEDGER.md` 행 128): 노드 v1.69.0 이식 — H3 Image T2I/R2I에 Camera Control·✨ Prompt Enhance·⌨️ Save Prompt, 카메라 "Numbers in sentence"·CW/CCW 표시(TJ_NODE v2.36.0+). 요청을 가로챈 화면 확인만. 미검증: R2I 생성·Write, 에셋 참조, Auto Enhance, 실제 LLM·렌더, 설치된 앱.

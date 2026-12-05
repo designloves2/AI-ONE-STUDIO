@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.32.3] — 2026-12-05
+
+### Fixed
+- MiniMax H3 Image R2I (file references): the picture on the camera board kept flickering, reloaded every 0.6 s. Ledger row 131.
+
 ## [0.32.2] — 2026-12-05
 
 ### Changed

@@ -7270,7 +7270,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         return id != null ? reflib.fileUrl({ id }) : "";
       }
       const file = (state.imgRefImages || []).find(Boolean);
-      return file ? outputViewUrl(file, "", "input") : "";
+      return file ? viewUrl(file) : "";   // no time stamp: the panel reloads the picture whenever the address changes
     },
   });
   seedGenWrap.prepend(cameraCtl.el);   // hidden outside Image Generator T2I / R2I

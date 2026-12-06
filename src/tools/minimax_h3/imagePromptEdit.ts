@@ -29,6 +29,7 @@ import { attachBilingual } from "../../shared/bilingualUi";
 import { fieldSetBoth, fieldSetView, fieldFill, fieldText } from "../../shared/bilingual";
 import { translateLlm } from "../../shared/translateConfig";
 import { useKoFor } from "../../shared/koSetting";
+import { recordPrompt, markMachine, unmark, historyButton } from "../../shared/promptHistory";
 import { mountLibraryRefs, emptyAssetRef, sourceToggle, assetRefActive } from "../../shared/reflibRefpanel";
 import { libraryContextCached } from "../../shared/reflibLlm";
 import { attachAtComplete } from "../../shared/reflibAt";
@@ -477,6 +478,9 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
       [useExisting, document.createTextNode("Use the existing text (merge the box with the image)")])]);
   for (const b of [writeBtn, enhanceBtn, refineBtn, applyBtn]) b.style.flex = "1";
   const actions = el("div", { style: { display: "flex", gap: "10px", flexShrink: "0" } }, [writeCol, enhanceBtn, refineBtn, applyBtn]);
+  const histBtn = historyButton(refineBtn, "minimax_h3", (t) => loadPrompt(t));
+  histBtn.style.flex = "0 0 auto";
+  actions.appendChild(histBtn);
   if (phone()) { actions.style.flexWrap = "wrap"; [writeCol, enhanceBtn, refineBtn, applyBtn].forEach((b) => { b.style.minWidth = "46%"; }); }
 
   // ── prompt box (KO / EN, @ list) ─────────────────────────────────────────
@@ -507,13 +511,21 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     for (const b of [enhanceBtn, refineBtn]) { b.disabled = !has; b.style.opacity = has ? "1" : "0.45"; }
   }
   const syncMain = () => { try { getMainBil?.()?.refresh(); } catch {} };
+  const HNODE = "minimax_h3";
   function setResult(text, ko = "") {
+    markMachine(HNODE, text);
     fieldSetBoth(state, "imgPrompt", text, ko);
     fieldSetView(state, "imgPrompt", "en");
     bil.refresh(); syncMain(); persist();
     if (!String(text || "").trim() || String(ko || "").trim() || !useKoFor(root)) return;
     fieldFill(state, "imgPrompt", "ko", translateLlm(), { protect: protect?.() || [] })
       .then(() => { persist(); bil.refresh(); syncMain(); }).catch(() => {});
+  }
+  const recordUser = (text, mode = "") => recordPrompt(HNODE, text, mode || subModeOf(state));
+  function loadPrompt(text) {
+    unmark(HNODE, text);
+    fieldSetBoth(state, "imgPrompt", text, ""); fieldSetView(state, "imgPrompt", "en");
+    bil.refresh(); syncMain(); persist(); syncButtons();
   }
   function applyNow() { persist(); syncMain(); }
 
@@ -548,6 +560,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   }
   // R2I: Write looks at the reference pictures themselves (files or library), in <Picture N> order.
   async function doWriteR2I() {
+    if (useExisting.checked) recordUser(promptTA.value);
     nextSeed();
     const llm = loadLLMSettings();
     const backend = llm.backend_vision || llm.backend || DEFAULT_BACKEND;
@@ -585,6 +598,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   async function doWrite() {
     if (subModeOf(state) === "ref2i") return doWriteR2I();
     if (!imageB64) return;
+    if (useExisting.checked) recordUser(promptTA.value);
     nextSeed();
     const llm = loadLLMSettings();
     const backend = llm.backend_vision || llm.backend || DEFAULT_BACKEND;
@@ -617,6 +631,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   async function doEnhance(text = undefined) {
     let prompt = String(text ?? promptTA.value).trim();
     if (!prompt) return;
+    recordUser(prompt);
     nextSeed();
     const llm = loadLLMSettings();
     const backend = llm.backend_text || llm.backend || DEFAULT_BACKEND;
@@ -653,7 +668,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   // and the instruction box gets the reference block as a hint.
   function doRefine({ main = false, onBusy = (_on: boolean) => {} } = {}) {
     return runRefineShared({
-      getText: () => main ? fieldText(state, "imgPrompt") : promptTA.value,
+      getText: () => { const t = main ? fieldText(state, "imgPrompt") : promptTA.value; recordUser(t, "refine"); return t; },
       onApply: (text, ko) => setResult(text, ko),
       protect: () => protect?.() || [],
       withKo: () => useKoFor(root),
@@ -680,5 +695,6 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     syncFormat: () => { if (root.style.display !== "none") { renderModes(); renderRefs(); } },
     refreshRefs: () => { if (root.style.display !== "none") renderRefs(); },
     setText: () => bil.refresh(),
+    loadPrompt,
   };
 }

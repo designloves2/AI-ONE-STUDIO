@@ -48,6 +48,7 @@ import { attachBilingual } from "../../shared/bilingualUi";
 import { fieldEdit, fieldSetBoth, fieldFill, ensureEnglish, koKey } from "../../shared/bilingual";
 import { translateLlm } from "../../shared/translateConfig";
 import { getUseKo } from "../../shared/koSetting";
+import { recordPrompt, markMachine, unmark, historyButton } from "../../shared/promptHistory";
 import { OR_MODEL_MISSING } from "../../shared/orModelGuard";
 import { buildClipMediaSlots, dragReorder } from "./imagesPanel";
 import { openVideoGalleryPicker } from "./videoPicker";
@@ -1580,6 +1581,7 @@ export function createPromptEditOverlay(
   async function doWrite(opts?: { auto?: boolean; kind?: string }) {
     const auto = opts?.auto === true;
     if (busy) return;
+    recordUserClip();
     writeKind = !auto && (opts?.kind === "longshot" || opts?.kind === "onetake") ? opts.kind : "single";
     // A long shot is made of separate clips (no chaining), each rendered from the references, so it only works in Reference mode.
     if (writeKind === "longshot" && state.generationMode !== "reference") {
@@ -1776,6 +1778,7 @@ export function createPromptEditOverlay(
     const { briefOR, briefLlama, briefCustom } = backends;
     const current = (editor.value || "").trim();
     if (!current) { ctx.showPopup("Nothing to refine — write a prompt first (or use Prompt Write).", true); return; }
+    recordPrompt(HV, current, (state as any).generationMode || "");
     // Re-send the currently attached images with the request, for when the pictures were
     // swapped after the prompt was written. Lives in this dialog because Refine is reached
     // from two buttons (the main screen's and the Prompt Edit popup's) and both land here.
@@ -2081,6 +2084,15 @@ export function createPromptEditOverlay(
   // Write / Refine produce English. The Korean view of a field they wrote is cleared (it no longer matches) and
   // written again right after the apply, with the same translator the KO / EN button uses.
   const koTodo: [any, string][] = [];
+  // Prompt history (video): the clip text the user typed is kept before Write / Refine replace it; applied results are marked
+  const HV = "minimax_h3_video";
+  const recordUserClip = () => recordPrompt(HV, editor.value, (state as any).generationMode || "");
+  function loadHistoryText(text: string) {
+    unmark(HV, text);
+    state.prompts[selected] = normPrompt(state.prompts[selected]);
+    fieldSetBoth(state.prompts[selected], "text", text, "");
+    ctx.persist(); editorBil.refresh(); updateCount(); renderList();
+  }
   const putEn = (obj: any, key: string, en: string) => {
     fieldSetBoth(obj, key, en, "");
     if (String(en || "").trim()) koTodo.push([obj, key]);
@@ -2177,6 +2189,10 @@ export function createPromptEditOverlay(
     if (reviewMode !== "one") {
       if (reviewTarget === "all") (state.prompts || []).forEach((_, i) => snapClipText(i));
       else snapClipText(selected);
+    }
+    {
+      const oldTexts = new Set(oldPrompts.map((c: any) => String(c?.text || "")));
+      markMachine(HV, reviewText, ...(state.prompts || []).map((c: any) => c?.text).filter((x: any) => x && !oldTexts.has(String(x))));
     }
     ctx.persist();
     reviewOv.style.display = "none";
@@ -2463,7 +2479,8 @@ export function createPromptEditOverlay(
   mergeBtn.addEventListener("click", () => { void openMergeDialog(); });
   const planTag = el("div", { class: "text-[10.5px] flex-1", style: { color: C.muted } });
   // Prompt Write / Refine stay in view whether LOCAL ENHANCE is folded or not.
-  footer.append(splitBtn, mergeBtn, planTag, enhBtn, refineBtn, enhStopBtn, button("✓ Done", () => hide(), "primary"));
+  const histBtn = historyButton(refineBtn, HV, (text: string) => loadHistoryText(text));
+  footer.append(splitBtn, mergeBtn, planTag, histBtn, enhBtn, refineBtn, enhStopBtn, button("✓ Done", () => hide(), "primary"));
 
   ov.append(hdr, setsWrap, commonWrap, body, enhWrap, footer, splitOv, mergeOv, writeMenuOv, reviewOv);
 

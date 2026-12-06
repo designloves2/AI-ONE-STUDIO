@@ -1,6 +1,8 @@
 // promptHeader.ts — two buttons of the main PROMPT header of the image tools: "✨ Prompt Enhance" (left of Refine) and
 // "⌨️ Save Prompt" (right of Prompt Edit, saves into Prompt Preset). Port of node web/shared/prompt_header.js (v1.68.0).
 // Web only: the header wraps instead of staying on one line (narrow windows and phones).
+import { historyButton } from "./promptHistory";
+import { nodeKeyOf } from "./koSetting";
 import { getTemplates, saveTemplates, type TemplatePool } from "./promptTemplatesApi";
 
 const BRAND = "#7612DA";
@@ -62,6 +64,7 @@ export function mountPromptButtons(header: HTMLElement, o: {
   edit: HTMLElement;
   ensureEnglish: () => Promise<unknown>;
   getPrompt: () => string;
+  loadPrompt?: (text: string) => void; // 🕘 History: load a kept prompt into the box
   keepLayout?: boolean; // the header already wraps / aligns its own way (MiniMax H3)
 }) {
   const like = (src: HTMLElement, text: string, title: string) => {
@@ -81,11 +84,13 @@ export function mountPromptButtons(header: HTMLElement, o: {
     try { await o.ensureEnglish(); } catch (e: any) { alert(e.message); return; } // presets hold the English prompt
     openSaveDialog(o.pool, o.getPrompt().trim());
   });
+  const history = historyButton(o.refine, () => nodeKeyOf(header) || o.pool, (text: string) => o.loadPrompt?.(text)) as HTMLButtonElement;
   o.refine.before(enhance);
+  enhance.before(history);
   o.edit.after(save);
   if (!o.keepLayout) {
     header.style.flexWrap = "wrap";
     header.style.justifyContent = "flex-end";
   }
-  return { enhance, save };
+  return { enhance, save, history };
 }

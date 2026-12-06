@@ -7,6 +7,7 @@
 // tool uses). The first child of `ov` is the header row.
 import { mountLLMSettingsSection } from "./llmSettingsSection";
 import { translationSettingsPanel } from "./translationSettings";
+import { historySettingsRow } from "./promptHistory";
 
 export function tabSettings(ov: HTMLElement, { brand, bg, border, nodeKey = "", openLlm = false }: { brand: string; bg: string; border: string; nodeKey?: string; openLlm?: boolean }) {
   const header = ov.firstElementChild;
@@ -17,6 +18,7 @@ export function tabSettings(ov: HTMLElement, { brand, bg, border, nodeKey = "", 
   [...ov.children].filter((c) => c !== header).forEach((c) => modelBox.appendChild(c));
   mountLLMSettingsSection(llmBox);
   translationBox.appendChild(translationSettingsPanel({ brand, bg, border }, nodeKey));
+  if (nodeKey) modelBox.appendChild(historySettingsRow(nodeKey, { bg, border }));
 
   const bar = document.createElement("div");
   Object.assign(bar.style, { display: "flex", gap: "6px", flexShrink: "0" });

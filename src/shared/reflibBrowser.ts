@@ -9,6 +9,7 @@ import { openCategoryManager } from "./reflibCategories";
 import { el, btn, fieldStyle } from "./reflibDom";
 import { openGalleryImport } from "./reflibGalleryImport";
 import { loadLimits, limitWarning } from "./reflibLimits";
+import { mountRefModBrowser } from "../tools/minimax_h3/refmodBrowser";
 
 
 // In / out trim of an audio or video asset (seconds). The numbers are the asset's library default
@@ -168,7 +169,8 @@ function column(title) {
   return { box, body, head };
 }
 
-export function mountAssetBrowser({ height }) {
+// mods (optional, only the H3 node passes it): { getState, onUse(mod) } — adds the "Mods" tab (saved RefMods of ComfyUI-MiniMaxH3Mod)
+export function mountAssetBrowser({ height, mods = null }: { height: any; mods?: any }) {
   // Web-only: phones (<=767px) get a stacked layout (see applyLayout below).
   const narrow = window.matchMedia("(max-width: 767px)");
   const coarse = window.matchMedia("(pointer: coarse)");
@@ -265,6 +267,8 @@ export function mountAssetBrowser({ height }) {
   const tabFill = { flex: "1", minWidth: "0", padding: "6px 4px" };
   const tabAssets = btn("Assets", () => { if (S.tab !== "assets") setTab("assets"); }, { ...tabStyle(true), ...tabFill });
   const tabProjects = btn("Projects", () => { if (S.tab !== "projects") setTab("projects"); }, { ...tabStyle(false), ...tabFill });
+  const modsView = mods ? mountRefModBrowser(mods) : null;
+  const tabMods = modsView ? btn("Mods", () => { if (S.tab !== "mods") setTab("mods"); }, { ...tabStyle(false), ...tabFill }) : null;
 
   const cols = el("div", { style: {
     display: "grid", gridTemplateColumns: `${LEFT_W}px 1fr 1.2fr`, gap: "8px", flex: "1", minHeight: "0" } },
@@ -273,9 +277,9 @@ export function mountAssetBrowser({ height }) {
     display: "flex", flexDirection: "column", gap: "8px", width: "100%", height: typeof height === "number" ? `${height}px` : height, flexShrink: "0",
     boxSizing: "border-box", color: C.text, fontSize: "12px" } },
     el("div", { style: { display: "flex", gap: "6px", alignItems: "center" } },
-      el("div", { style: { display: "flex", gap: "6px", width: `${LEFT_W}px`, flexShrink: "0", marginRight: "2px" } }, tabAssets, tabProjects), search,
-      registerMenu, btn("Refresh", () => reload()), ...Object.values(pickers), fileRep),
-    cols, msg);
+      el("div", { style: { display: "flex", gap: "6px", width: `${LEFT_W}px`, flexShrink: "0", marginRight: "2px" } }, tabAssets, tabProjects, ...(tabMods ? [tabMods] : [])), search,
+      registerMenu, btn("Refresh", () => (S.tab === "mods" ? modsView.reload() : reload())), ...Object.values(pickers), fileRep),
+    cols, ...(modsView ? [modsView.el] : []), msg);
   // Web-only layout step (phones, <=767px). Same screens, labels and behaviour; only the arrangement differs:
   //  - the three columns stack in one scrolling page, in the order categories / assets / (viewer);
   //  - categories (Assets tab) and project names (Projects tab) become a combo box;
@@ -285,7 +289,7 @@ export function mountAssetBrowser({ height }) {
   const topRow = root.firstElementChild;
   function applyLayout(redraw) {
     const m = narrow.matches;
-    cols.style.display = m ? "flex" : "grid";
+    cols.style.display = S.tab === "mods" ? "none" : m ? "flex" : "grid";
     cols.style.flexDirection = m ? "column" : "";
     cols.style.gridTemplateColumns = m ? "" : `${LEFT_W}px 1fr 1.2fr`;
     cols.style.overflowY = m ? "auto" : "";
@@ -415,8 +419,17 @@ export function mountAssetBrowser({ height }) {
 
   function setTab(tab) {
     S.tab = tab; S.armed = null; resetDelete();
-    const projects = tab === "projects";
-    Object.assign(tabAssets.style, { ...tabStyle(!projects), ...tabFill }); Object.assign(tabProjects.style, { ...tabStyle(projects), ...tabFill });
+    const projects = tab === "projects", isMods = tab === "mods";
+    Object.assign(tabAssets.style, { ...tabStyle(!projects && !isMods), ...tabFill }); Object.assign(tabProjects.style, { ...tabStyle(projects), ...tabFill });
+    if (tabMods) Object.assign(tabMods.style, { ...tabStyle(isMods), ...tabFill });
+    modsView?.show(isMods);
+    if (isMods) {
+      S.stopPlay?.(); S.stopPlay = null;
+      search.placeholder = "Search mods"; registerMenu.style.display = "none"; say("");
+      applyLayout(false);
+      modsView.setQuery(search.value); modsView.reload();
+      return;
+    }
     cats.head.textContent = projects ? "Projects" : "Categories";
     list.head.textContent = projects ? "Library — click to add" : "Assets";
     view.head.textContent = projects ? "Project contents (alias / order)" : "Viewer";
@@ -672,7 +685,7 @@ export function mountAssetBrowser({ height }) {
     if (r.ok) { S.id = null; S.detail = null; await reload(); }
   }
 
-  search.addEventListener("input", () => { S.query = search.value.toLowerCase(); if (S.tab === "assets") drawList(); else drawLibrary(); });
+  search.addEventListener("input", () => { S.query = search.value.toLowerCase(); if (S.tab === "mods") modsView.setQuery(search.value); else if (S.tab === "assets") drawList(); else drawLibrary(); });
   fileRep.addEventListener("change", () => replaceFile(fileRep.files[0]));
 
   drawCats(); drawList(); drawView();

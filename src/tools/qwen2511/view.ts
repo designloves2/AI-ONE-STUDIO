@@ -299,6 +299,7 @@ export function renderQwen2511(root: HTMLElement) {
   mountPromptButtons(promptHdr, {
     pool: "qwen2511", refine: refineHdrBtn, edit: expandBtn,
     enhance: async () => { await promptExpandOv.enhanceMain(); refreshPromptBox(); },
+    loadPrompt: (t: string) => { promptExpandOv.loadPrompt(t); refreshPromptBox(); },
     ensureEnglish: () => imgBil.ensure(),
     getPrompt: () => getModePrompt(state, state.mode) || "",
   });

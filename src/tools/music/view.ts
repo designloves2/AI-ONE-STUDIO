@@ -25,6 +25,7 @@ import { openPianoRoll } from "./pianoRoll";
 import { melodySeconds } from "./melodyCore";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
 import { takeReuse } from "../../shared/galleryHandoff";
+import { recordPrompt, markMachine, unmark, historyButton, historySettingsRow } from "../../shared/promptHistory";
 import { attachSensitiveToggle, mediaKey } from "../../shared/sensitiveMedia";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
 
@@ -656,7 +657,12 @@ export function renderMusic(container: HTMLElement) {
 
   // throwOnFail: 큐(llmOnce) 경로에서만 켠다 — LLM이 실패하면 job이 조용히 원문(brief)으로
   // 넘어가지 않고 에러로 멈춰야 한다. 대화형 ✨ 버튼은 statusEl 표시만 하고 넘어간다(원본 동작).
-  async function runLLM(role: string, input: string, context: any, apply: (t: string) => void, busyWrap?: any, busyLabel?: string, throwOnFail = false) {
+  // Prompt history: lyrics and style each have their own list; what the user typed is kept before the LLM replaces it, results are marked
+  const histKey = (role: string) => (role === "lyrics_enhance" || role === "lyrics_from_theme" ? "music_lyrics" : /^caption/.test(role) ? "music_style" : "");
+  async function runLLM(role: string, input: string, context: any, apply0: (t: string) => void, busyWrap?: any, busyLabel?: string, throwOnFail = false) {
+    const hk = histKey(role);
+    if (hk) recordPrompt(hk, String(input || ""), state.engine || "");
+    const apply = hk ? (t: string) => { markMachine(hk, t); apply0(t); } : apply0;
     statusEl.textContent = `LLM · ${role} …`;
     const done = llmBusy(busyWrap, busyLabel);
     try {
@@ -846,7 +852,12 @@ export function renderMusic(container: HTMLElement) {
         runLLM(CAPTION_ROLE(), brief, { lyrics: state.lyrics, chips: (state.styleChips || []).join(", "), ...vocalHints() }, (txt) => { state.caption = txt; persist(); renderCompose(); }, styleWrap, "Writing prompt…");
       }
     }});
-    return [resetBtn, presetBtn, varBtn, expandBtn, spark].filter(Boolean);
+    const histBtn = historyButton(presetBtn, isLyr ? "music_lyrics" : "music_style", (text: string) => {
+      if (isLyr) { unmark("music_lyrics", text); state.lyricsInput = text; state.lyrics = text; }
+      else { unmark("music_style", text); state.captionBrief = text; state.caption = ""; }
+      persist(); renderCompose();
+    });
+    return [histBtn, resetBtn, presetBtn, varBtn, expandBtn, spark].filter(Boolean);
   }
 
   function renderCompose() {
@@ -1747,6 +1758,10 @@ export function renderMusic(container: HTMLElement) {
     settingsEl.appendChild(el("div", { text: "Where tracks are saved and where the playlist reads from. Blank = " + SUBFOLDER + ". Covers go in <folder>/covers.",
       style: { fontSize: "10px", color: C.muted, lineHeight: "1.5", marginBottom: "4px" } }));
 
+    const hOpt = { text: C.text, muted: C.muted };
+    const histWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "4px", margin: "6px 0" } });
+    histWrap.append(historySettingsRow("music_lyrics", hOpt), historySettingsRow("music_style", hOpt));
+    settingsEl.appendChild(histWrap);
     const bodyEl = el("div", { className: "mmm-ov-body" });
     settingsEl.appendChild(bodyEl);
     settingsEl._body = bodyEl;

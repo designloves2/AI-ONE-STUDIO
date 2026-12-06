@@ -7,10 +7,11 @@
 // Edit/Enhance/Image→Prompt 3-tab layout. DOM conventions (el()/C/BRAND) follow
 // src/tools/minimax_h3/promptEdit.ts, this repo's other full-screen popup.
 import { el } from "./ui";
+import { recordPrompt, markMachine, unmark, historyButton } from "./promptHistory";
 import { nativeNums } from "./nativeLlmOpts";
 import { attachBilingual, type BilingualHandle } from "./bilingualUi";
 import { fieldSetBoth, fieldSetView, fieldFill, fieldText, translateText } from "./bilingual";
-import { useKoFor } from "./koSetting";
+import { useKoFor, nodeKeyOf } from "./koSetting";
 import { OR_MODEL_MISSING } from "./orModelGuard";
 import { saveLLMSettings, loadLLMSettings } from "./llmSettingsStore";
 import { translateLlm } from "./translateConfig";
@@ -90,6 +91,8 @@ export interface PromptEditPopupHandle {
   refine(): Promise<void>;
   /** Prompt Enhance on the main prompt box without opening Prompt Edit (node `llmApi.enhanceMain()`). */
   enhanceMain(): Promise<void>;
+  /** 🕘 History: put a kept prompt back into the box (it counts as the user's text again). */
+  loadPrompt(text: string): void;
   /** Set the Model Format to the tool's current default (a function `defaultModelFormat` follows the tool's mode), also over a format the
    *  user picked by hand — called when the mode changes (node attachLLMPanel `syncFormat`). */
   syncFormat(): void;
@@ -454,7 +457,9 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     const pta = cfg.getPromptTA?.(); if (pta) pta.value = text;
   }
   // A Write / Enhance / Refine result is English; its Korean view is written right after (not waited for).
+  const hNode = (): string => nodeKeyOf(ov);
   function setResult(text: string, ko = "") {
+    markMachine(hNode(), text);
     if (!bil || !bilCfg) { promptTA.value = text; return; }
     const o = bilCfg.target(), k = bilKey();
     fieldSetBoth(o, k, text, ko);
@@ -491,6 +496,9 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   applyBtn.style.flex = "1";
   // Four equal buttons: Image → Prompt Write / Prompt Enhance / Refine / APPLY.
   actionRow.append(writeCol, btnEnhance, btnRefine, applyBtn);
+  const btnHistory = historyButton(btnRefine, () => nodeKeyOf(ov), (t: string) => loadPrompt(t)) as HTMLButtonElement;
+  btnHistory.style.flex = "0 0 auto";
+  actionRow.appendChild(btnHistory);
   if (window.innerWidth <= 767) { actionRow.style.flexWrap = "wrap"; [writeCol, btnEnhance, btnRefine, applyBtn].forEach((b) => { b.style.minWidth = "46%"; }); }
 
   function syncButtons() {
@@ -588,6 +596,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     if (llm.backend_vision === "openrouter" && !String(llm.or_model_vision || "").trim()) { alert(OR_MODEL_MISSING); return; }
     applySeedControl();
     const existingText = useExistingChk.checked ? promptTA.value.trim() : "";
+    if (existingText) recordPrompt(hNode(), existingText, "write");
     let contextInstruction = existingText
       ? `The user has already written this description — use it as context and produce ONE integrated, polished prompt that incorporates it with what you see in the image. Rewrite it as a single cohesive prompt; do not simply append your description after it.\n\nExisting text:\n${existingText}`
       : "";
@@ -637,6 +646,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   async function doEnhance() {
     const prompt = promptTA.value.trim();
     if (!prompt) return;
+    recordPrompt(hNode(), prompt, "enhance");
     if ((llm.backend_text || llm.backend) === "openrouter" && !String(llm.or_model_text || llm.or_model || "").trim()) { alert(OR_MODEL_MISSING); return; }
     applySeedControl();
     (btnEnhance as HTMLButtonElement).disabled = true;
@@ -706,6 +716,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   async function runRefine(o: { getText: () => string; onApply: (t: string, ko: string) => void; setBusy?: (on: boolean) => void; protect?: () => string[]; withKo?: () => boolean }) {
     const current = (o.getText() || "").trim();
     if (!current) { alert("Nothing to refine yet — write a prompt first."); return; }
+    recordPrompt(hNode(), current, "refine");
     let instruction = await askRefineInstruction();
     while (instruction) {
       lastRefineInstruction = instruction;
@@ -718,7 +729,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
       catch (e: any) { alert("LLM error: " + (e.message || e)); return; }
       finally { o.setBusy?.(false); }
       const res = await showRefineResult(refined, o.protect?.() || [], o.withKo ? o.withKo() : true);
-      if (res.action === "apply") { o.onApply(res.text, res.ko); cfg.camera?.markResult(res.text); return; }
+      if (res.action === "apply") { markMachine(hNode(), res.text); o.onApply(res.text, res.ko); cfg.camera?.markResult(res.text); return; }
       if (res.action === "close") return;
       instruction = await askRefineInstruction();
     }
@@ -849,7 +860,17 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     return promptTA.value;
   }
 
-  return { el: ov, show, hide, enhance, refine: refineMain, enhanceMain, syncFormat };
+  /** 🕘 History: a kept prompt goes back into the box (it is the user's text again, not a model result). */
+  function loadPrompt(text: string) {
+    unmark(hNode(), text);
+    if (bil && bilCfg) {
+      const o = bilCfg.target(), k = bilKey();
+      fieldSetBoth(o, k, text, ""); fieldSetView(o, k, "en");
+      bil.refresh(); syncMain(text); cfg.persist();
+    } else { promptTA.value = text; cfg.setPrompt(text); cfg.persist(); }
+    syncButtons();
+  }
+  return { el: ov, show, hide, enhance, refine: refineMain, enhanceMain, syncFormat, loadPrompt };
 }
 
 // ── Refine on the shared LLM settings, for a tool's own Prompt Edit (node llm_panel.js runRefine, exported through

@@ -3,9 +3,10 @@
 // The English text stays where the tool keeps it (getModePrompt / setModePrompt); the Korean text, the newest mark
 // and the view are kept per mode in state.promptSlots[mode], so a tool only has to whitelist `promptSlots`.
 import { attachBilingual, type BilingualHandle } from "./bilingualUi";
-import { ensureEnglish, fieldSetBoth, fieldSetView } from "./bilingual";
+import { ensureEnglish, fieldSetBoth, fieldSetView, fieldText } from "./bilingual";
+import { recordPrompt } from "./promptHistory";
 import { translateLlm } from "./translateConfig";
-import { useKoFor } from "./koSetting";
+import { useKoFor, nodeKeyOf } from "./koSetting";
 
 const KEY = "prompt";
 
@@ -50,6 +51,7 @@ export function createImagePromptBilingual({ state, getModePrompt, setModePrompt
     },
     // Generate guard: a Korean-only edit becomes English before the graph is built
     async ensure() {
+      recordPrompt(nodeKeyOf(main?.el), fieldText(target(), KEY), state.mode);
       if (main && !useKoFor(main.el)) return;
       if (await ensureEnglish(target(), KEY, translateLlm(), { protect: protect() })) { persist(); main?.refresh(); }
     },

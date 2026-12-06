@@ -8,6 +8,7 @@ export const SUBFOLDER = "one_minimax_h3";
 export const FPS = 24;
 
 import { bilingualSlots } from "../../shared/bilingual";
+import { normalizeRefMod } from "./refmod";
 /** The Korean view / newest mark / view that go with a bilingual field (shared/bilingual.ts). */
 type BilKeys<K extends string> = { [P in `${K}Ko` | `${K}Newest` | `${K}View`]?: any };
 // Every preview run that opts out of the real output/ gallery (Postprocess's Preview button,
@@ -273,6 +274,8 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   // Library assets / project the whole node uses (Asset tab). When set for the current mode they
   // replace the file slots; empty = the file slots work as before.
   assetRef: AssetRef | null;
+  /** RefMod layer of Reference mode (ComfyUI-MiniMaxH3Mod): saved reference latents added on top of the conditioning. */
+  refMod: { on: boolean; retention: number; slots: { name: string; strength: number; copies: number }[] };
   refSource: "files" | "library";
   refVideos: { file: string; start: number; end: number; withAudio?: boolean; mp?: number; srcW?: number; srcH?: number }[];
   refAudios: { file: string; start: number; end: number }[];
@@ -2312,6 +2315,7 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     // Library assets / project the whole node uses (Asset tab). When set for the current mode
     // they replace the file slots; empty = the file slots work as before.
     assetRef: normalizeAssetRef(saved.assetRef),
+    refMod: normalizeRefMod(saved.refMod),   // RefMod layer of Reference mode (ComfyUI-MiniMaxH3Mod)
     refSource: saved.refSource === "library" || normalizeAssetRef(saved.assetRef) ? "library" : "files",
     refVideos: Array.isArray(saved.refVideos) ? saved.refVideos.slice(0, 3).map((v) => ({ file: v.file || "", start: v.start ?? 0, end: v.end ?? 5, withAudio: v.withAudio !== false, mp: v.mp ?? 0, srcW: v.srcW ?? 0, srcH: v.srcH ?? 0 })) : [],
     refAudios: Array.isArray(saved.refAudios) ? saved.refAudios.slice(0, 3).map((a) => ({ file: a.file || "", start: a.start ?? 0, end: a.end ?? 5 })) : [],

@@ -1,6 +1,7 @@
 // graphBuilder.ts — MiniMax H3 워크플로 그래프 빌더 (원본: web/minimax/graph_builder_minimax.js)
 // state를 ComfyUI API 그래프(JSON)로 조립한다. 순수 로직이라 거의 그대로 이식.
 import type { MinimaxState, LoraEntry } from "./core";
+import { refModActive, addRefModToGraph } from "./refmod";
 import { randomSeed, SUBFOLDER, FPS, resolveResolution, computeRtxTarget, hiresActive, hiresSizes, hiresMp, hiresSplitStep, hiresTotalSteps, framesToSeconds, ONE_TAKE_OVERLAP_FRAMES, attnForwardBlockedReason, blockCacheBlockedReason, h3OptimizerBlockedReason, pddFileForMode, CHARSHEET_FRAMES, CHARSHEET_DEFAULT_FRAME_INDICES } from "./core";
 
 export { ONE_TAKE_OVERLAP_FRAMES };
@@ -29,6 +30,9 @@ const N = {
   preview: "MM:preview",
   cond: "MM:cond",
   freeClipVram: "MM:free_clip_vram",
+  refModLoader: "MM:refmod_loader",
+  refModApply: "MM:refmod_apply",
+  refModApplyHr: "MM:refmod_apply_hr",
   noise: "MM:noise",
   sampSel: "MM:sampler_sel",
   sched: "MM:scheduler",
@@ -1078,6 +1082,13 @@ export function buildClipGraph(state: MinimaxState, avail: Avail | undefined, op
   // With 7+1 the trigger is the stage-2 copy, so both encodes finish before the clip goes.
   let condLink: any = [N.cond, 0];
   let hrCondLink: any = hrCond ? [N.hrCond, 0] : condLink;
+  // RefMod (ComfyUI-MiniMaxH3Mod): saved references added on top of the Reference conditioning (stage 2 gets the same ones)
+  if (refModActive(state, avail)) {
+    const rm = addRefModToGraph(g, state, { cond: condLink, hrCond: hrCond ? hrCondLink : null },
+      { loader: N.refModLoader, apply: N.refModApply, hrApply: N.refModApplyHr });
+    condLink = rm.cond;
+    hrCondLink = rm.hrCond || condLink;
+  }
   if (has(avail, "TJ_FreeTextEncoderVRAM")) {
     g[N.freeClipVram] = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: [N.clip, 0], trigger: hrCond ? hrCondLink : condLink } };
     if (hrCond) hrCondLink = [N.freeClipVram, 0];

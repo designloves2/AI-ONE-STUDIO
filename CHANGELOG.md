@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.33.0] — 2026-12-07
+
+### Added
+- Prompt history (node SPEC_RELAY_HISTORY_REFMOD, Part A): a "🕘 History" button next to ✨ Prompt Enhance in the 8 image tools' PROMPT header and in the H3 Image Generator, in the Prompt Edit popups (image tools, H3 image, H3 video, LTX 2.5) and on Music lyrics / style. It lists the prompts YOU typed (not LLM results; results are marked with `markMachine` so they never fill the list); click a row to load it, tick rows to delete, Clear all (2-step). Settings > Model (Output tab for H3 / LTX, Settings screen for Music) has "Prompt history - keep the last [n] prompts" (default 50, max 1000). Server file: `history/<node>.json` via `/tj_shared/prompt_history` (needs the node pack that ships it). `src/shared/promptHistory.ts`.
+- H3 RefMod (Part B): left-menu "RefMod" accordion in Reference mode (Use RefMod, up to 8 slots with Strength / Copies, Retention, token estimate), the Asset screen's third "Mods" tab (list with type filter, previews, Use in RefMod, Delete, "⇪ Import mod file", "＋ Register mod"), and the graph step `MiniMaxH3RefModsLoader` -> `MiniMaxH3RefModApply` after the reference conditioning (also for 7+1 stage 2). Needs the OPTIONAL pack ComfyUI-MiniMaxH3Mod (added to `install_comfyui_dependencies.bat`); `/refmods` added to `comfy_paths.json`. Ledger row 132.
+
 ## [0.32.3] — 2026-12-05
 
 ### Fixed

@@ -279,6 +279,8 @@ export const MMH3_OPTIONAL_NODES = [
   "BlockSparseAttention",
   // 7+1 Upscaler B — designloves2/H3-Latent-Upscale-Tiled-TJ-
   "TJLatentUpscaleTiledMP",
+  // ComfyUI-MiniMaxH3Mod (RefMod): reusable saved references injected into the conditioning (optional pack)
+  "MiniMaxH3RefModsLoader", "MiniMaxH3RefModApply",
   // Image Generator's "Use Fizgig Latent" option — shootthesound/ComfyUI-Fizgig-H3-Still
   // (true one-frame H3 latent + a decode that doesn't band a lone frame)
   "FizgigH3StillLatent", "FizgigH3StillDecode",

@@ -10,6 +10,7 @@ import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { panel, label, button, numberField, row, col } from "./uiCommon";
 import { getModels, getConfig, saveConfig, getNodeAvailability, listVideos, getTempSize, clearTempFiles } from "./api";
 import { customLLMControls } from "../../shared/customLlmControls";
+import { historySettingsRow } from "../../shared/promptHistory";
 import { translationSettingsPanel } from "../../shared/translationSettings";
 import { comfyApi as __comfy } from "./comfyClient";
 import { fetchOrModels } from "../../shared/llmBackendPanel";
@@ -517,6 +518,7 @@ export function createSettingsOverlay(state, ctx) {
 
   function outputTab() {
     const wrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } });
+    wrap.append(historySettingsRow("ltx25", { text: C.text, muted: C.muted, bg: C.bg2, border: C.border }));   // prompt history
     const pathIn = el("input", { type: "text", placeholder: SUBFOLDER, style: {
       width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text,
       border: `1px solid ${C.border}`, borderRadius: "6px", padding: "7px",

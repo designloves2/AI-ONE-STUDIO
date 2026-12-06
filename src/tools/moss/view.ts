@@ -319,6 +319,7 @@ export function renderMoss(root: HTMLElement) {
   mountPromptButtons(promptHdr, {
     pool: "moss", refine: refineHdrBtn, edit: expandBtn,
     enhance: async () => { await promptExpandOv.enhanceMain(); refreshPromptBox(); },
+    loadPrompt: (t: string) => { promptExpandOv.loadPrompt(t); refreshPromptBox(); },
     ensureEnglish: () => imgBil.ensure(),
     getPrompt: () => getModePrompt(state, state.mode) || "",
   });

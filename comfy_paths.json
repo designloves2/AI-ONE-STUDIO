@@ -10,7 +10,8 @@
     "/itda_studio_one", "/ltx25_one",
     "/h3_facerefine",
     "/tj/camera",
-    "/tj_vertex"
+    "/tj_vertex",
+    "/refmods"
   ],
   "originPreserved": ["/tj_node"]
 }

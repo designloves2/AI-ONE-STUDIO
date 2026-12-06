@@ -293,8 +293,11 @@ rem prompt.safetensors and flashdecoder.safetensors (kopper/ReCaVSR) into ComfyU
 rem (triton, opencv-python-headless) are installed with the pack. RelayVSR (the other new method) is ComfyUI core: its model
 rem (Comfy-Org/RelayVSR, diffusion_models + vae) needs no pack.
 set REPOS[31]=https://github.com/PedroMarinhoDev/ComfyUI-ReCaVSR
+rem ComfyUI-MiniMaxH3Mod (OPTIONAL) - RefMod: saved reference latents for MiniMax H3 Reference mode (Load H3 RefMods / Apply H3 RefMod,
+rem Asset > Mods tab). Skip it if you do not use RefMod; the rest of the app works without it.
+set REPOS[32]=https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod
 
-set COUNT=32
+set COUNT=33
 
 rem ComfyUI Manager names some packs' folders after their pyproject "name", not
 rem the repo. Clone under that name so a later Manager install/update doesn't drop
@@ -319,7 +322,7 @@ echo.
 
 rem The whole loop body lives in a called subroutine instead of a nested
 rem parenthesized for/if block, so "do" only ever runs a single command.
-for /L %%i in (0,1,31) do call :InstallRepo %%i
+for /L %%i in (0,1,32) do call :InstallRepo %%i
 goto AFTER_REPOS
 
 :InstallRepo

@@ -51,6 +51,11 @@ engine, and this project is just the frontend that calls it.**
 <img width="240" height="480" alt="m1" src="https://github.com/user-attachments/assets/971805a5-9f10-4f4d-8da7-ae074b4fae0f" />
 
 
+## 첫 화면 / Home Screen
+
+도구별 로고 카드, 갤러리의 랜덤 그림 띠(가린 그림 제외), 최근 업데이트를 보여 줍니다. 상단의 AI ONE STUDIO를 누르면 돌아옵니다.
+Logo cards for every tool, a strip of random gallery pictures (privacy-hidden ones excluded) and recent updates. Click AI ONE STUDIO in the top bar to return.
+
 ## 포함된 도구 / Included Tools
 
 | 도구 / Tool | 대상 모델 / Target Model | 지원 모드 / Supported Modes |

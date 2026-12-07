@@ -1,0 +1,10 @@
+// updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
+// Add one line here with every release that users can notice.
+export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.35.0", date: "2026-12-07", title: "A new home screen with model cards, a live gallery strip and the latest updates" },
+  { version: "0.34.0", date: "2026-12-07", title: "Make a RefMod straight from a gallery, a playlist or a file on your computer" },
+  { version: "0.33.0", date: "2026-12-07", title: "Prompt History brings back what you typed, and RefMod saves references for MiniMax H3" },
+  { version: "0.32.1", date: "2026-12-05", title: "Prompt writing and generation now take turns on the GPU" },
+  { version: "0.32.0", date: "2026-12-05", title: "Camera Control comes to the MiniMax H3 Image Generator" },
+  { version: "0.30.0", date: "2026-12-05", title: "New 3D Camera Control in all eight image tools" },
+];

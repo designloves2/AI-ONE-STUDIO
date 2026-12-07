@@ -17,8 +17,9 @@ export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
   bar.className = "aos-topbar z-50 flex items-center gap-2 px-4 h-14 bg-bg1 border-b border-border shrink-0";
 
   const brand = document.createElement("button");
-  brand.className = "aos-topbar-menu aos-topbar-brand font-semibold text-brand mr-4 shrink-0";
+  brand.className = "aos-topbar-menu aos-topbar-brand font-semibold text-brand hover:text-white transition-colors cursor-pointer mr-4 shrink-0";
   brand.textContent = "AI ONE STUDIO";
+  brand.title = "Home";
   brand.addEventListener("click", () => (opts.onBrand ? opts.onBrand() : goTo(null)));
   bar.appendChild(brand);
 

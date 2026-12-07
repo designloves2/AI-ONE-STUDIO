@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.35.0] — 2026-12-07
+
+### Changed
+- New home screen (web only): hero, one card per tool with a square logo, title and short description, grouped as before.
+- The top bar "AI ONE STUDIO" turns white on hover and returns to the home screen.
+
+### Added
+- Gallery strip on the home screen: random pictures from all image galleries, one slot every 2 seconds; privacy-hidden pictures are left out (no strip if that list cannot be read).
+- "Latest updates" (five headlines, `src/landing/updates.ts`) and a copyright footer (TJ.CHOI). Ledger row 134.
+
 ## [0.34.0] — 2026-12-07
 
 ### Added

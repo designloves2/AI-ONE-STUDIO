@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.34.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.35.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-07 v0.35.0 (행 134, 웹 전용·사용자 요청): 첫 화면 새 디자인(`src/landing/menu.ts`, `logos/`), 갤러리 랜덤 띠(`galleryReel.ts`, 가린 사진 제외), 업데이트 헤드라인(`updates.ts` — **사용자가 느끼는 릴리즈마다 한 줄 추가**), footer 저작권 TJ.CHOI(`LICENSE`는 designloves2 그대로, 사용자 결정 대기), 상단 제목 = 홈. 루트 `Logos/`(원본)는 커밋 안 함. 미검증: 폰에서 띠·업데이트·footer, 설치된 앱.
 - 2026-12-07 v0.34.0 (행 133, 노드 v1.72.0): RefMod 등록을 갤러리·플레이리스트·내 파일에서도(에셋에 추가 안 함). 미검증: 실제 인코딩·등록, 미리보기 저장, 영상 소스, 폰 화면.
 - 2026-12-07 v0.33.0 릴리즈(행 132, 노드 SPEC_RELAY_HISTORY_REFMOD): (A) 프롬프트 히스토리 — `src/shared/promptHistory.ts`, 🕘 History 버튼(이미지 도구 8개·H3 이미지 헤더, Prompt Edit 팝업 4종, Music 가사/스타일), 설정의 "Prompt history" 줄. LLM 결과는 `markMachine`으로 표시해 기록에서 제외. 새 LLM 입력 지점을 만들면 `recordPrompt`/`markMachine`을 같이 넣을 것. (B) H3 RefMod — `src/tools/minimax_h3/refmod*.ts`, 왼쪽 RefMod 아코디언(Reference 모드), Asset 화면 Mods 탭, 그래프 단계, 선택 팩 ComfyUI-MiniMaxH3Mod(설치 배치 REPOS[32]), `/refmods` 프록시. 실서버 확인: history 추가/목록/전체삭제, RefMod 목록·삭제. 미검증: H3 영상·LTX·Music 화면, 가져오기, 실제 모드 렌더.
 - 2026-12-05 v0.32.3 (행 131): H3 Image R2I 카메라 보드 이미지 깜빡임 수정 — `getImageURL`에는 시각 값이 붙지 않는 주소를 줄 것(`outputViewUrl` 쓰지 말 것). 미검증: 화면 확인.

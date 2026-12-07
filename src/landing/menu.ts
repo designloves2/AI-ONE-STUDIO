@@ -167,7 +167,7 @@ export function renderLanding(container: HTMLElement) {
   const repo = "https://github.com/designloves2/AI-ONE-STUDIO";
   const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const foot = h("footer", "aos-foot", `
-    <div><b>AI ONE STUDIO</b><br>Copyright © 2026 TJ.CHOI. All rights reserved.<br>
+    <div><b>AI ONE STUDIO</b><br>Copyright © 2026 TJ.CHOI (designloves2). All rights reserved.<br>
       Source-available, not open source: use as-is is permitted; copying, modifying and redistributing need permission.<br>
       Model names and logos belong to their respective owners.</div>
     <div>${link(repo, "GitHub")}${link(repo + "/releases", "Releases")}${link(repo + "/blob/master/LICENSE", "License")}${link(repo + "/blob/master/NOTICE.md", "Notice")}</div>

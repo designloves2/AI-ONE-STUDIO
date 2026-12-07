@@ -550,10 +550,10 @@ Each tool's folder consists of `core.ts` (state/constants), `api.ts` (REST calls
 ## 라이선스 / License
 
 **Source-Available License (있는 그대로 사용만 허용, 수정·복사·재배포는 허가 필요)** —
-저작권자(© 2026 designloves2)가 모든 권리를 보유합니다. 오픈소스 라이선스가 아닙니다.
+저작권자(© 2026 TJ.CHOI (designloves2))가 모든 권리를 보유합니다. 오픈소스 라이선스가 아닙니다.
 
 **Source-Available License (Use As-Is Permitted; Modification, Copying, and Redistribution
-Require Permission)** — all rights are held by the copyright holder (© 2026 designloves2).
+Require Permission)** — all rights are held by the copyright holder (© 2026 TJ.CHOI (designloves2)).
 This is **not** an open-source license.
 
 **허용됨** — 별도 허가 없이:

@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.34.0] — 2026-12-07
+
+### Added
+- RefMod registration (node v1.72.0): "🖼 From gallery / playlist" and "📁 Upload from disk" next to the library list; picked files (any source) show in a strip with in / out seconds for video and audio. Gallery and disk files are not added to the asset library. The gallery picker has a pick-only mode ("Pick from a gallery" / "Use selected"). Ledger row 133.
+
 ## [0.33.0] — 2026-12-07
 
 ### Added

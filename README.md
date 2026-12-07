@@ -140,6 +140,11 @@ the server's memory, never in the browser. The image tools' LLM settings live on
 "Image LLM" in the H3 settings). Image tools have an **Auto Enhance** checkbox (runs Prompt Enhance right before
 Generate), and the H3 galleries load "Load more" pages of the size set in Settings → Output.
 
+### 프롬프트 히스토리 · H3 RefMod / Prompt history and H3 RefMod
+- **🕘 History**: 직접 입력한 프롬프트(LLM 결과 제외)를 도구별로 보관합니다. 눌러서 다시 불러오고, 선택 삭제·전체 삭제가 됩니다. 보관 개수는 설정에서 정합니다.
+- **RefMod** (MiniMax H3 Reference 모드, 선택 팩 `ComfyUI-MiniMaxH3Mod`): 저장해 둔 참조를 왼쪽 RefMod 항목에서 켭니다. Asset ▸ Mods 탭에서 갤러리·플레이리스트, 내 컴퓨터 파일, 에셋으로 등록하거나 파일을 가져옵니다(갤러리·컴퓨터 파일은 에셋에 추가되지 않음).
+  <sub>History keeps the prompts you typed (not LLM results). RefMod (optional pack) adds saved references in Reference mode; register them from a gallery, from disk or from the asset library in Asset > Mods.</sub>
+
 ## 상단바 도구 / Top Bar Utilities
 
 상단바 우측에 ComfyUI 서버 상태를 관리하는 3가지 위젯이 있습니다.

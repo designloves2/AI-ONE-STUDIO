@@ -3,6 +3,7 @@
 // covered. Only OpenRouter and the Vertex proxy (Connect Custom pointed at it; it runs here, the model does not) are not
 // limited; every other backend, any other Connect Custom address included, counts as using this GPU. Translation is a background step of other actions, so it waits for its turn instead of being refused.
 import { llmRunning } from "./llmLive";
+import { isCloud } from "./cloudMode";
 
 const LLM_ROUTE = /\/(tj_studio_one\/llm\/(enhance|image_to_prompt|h3_image_write)|minimax_h3_one\/llm\/(analyze|write_brief|custom_analyze|custom_write_brief)|ltx25_one\/llm\/(analyze|write_brief|custom_analyze|custom_write_brief)|music_one\/llm\/run)$/;
 export const BUSY_LLM = "The GPU is busy: an LLM job is still running. Wait for it to finish, then try again.";
@@ -65,7 +66,7 @@ export function installGpuGate() {
   const real = window.fetch.bind(window);
   rawFetch = real;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (String(init?.method || "GET").toUpperCase() !== "POST") return real(input, init);
+    if (isCloud() || String(init?.method || "GET").toUpperCase() !== "POST") return real(input, init); // RunningHub: no local GPU in use
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     const base = url.href.slice(0, url.href.length - url.pathname.length - url.search.length);
 
@@ -100,7 +101,7 @@ export function installGpuGate() {
       // ComfyUI's own text generation is an LLM job that already waits in ComfyUI's queue
       const textOnly = Object.values<any>(graph).some((n) => /^TextGenerate/.test(n?.class_type || ""));
       while (translating || (textOnly && llm)) await sleep(300);
-      if (llm || (!textOnly && (await stillRunning()))) return refuse({ error: { message: BUSY_LLM }, node_errors: {} }, 400);
+      if (llm || (!textOnly && (await stillRunning()))) return refuse({ error: { message: BUSY_LLM } }, 400); // no node_errors: the tools append its keys as "(...)"
       queuing++;
       try { return await real(input, init); } finally { queuing--; }
     }

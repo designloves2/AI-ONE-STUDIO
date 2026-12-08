@@ -127,6 +127,8 @@ import {
   type PromptSetData,
 } from "./api";
 import { comfyApi, queuePrompt } from "./comfyClient";
+import { isCloud, RH_NO } from "../../shared/cloudMode";
+import { needs } from "../../shared/installDetect";
 import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
 import { createCameraControl, type CameraControl } from "../../shared/cameraControl";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -2455,7 +2457,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           const half = (text: string, on: boolean, tip: string, v: "h3" | "tiled") => el("div", { text, title: tip, style: {
             flex: "1", textAlign: "center", padding: "4px 6px", fontSize: "11px", cursor: "pointer",
             background: on ? "#7c3aed" : "transparent", color: on ? "#fff" : C.muted, fontWeight: on ? "700" : "400",
-          }, onclick: () => { state.hiresUpscaler = v; persist(); renderLeft(); } });
+          }, onclick: () => { state.hiresUpscaler = v; persist(); renderLeft(); }, "data-need": v === "tiled" ? "TJLatentUpscaleTiledMP" : "MinimaxH3LatentUpscaler3D" });
           const availKnown = ctx.availability && Object.keys(ctx.availability).length;
           return col([label("Upscaler"),
             el("div", { style: { display: "flex", border: `1px solid ${C.border}`, borderRadius: "6px", overflow: "hidden" } },
@@ -3218,7 +3220,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     leftPanel.appendChild(accordion("upscale", "Post finish",
       [deblurNow !== "none" && `Deblur ${deblurNow}`, rtxOn && `RTX VSR ${rtxSizeTag()}`].filter(Boolean).join(" → ") || "OFF",
       () => [
-        col([label("Deblur"), select(QUAL, deblurNow, (v) => { state.deblurStrength = v; persist(); renderLeft(); })]),
+        col([label("Deblur"), needs("TJ_RTXDeblur", select(QUAL, deblurNow, (v) => { state.deblurStrength = v; persist(); renderLeft(); }))]),
         col([label("RTX Video Super Resolution"), select(QUAL, rtxQualNow, (v) => {
           if (v === "none") state.upscaleMode = "none";
           else { state.upscaleMode = "rtx"; state.rtxQuality = v; if (!(state.rtxScale > 0)) state.rtxScale = 2; }
@@ -4321,6 +4323,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         ? 'Reference to Image is set to the Asset Library but no asset / project is picked \u2014 pick one in the Reference Images box (or turn off "Warn if no reference image" to run without one).'
         : 'Reference to Image needs at least one reference image \u2014 add a picture in the Reference Images box first (or turn off "Warn if no reference image" to run without one).', true); return;
     }
+    if (isCloud() && subMode === "ref2i" && state.imgRefSource === "library") { showPopup(`Asset Library: ${RH_NO}`, true); return; }
     running = true; stopRequested = false;
     genBtn.disabled = true;
     const genLabel = genBtn.textContent;
@@ -4448,6 +4451,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // openCharSheetEditor.
   async function runCharacterSheet() {
     if (running) return;
+    if (isCloud()) { showPopup(`Character Sheet: ${RH_NO}`, true); return; }
     const refImages = (state.imgRefImages || []).filter(Boolean);
     if (!refImages.length) { showPopup("Pick at least one reference image first.", true); return; }
     running = true; stopRequested = false;
@@ -4902,8 +4906,11 @@ export function renderMinimaxH3(container: HTMLElement) {
       const rmCount = refModNames(rm).length;
       leftPanel.appendChild(
         accordion("refmod", "RefMod",
-          !haveRm ? "Not installed" : rm.on ? (rmCount ? `ON · ${rmCount} mod${rmCount > 1 ? "s" : ""}` : "ON · none picked") : "OFF",
+          isCloud() ? "RunningHub 사용 불가" : !haveRm ? "Not installed" : rm.on ? (rmCount ? `ON · ${rmCount} mod${rmCount > 1 ? "s" : ""}` : "ON · none picked") : "OFF",
           () => {
+            // a RefMod switched on while the backend was local can still be switched off here
+            if (isCloud()) return [el("div", { text: RH_NO, style: { fontSize: "10px", color: C.muted } }),
+              ...(rm.on ? [checkboxRow("Use RefMod (saved references)", true, (v: boolean) => { rm.on = v; persist(); renderLeft(); })] : [])];
             if (!haveRm) return [el("div", {
               html: `⚠ <code>ComfyUI-MiniMaxH3Mod</code> is not installed — RefMod unavailable. Run <b>install_requirements.bat</b>, or clone <a href="${REFMOD_REPO}" target="_blank" style="color:${BRAND}">the repo</a> into custom_nodes and restart.`,
               style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } })];
@@ -5030,11 +5037,11 @@ export function renderMinimaxH3(container: HTMLElement) {
           // PER_CLIP_OVERRIDE.md §15). Same resolution either way; this never touches width/height.
           col([
             labelHelp("Deblur (before upscale)", "Sharpens soft or motion-blurred frames at the clip's own resolution — it never changes the size. Runs before whichever upscale is set below, and works with Upscale set to None."),
-            select(
+            needs("TJ_RTXDeblur", select(
               [{ value: "none", label: "None" }, { value: "LOW", label: "Low" }, { value: "MEDIUM", label: "Medium" }, { value: "HIGH", label: "High" }, { value: "ULTRA", label: "Ultra" }],
               state.deblurStrength || "none",
               (v) => { state.deblurStrength = v; persist(); renderLeft(); }
-            ),
+            )),
           ]),
           col([label("Upscale"), select(UPSCALE_MODES.map((m) => ({ value: m.key, label: m.label })), state.upscaleMode, (v) => { state.upscaleMode = v; persist(); renderLeft(); })]),
           ...(state.upscaleMode === "rtx"
@@ -6611,7 +6618,21 @@ export function renderMinimaxH3(container: HTMLElement) {
   }
 
   genBtn.addEventListener("click", () => dispatchGenerate());
+  const cloudIds = new Set<string>(); // RunningHub tasks of this run, so Stop cancels exactly these
   function dispatchGenerate() {
+    if (isCloud() && ["ltxupscale", "facerefine", "postprocess"].includes(state.generationMode)) {
+      showPopup(RH_NO, true);
+      return;
+    }
+    if (isCloud() && state.generationMode !== "imagegen") {
+      const on = [
+        state.audioLock && "Audio Lock", (state as any).refMod?.on && "RefMod", assetRefActive(state.assetRef, state.generationMode) && "Asset Library 참조",
+        (state.deblurStrength || "none") !== "none" && "Deblur", !["none", "model", undefined, ""].includes(state.upscaleMode) && "Upscale (RTX / FlashVSR / ReCaVSR / RelayVSR)",
+        state.hiresFinish && "Split Sigma", ["larryvrh", "lightx2v"].includes(state.turboMode) && "Turbo",
+        state.continuityMode === "onetake" && activePrompts(state).length > 1 && "One-Take (Continuity)",
+      ].filter(Boolean);
+      if (on.length) { showPopup(`${RH_NO}. 먼저 꺼 주세요: ${on.join(", ")}`, true); return; }
+    }
     if (state.generationMode === "ltxupscale") { runLtxUpscale(); return; }
     if (state.generationMode === "facerefine") { runFaceRefine(); return; }
     if (state.generationMode === "imagegen") {
@@ -6678,6 +6699,11 @@ export function renderMinimaxH3(container: HTMLElement) {
       const active = activePrompts(rs);
       if (!active.length) throw new Error("No prompts are switched on.");
       totClip = active.length;
+      cloudIds.clear();
+      if (isCloud() && rs.continuityMode === "onetake") {
+        if (active.length > 1) throw new Error("One-Take는 로컬 서버가 필요합니다. Continuity를 바꿔 주세요.");
+        rs.continuityMode = "none";
+      }
       // 예전엔 "활성 프롬프트 1개일 때만" 노출했는데, 런 시작 시 패널 전체를 스냅샷
       // 고정(위 rs)하는 지금은 그 제약이 필요 없다 — 몇 클립짜리 런이든 실행 중이면
       // 항상 노출해서 다음 런을 계속 대기열에 쌓을 수 있게 한다.
@@ -6690,15 +6716,7 @@ export function renderMinimaxH3(container: HTMLElement) {
 
       if (!resume) saveRunProgress({ pos: 0, totClip, clipRecords: [], prevCheckpointName: null, chainFrame, promptId: null, savedAt: Date.now(), runState: rs });
 
-      for (let pos = resume ? resume.pos : 0; pos < active.length; pos++) {
-        if (stopRequested) { setStatus(`Stopped after ${pos} clip(s).`); break; }
-        const i = active[pos].i;
-        curClip = pos + 1;
-        const clipStart = Date.now();
-        setStatus(`Clip ${curClip}/${totClip} (prompt ${i + 1}) · building graph…`);
-        badge.classList.remove("hidden");
-        badge.textContent = `● CLIP ${curClip}/${totClip}`;
-
+      const setupClip = (pos: number, i: number) => {
         // clipAssets() resolves this clip's actual render input — its own refImages/refVideos/
         // refAudios/lastFrame when overridden (SPEC_MINIMAX_H3_PER_CLIP_OVERRIDE.md §1), else
         // the common set. The per-clip first-frame override (prompts[i].firstFrame) is a
@@ -6745,6 +6763,39 @@ export function renderMinimaxH3(container: HTMLElement) {
           checkpointName,
         });
 
+        return { assets, firstFrame, modeForClip, clipState, isOneTake, checkpointName, built };
+      };
+
+      // RunningHub: clips that do not feed each other are all submitted up front (5 at a time, like the node);
+      // Last Frame Chain needs the previous result, so it stays one at a time. Results are read in prompt order.
+      let cloudJobs: ReturnType<typeof queuePrompt>[] | null = null;
+      if (isCloud() && !resume && active.length > 1 && rs.continuityMode !== "lastframe") {
+        const graphs = active.map(({ i }, pos) => setupClip(pos, i).built.graph);
+        let busy = 0;
+        const waiting: (() => void)[] = [];
+        cloudJobs = graphs.map(async (graph) => {
+          while (busy >= 5) await new Promise<void>((r) => waiting.push(r));
+          busy++;
+          try {
+            if (stopRequested) throw new Error("cancelled");
+            return await queuePrompt(graph, { onQueued: (id) => { cloudIds.add(id); if (stopRequested) interrupt(id); } });
+          } finally { busy--; waiting.shift()?.(); }
+        });
+        cloudJobs.forEach((j) => j.catch(() => {})); // awaited in order below
+        saveRunProgress(null);
+      }
+
+      for (let pos = resume ? resume.pos : 0; pos < active.length; pos++) {
+        if (stopRequested) { setStatus(`Stopped after ${pos} clip(s).`); break; }
+        const i = active[pos].i;
+        curClip = pos + 1;
+        const clipStart = Date.now();
+        setStatus(`Clip ${curClip}/${totClip} (prompt ${i + 1}) · building graph…`);
+        badge.classList.remove("hidden");
+        badge.textContent = `● CLIP ${curClip}/${totClip}`;
+
+        const { assets, firstFrame, modeForClip, clipState, isOneTake, checkpointName, built } = setupClip(pos, i);
+
         setStatus(`Clip ${curClip}/${totClip} · queued`);
         samplingActive = true;
         applyPreviewOffState();
@@ -6767,11 +6818,11 @@ export function renderMinimaxH3(container: HTMLElement) {
         };
         let res;
         try {
-          res = await queuePrompt(built.graph, {
+          res = cloudJobs ? await cloudJobs[pos].catch(async (e) => { for (const id of cloudIds) await interrupt(id); throw e; }) : await queuePrompt(built.graph, {
             onProgress: onClipProgress,
             samplerNode: progressNodes,
             existingPromptId: reattachId,
-            onQueued: (promptId) => saveRunProgress({ pos, totClip, clipRecords: [...clipRecords], prevCheckpointName, chainFrame, promptId, savedAt: Date.now(), runState: rs }),
+            onQueued: (promptId) => cloudIds.add(promptId) && saveRunProgress({ pos, totClip, clipRecords: [...clipRecords], prevCheckpointName, chainFrame, promptId, savedAt: Date.now(), runState: rs }),
             onPoll: () => setStatus(`Clip ${curClip}/${totClip} · still rendering (connection quiet)…`),
           });
         } finally {
@@ -6933,6 +6984,27 @@ export function renderMinimaxH3(container: HTMLElement) {
           setStatus(`Continuation saved, stitch failed: ${e.message}`);
           showPopup(`Extend stitch failed: ${e.message} — the new clip is on disk.`, true);
         }
+      } else if (isCloud() && rs.stitchAtEnd !== false && !stopRequested && clipRecords.length > 1 && clipRecords.length === active.length) {
+        // RunningHub runs are joined in prompt order, whatever order the tasks finished in (node parity)
+        setStatus(`Stitching ${clipRecords.length} clips in prompt order…`);
+        try {
+          const folder = (rs.saveSubfolder || SUBFOLDER).replace(/\\/g, "/");
+          // a chained clip starts on the previous clip's last frame, so that one frame is dropped at each join
+          const overlap = rs.continuityMode === "lastframe" ? framesToSeconds(1) : null;
+          const out = await stitchClips(clipRecords, `${folder}/${rs.filenamePrefix || "MMH3"}_full`, null, overlap, null);
+          const total = active.reduce((sum, { i }) => sum + clipSecondsFor(rs, i), 0) - (overlap || 0) * (clipRecords.length - 1);
+          const fullMeta = metaForVideo(rs, composeStitchedPrompt(active.map(({ i }) => promptForClip(rs, i))),
+            { clips: clipRecords.length, stitched: true, frames: null, durationSeconds: total, prompts: active.map(({ i }) => promptText(rs.prompts?.[i])) });
+          await reconcileGeometry(fullMeta, out, { keepFrames: true });
+          saveMeta(out.filename, out.subfolder || "", fullMeta);
+          showResultVideo(outputViewUrl(out.filename, out.subfolder || "", "output"));
+          badge.textContent = `FULL · ${clipRecords.length} clips`;
+          setStatus(`Done — ${clipRecords.length} clips stitched → ${out.filename}`);
+          refreshGallery();
+        } catch (e: any) {
+          setStatus(`Clips saved, stitch failed: ${e.message}`);
+          showPopup(`Stitch failed: ${e.message} — per-clip files are still on disk.`, true);
+        }
       } else if (clipRecords.length) {
         setStatus(stopRequested ? `Stopped — ${clipRecords.length} clip(s) saved.` : `Done — ${clipRecords.length} clip(s) saved.`);
       }
@@ -6979,6 +7051,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // 쓰는 것과 동일)가 있는지 봐서, 없으면 확인창을 띄운다. /queue 조회 자체가 실패하면
   // 판단 불가이니 사용자를 막지 않고 그냥 통과시킨다.
   async function confirmStopIsOurs(): Promise<boolean> {
+    if (isCloud()) return true; // Stop cancels this screen's own RunningHub tasks only
     try {
       const r = await comfyApi.fetchApi("/queue");
       const q = await r.json();
@@ -7009,7 +7082,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
     stopRequested = true;
     setStatus("Stopping after the current clip…");
-    await interrupt();
+    if (isCloud() && cloudIds.size) for (const id of cloudIds) await interrupt(id);
+    else await interrupt();
     // ComfyUI가 인터럽트를 받아도, 웹소켓 이벤트가 (재연결/HMR 등으로) 유실되면
     // await queuePrompt(...)가 영원히 안 풀려서 버튼이 계속 비활성 상태로 남을 수 있다.
     // 몇 초 안에 실제로 멈추지 않으면 화면만이라도 강제로 되돌린다 — 사용자가 "Stop을

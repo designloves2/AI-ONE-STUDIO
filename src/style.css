@@ -202,6 +202,10 @@ body {
   .aos-warnclose-btn span {
     display: none !important;
   }
+  /* RunningHub switch and its file-name button: second row, under the menu */
+  .aos-backend-btn {
+    order: 5 !important;
+  }
   .aos-console-btn {
     order: 6 !important;
     margin-left: auto !important;

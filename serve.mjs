@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleConnection, applySaved } from './server-lib/connection.mjs';
+import { handleCloud, handleCloudUpgrade } from './server-lib/cloud/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, 'dist');
@@ -60,6 +61,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ url: target.origin, token: Object.keys(targetHeaders).length > 0 }));
     return;
   }
+  if (await handleCloud(req, res)) return;   // RunningHub mode: some ComfyUI routes are answered here
   if (isProxied(p)) {
     const keep = matches(ORIGIN_PRESERVED, p);
     const up = (secure() ? https : http).request({ host: target.hostname, port: targetPort(), path: req.url, method: req.method, headers: upstreamHeaders(req, keep) }, (r) => {
@@ -92,6 +94,7 @@ server.keepAliveTimeout = 65_000;
 
 // WebSocket: tunnel the raw upgrade to ComfyUI (tls when the target is https)
 server.on('upgrade', (req, socket, head) => {
+  if (handleCloudUpgrade(req, socket)) return;
   const onOpen = () => {
     up.write(`${req.method} ${req.url} HTTP/1.1\r\n` + Object.entries(upstreamHeaders(req, false)).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n');
     if (head?.length) up.write(head);

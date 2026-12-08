@@ -351,7 +351,8 @@ export async function getNodeAvailability(): Promise<NodeAvailability> {
     const d = await r.json();
     const available: Record<string, boolean> = d.available || {};
     const missingCore = MMH3_CORE_NODES.filter((n) => !available[n]);
-    const missingOptional = MMH3_OPTIONAL_NODES.filter((n) => !available[n]);
+    // RunningHub backend: local packs are not "missing", they simply do not apply
+    const missingOptional = d.cloud ? [] : MMH3_OPTIONAL_NODES.filter((n) => !available[n]);
     return {
       ok: true, available, core_ok: missingCore.length === 0,
       missing_core: missingCore, missing_optional: missingOptional,
@@ -712,9 +713,9 @@ export async function freeMemory(opts: { unloadModels?: boolean; emptyCache?: bo
   } catch {}
 }
 
-export async function interrupt() {
+export async function interrupt(promptId?: string) {
   try {
-    await fetchApi("/interrupt", { method: "POST" });
+    await fetchApi("/interrupt", promptId ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }) } : { method: "POST" });
   } catch {}
 }
 

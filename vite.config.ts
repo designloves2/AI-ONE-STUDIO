@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve, dirname } from "node:path";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -56,7 +56,20 @@ const longProxy = (extra: Record<string, unknown> = {}) => ({
 const comfyPaths: string[] = JSON.parse(readFileSync(resolve(root, "comfy_paths.json"), "utf8")).paths;
 
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    // RunningHub mode: same handler as serve.mjs, in front of the ComfyUI proxy
+    {
+      name: "aos-cloud",
+      async configureServer(server) {
+        const mod = pathToFileURL(resolve(root, "server-lib/cloud/index.mjs")).href;   // the config runs from a temp folder
+        const { handleCloud, handleCloudUpgrade } = await import(/* @vite-ignore */ mod);
+        // before the /ws proxy: a taken socket is renamed so the proxy leaves it alone
+        server.httpServer?.prependListener("upgrade", (req, socket) => { if (handleCloudUpgrade(req, socket)) req.url = "/__aos_ws"; });
+        server.middlewares.use((req, res, next) => { handleCloud(req, res).then((done: boolean) => { if (!done) next(); }, next); });
+      },
+    },
+  ],
   // index.html = the studio app; gallery.html = the standalone gallery-only page
   // (not linked from the menu, reached by its own URL).
   build: {

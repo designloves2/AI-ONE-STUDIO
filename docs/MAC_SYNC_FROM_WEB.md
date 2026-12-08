@@ -47,6 +47,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-07 · v0.34.0 · 릴리즈 커밋 · v0.34.0** (v0.33.0 = ce9f1ed) — RefMod 등록을 갤러리·내 파일에서도(웹 화면만; 파일 선택 창 사용). 맥 영향: 확인(WKWebView에서 파일 선택·비디오 썸네일).
 - **2026-12-07 · v0.35.0 · 릴리즈 커밋 · v0.35.0** — 첫 화면 새 디자인(카드·갤러리 띠·업데이트·footer), 상단 제목 클릭 = 홈. 웹 화면만. 맥 영향: 확인(첫 화면이 맥 앱 창에서 제대로 보이는지)
 - **2026-12-07 · 버전 없음 · 커밋 `docs: copyright name`** — 저작권 표기를 TJ.CHOI (designloves2)로(첫 화면 하단·LICENSE·README). 맥 영향: 없음
+- **2026-12-08 · v0.36.0 · 릴리즈 커밋 · v0.36.0** — RunningHub 백엔드(`serve.mjs` + `server-lib/cloud/`), 미설치 노드 잠금. 맥 영향: 확인(원격 접속이면 Windows 서버를 새 버전으로; 맥에서 로컬 서버를 쓰면 server-lib/cloud 포함 필요)
 - **2026-12-05 · v0.30.0 · 릴리즈 커밋 · v0.30.0** — 이미지 도구 8개 Camera Control(웹 화면) + 서버 경로 목록 `comfy_paths.json`에 `/tj/camera` 추가(ComfyUI-TJ_NODE v2.32.0+). 맥 영향: **없음**(원격 접속이면 Windows 서버가 새 버전이어야 함, 맥 앱 코드 변경 없음).
 - **2026-12-04 · feat(h3-image-headless) · 태그 없음** — Hermes용 MiniMax 이미지 CLI 폴더 추가(웹앱 변경 없음). 맥 영향: **없음**(맥 앱과 무관).
 - **2026-12-03 · v0.29.1 · 릴리즈 커밋 · v0.29.1** — 갤러리 Load more 스크롤 유지(웹 화면만). 맥 영향: **없음**.

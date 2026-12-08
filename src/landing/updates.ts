@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.36.0", date: "2026-12-08", title: "Generate in the cloud with RunningHub when this PC's GPU is busy or off" },
   { version: "0.35.0", date: "2026-12-07", title: "A new home screen with model cards, a live gallery strip and the latest updates" },
   { version: "0.34.0", date: "2026-12-07", title: "Make a RefMod straight from a gallery, a playlist or a file on your computer" },
   { version: "0.33.0", date: "2026-12-07", title: "Prompt History brings back what you typed, and RefMod saves references for MiniMax H3" },

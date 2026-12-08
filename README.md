@@ -150,6 +150,12 @@ Generate), and the H3 galleries load "Load more" pages of the size set in Settin
 - **RefMod** (MiniMax H3 Reference 모드, 선택 팩 `ComfyUI-MiniMaxH3Mod`): 저장해 둔 참조를 왼쪽 RefMod 항목에서 켭니다. Asset ▸ Mods 탭에서 갤러리·플레이리스트, 내 컴퓨터 파일, 에셋으로 등록하거나 파일을 가져옵니다(갤러리·컴퓨터 파일은 에셋에 추가되지 않음).
   <sub>History keeps the prompts you typed (not LLM results). RefMod (optional pack) adds saved references in Reference mode; register them from a gallery, from disk or from the asset library in Asset > Mods.</sub>
 
+## RunningHub 백엔드 / Cloud backend
+
+상단바의 **백엔드** 버튼으로 RunningHub(클라우드)로 전환하면, 내 GPU 대신 본인 RunningHub 계정으로 생성합니다(**포인트가 차감됩니다**). 자동으로 전환되지 않습니다. 키는 서버 컴퓨터의 `~/.ai-one-studio/cloud/runninghub.json`(`apiKey`, `workflowId`)에만 둡니다. `☁ 파일`에서 models 폴더나 파일 이름을 넣으면 RunningHub에 있는 모델을 무료로 확인해 목록에 넣습니다. 거기서 안 되는 기능(LTX 2.5, 로컬 LLM, 일부 후처리 등)은 흐리게 표시됩니다.
+
+<sub>Optional: generate on your own RunningHub account instead of the local GPU (costs points, never switched automatically). Keys stay on the server computer. What cannot run there is greyed out.</sub>
+
 ## 상단바 도구 / Top Bar Utilities
 
 상단바 우측에 ComfyUI 서버 상태를 관리하는 3가지 위젯이 있습니다.

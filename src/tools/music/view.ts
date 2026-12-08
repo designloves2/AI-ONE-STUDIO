@@ -28,6 +28,7 @@ import { takeReuse } from "../../shared/galleryHandoff";
 import { recordPrompt, markMachine, unmark, historyButton, historySettingsRow } from "../../shared/promptHistory";
 import { attachSensitiveToggle, mediaKey } from "../../shared/sensitiveMedia";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
+import { isCloud, RH_NO } from "../../shared/cloudMode";
 
 const UNIQUE_ID = "music_web";
 
@@ -1190,6 +1191,13 @@ export function renderMusic(container: HTMLElement) {
 
   function enqueueGen() {
     if (!state.caption && !state.captionBrief) { statusEl.textContent = "Enter a style first"; return; }
+    if (isCloud()) {
+      const on = [
+        state.engine === "acestep" && state.aceSamplerName === "jkass_quality" && "jkass_quality 샘플러 (Settings > Models에서 euler 등으로 변경)",
+        state.engine === "yue2" && state.yue2Mode === "cover" && "Cover Music",
+      ].filter(Boolean);
+      if (on.length) { alert(`${RH_NO}: ${on.join(", ")}`); return; }
+    }
     persist();
     const snap = JSON.parse(JSON.stringify(state));
     genQueue.push({
@@ -1657,6 +1665,7 @@ export function renderMusic(container: HTMLElement) {
   async function coverImage(meta: any, opts: any) {
     const kb: any = await import("../krea2/graphBuilder");
     const kcfg = await comfyApi.fetchApi("/krea2_one/config").then((r) => r.json());
+    if (isCloud() && !(kcfg.selected_model && kcfg.selected_text_encoder && kcfg.selected_vae)) { alert("커버를 만들려면 모델을 선택하세요 (Krea2 > Settings)"); return null; }
     const briefSrc = (opts && "brief" in opts) ? opts.brief : state.coverBrief;
     const brief = (briefSrc || "").trim();
     const llmInput = brief || [meta.title && `Title: ${meta.title}`, meta.lyrics && `Lyrics:\n${meta.lyrics}`].filter(Boolean).join("\n\n");

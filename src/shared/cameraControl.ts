@@ -131,6 +131,7 @@ export function createCameraControl(state: any, { persist, getReference = () => 
   const stat = h("div", `font-size:10px;color:${C.muted};flex:1;text-align:right;white-space:nowrap;overflow:hidden;`);
   const cap = h("button", "position:relative;width:46px;height:22px;border-radius:11px;border:none;padding:0;flex-shrink:0;cursor:pointer;");
   cap.type = "button";
+  cap.dataset.cloud = "camera"; // RunningHub backend: cannot be switched on (cloudMode.ts)
   const knob = h("div", "position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;");
   cap.appendChild(knob);
   row.append(h("div", `font-size:11px;color:${C.text};font-weight:600;`, s("title")), stat, cap);
@@ -319,6 +320,7 @@ export function createCameraControl(state: any, { persist, getReference = () => 
   function refresh() {
     row.style.display = visible() ? "flex" : "none";
     const on = !!state.cameraOn && available;
+    cap.dataset.on = state.cameraOn ? "1" : "0";
     cap.disabled = !available;
     cap.style.background = on ? BRAND : "#3a3a3a";
     cap.style.opacity = available ? "1" : "0.45";

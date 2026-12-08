@@ -5,6 +5,7 @@ import { goTo } from "../router";
 import { createSystemMonitorWidget } from "./systemMonitorWidget";
 import { createConsoleLogOverlay } from "./consoleLogOverlay";
 import { createRestartButton } from "./serverRestart";
+import { createBackendSwitch } from "./cloudMode";
 import { isCloseGuardEnabled, setCloseGuardEnabled } from "./closeGuard";
 
 export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
@@ -113,6 +114,7 @@ export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
     for (const tool of TOOLS.filter((t) => t.group === group)) {
       const btn = document.createElement("button");
       btn.textContent = tool.label;
+      btn.dataset.tool = tool.id;
       btn.className =
         "px-3 h-9 text-left text-sm text-muted hover:text-text hover:bg-bg2 border border-transparent transition-colors whitespace-nowrap";
       btn.addEventListener("click", () => { closeAllDropdowns(); goTo(tool.id); });
@@ -164,6 +166,7 @@ export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
     for (const tool of TOOLS.filter((t) => t.group === group)) {
       const btn = document.createElement("button");
       btn.textContent = tool.label;
+      btn.dataset.tool = tool.id;
       btn.className =
         "px-3 h-9 text-left text-sm text-muted hover:text-text hover:bg-bg2 border border-transparent transition-colors whitespace-nowrap";
       btn.addEventListener("click", () => { closeAllDropdowns(); goTo(tool.id); });
@@ -215,7 +218,8 @@ export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
   bar.appendChild(consoleBtn);
   document.body.appendChild(consoleOv.el);
 
-  bar.appendChild(createSystemMonitorWidget());
+  const monitor = createSystemMonitorWidget();
+  bar.appendChild(monitor);
 
   // 생성 중 탭을 실수로 닫으면 경고할지 여부 — 기본 ON. 코드 수정으로 인한 Vite 리로드는
   // closeGuard.ts가 자체적으로 걸러내므로, 이 체크박스는 순전히 "실수로 탭 닫기" 방지용이다.
@@ -234,6 +238,9 @@ export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
   const restartBtn = createRestartButton();
   restartBtn.classList.add("aos-restart-btn");
   bar.appendChild(restartBtn);
+
+  // RunningHub mode: the ComfyUI console, monitor and restart have nothing to talk to
+  bar.insertBefore(createBackendSwitch([consoleBtn, monitor, restartBtn]), consoleBtn);
 
   return bar;
 }

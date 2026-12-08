@@ -2627,11 +2627,11 @@ export function buildOfficialImageGraph(state: MinimaxState, avail: Avail | unde
   if (subMode === "ref2i" && !refList.length && warnNoRef !== false) throw new Error("Reference to Image needs at least one reference image.");
   if (refList.length && !has(avail, "ResizeImageMaskNode")) throw new Error("ResizeImageMaskNode is not available — update ComfyUI.");
   const pick = (own: string | undefined, fallback: string | undefined) => (own && own !== "none") ? own : fallback;
-  const unetName = subMode === "ref2i" ? pick(state.imgUnetRef2i, state.unetReference) : pick(state.imgUnetT2i, state.unetFirstLast);
-  const clipName = pick(state.imgClip, state.clipName), vaeName = pick(state.imgVae, state.vaeVideo);
-  if (!unetName || unetName === "none") throw new Error("Image MODEL is not set — check ⚙ Settings → H3 Model → Image Generator models.");
+  const unetName = subMode === "ref2i" ? state.imgUnetRef2i : state.imgUnetT2i;
+  const clipName = pick(state.imgClip, state.clipName), vaeName = state.imgVae;
+  if (!unetName || unetName === "none") throw new Error("모델을 선택하세요: Image MODEL (⚙ Settings → H3 Model → Image Generator models)");
   if (!clipName || clipName === "none") throw new Error("Image CLIP is not set — check ⚙ Settings → H3 Model.");
-  if (!vaeName || vaeName === "none") throw new Error("Image VAE is not set — check ⚙ Settings → H3 Model.");
+  if (!vaeName || vaeName === "none") throw new Error("모델을 선택하세요: Image VAE (⚙ Settings → H3 Model → Image Generator models)");
   const res = final ? finalRes : previewRes;
   const g: Graph = {};
   g[IMGO.unet] = { class_type: "UNETLoader", inputs: { unet_name: unetName, weight_dtype: "default" } };

@@ -5,6 +5,7 @@
 // new value to every open page ("tj_translate_config"), so all tools see the same setting at the same moment.
 // translateLlm() is the `llm(system, user) => text` function bilingual.ts needs.
 import { isVertexProxy, translateInTurn } from "./gpuGate";
+import { isCloud } from "./cloudMode";
 import { getComfyBase } from "./comfyBase";
 import { comfyFetch, onComfyMessage } from "./comfySocket";
 import { writeBriefNative } from "../tools/minimax_h3/api";
@@ -71,11 +72,19 @@ export function translateLlm(): LlmFn {
       return writeBriefNative(c.native_clip, system, user);
     }
     if (c.backend === "openrouter" && !String(c.or_model || "").trim()) throw new Error(OR_MODEL_MISSING_TRANSLATE);
-    const call = async () => (await comfyFetch("/tj_shared/translate_llm", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, user }),
-    })).json();
+    const call = async () => {
+      try {
+        return await (await comfyFetch("/tj_shared/translate_llm", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, user }),
+          signal: isCloud() ? AbortSignal.timeout(200_000) : undefined, // RunningHub mode: never wait for ever
+        })).json();
+      } catch (e: any) {
+        if (e?.name === "TimeoutError") throw new Error("Translate failed: no answer within 200 seconds.");
+        throw e;
+      }
+    };
     // OpenRouter and the Vertex proxy do not use this GPU; the other backends wait for their turn (gpuGate.ts)
-    const free = c.backend === "openrouter" || (c.backend === "custom" && (await isVertexProxy(getComfyBase(), (c as any).custom_base)));
+    const free = isCloud() || c.backend === "openrouter" || (c.backend === "custom" && (await isVertexProxy(getComfyBase(), (c as any).custom_base)));
     const d: any = free ? await call() : await translateInTurn(getComfyBase(), call);
     if (!d.ok) throw new Error(d.error || "Translate failed");
     return d.text;

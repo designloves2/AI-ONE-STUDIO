@@ -3,6 +3,17 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.36.0] — 2026-12-08
+
+### Added
+- RunningHub backend: switch it on in the top bar (`백엔드`) to generate in the cloud with your own RunningHub key (costs points). Covers the image tools, MiniMax H3 video and Image Generator, and MusicMaker; LLM through OpenRouter / Connect Custom. What cannot run there is greyed out. Node v1.73.0 / v1.74.0, ledger row 135.
+- RunningHub model check (free): `☁ 파일` takes your models folders and typed names, adds the files RunningHub also has to the lists, and hides typed names it does not have.
+- Local mode: choices whose node pack is not installed are greyed out with "설치 필요: <node>".
+
+### Changed
+- MiniMax H3 Image Generator: the image MODEL and VAE must be picked (no fallback to the video models); only CLIP is shared.
+- Copyright name is now "TJ.CHOI (designloves2)" in the home screen footer, LICENSE and README.
+
 ## [0.35.0] — 2026-12-07
 
 ### Changed

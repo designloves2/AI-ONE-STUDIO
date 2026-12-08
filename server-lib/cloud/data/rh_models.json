@@ -1,0 +1,71 @@
+{
+ "lists": {
+  "diffusion_models": [
+   "minimax_h3_image_pruned_int8_convrot.safetensors",
+   "flux-2-klein-9b-fp8.safetensors",
+   "krea2_turbo_int8_convrot.safetensors",
+   "moodyWildMix_v3xeasonDISTILLED.safetensors",
+   "moss_image_sft_int8_convrot.safetensors",
+   "oneObsession_anima29BV1.safetensors",
+   "qwen_image_2.1_turbo_int8_convrot.safetensors",
+   "qwen_image_edit_2511_int8_convrot.safetensors",
+   "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+   "acestep_v1.5_merge_sft_turbo_ta_0.5.safetensors",
+   "minimax_music3_dit_fp16.safetensors"
+  ],
+  "text_encoders": [
+   "qwen3.5_9b_bf16.safetensors",
+   "qwen3vl_4b_bf16.safetensors",
+   "qwen3vl_8b_int8_convrot.safetensors",
+   "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+   "qwen_3_06b_base.safetensors",
+   "qwen_3_4b.safetensors",
+   "qwen_3_8b_fp8mixed.safetensors",
+   "qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors",
+   "qwen_0.6b_ace15.safetensors",
+   "qwen_4b_ace15.safetensors",
+   "minimax_music3_text_encoder_pruned_int8_convrot.safetensors"
+  ],
+  "vaes": [
+   "minimax_h3_image_vae_fp16.safetensors",
+   "ae.safetensors",
+   "flux2-vae.safetensors",
+   "qwen_image_vae.safetensors",
+   "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
+   "minimax_h3_video_vae_int8_convrot.safetensors",
+   "minimax_h3_audio_vae_fp32.safetensors",
+   "ace_1.5_vae.safetensors",
+   "minimax_music3_dav.safetensors"
+  ],
+  "model_patches": [
+   "Z-Image-Turbo-Fun-Controlnet-Union-2.1.safetensors",
+   "anima-lllite-any-test-like-v2.safetensors",
+   "anima-lllite-depth-1.safetensors",
+   "anima-lllite-inpainting-v2.safetensors"
+  ],
+  "checkpoints": [
+   "depth_anything_v2_vitl.pth",
+   "sd_xl_base_1.0.safetensors",
+   "yue2_3b_int8_convrot.safetensors"
+  ],
+  "loras": [
+   "krea2_identity_edit_v1_2.safetensors",
+   "moss_image_color_depth_control.safetensors",
+   "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors",
+   "pika_h3_flex_ref2va_v1_bf16.safetensors",
+   "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"
+  ],
+  "upscale_models": [
+   "4x-AnimeSharp.pth",
+   "moge_2_vitl_normal_fp16.safetensors"
+  ],
+  "other": [
+   "birefnet.safetensors",
+   "ema_vae_fp16.safetensors",
+   "seedvr2_ema_3b_fp8_e4m3fn.safetensors"
+  ],
+  "face_detectors": [
+   "bbox/face_yolov8m.pt"
+  ]
+ }
+}

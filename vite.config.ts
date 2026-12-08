@@ -63,7 +63,8 @@ export default defineConfig({
       name: "aos-cloud",
       async configureServer(server) {
         const mod = pathToFileURL(resolve(root, "server-lib/cloud/index.mjs")).href;   // the config runs from a temp folder
-        const { handleCloud, handleCloudUpgrade } = await import(/* @vite-ignore */ mod);
+        const { handleCloud, handleCloudUpgrade, setLocalComfy } = await import(/* @vite-ignore */ mod);
+        setLocalComfy(() => ({ url: COMFY, headers: {} }));
         // before the /ws proxy: a taken socket is renamed so the proxy leaves it alone
         server.httpServer?.prependListener("upgrade", (req, socket) => { if (handleCloudUpgrade(req, socket)) req.url = "/__aos_ws"; });
         server.middlewares.use((req, res, next) => { handleCloud(req, res).then((done: boolean) => { if (!done) next(); }, next); });

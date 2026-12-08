@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { setRoute } from './sets.mjs';
+import { RH_LOCAL, localAvailability } from './local.mjs';
 
 // what RunningHub has of the H3 pipeline: the core nodes and the VHS save/load. Every optional patch is a local pack.
 const NODES = [
@@ -39,7 +40,11 @@ async function probe(file) {
 export async function h3Route(req, res, q, name, h, action = '') {
   const post = req.method === 'POST';
   if (name === 'prompt_sets') return setRoute(req, q, 'h3_prompt_sets', action, h);
-  if (name === 'node_availability') return { ok: true, cloud: true, available: Object.fromEntries(NODES.map((n) => [n, true])), core_ok: true, missing_core: [], missing_optional: [] };
+  if (name === 'node_availability') {
+    // what only this computer can run is offered when it is installed here
+    const local = Object.entries(await localAvailability()).filter(([n]) => RH_LOCAL.test(n));
+    return { ok: true, cloud: true, available: { ...Object.fromEntries(NODES.map((n) => [n, true])), ...Object.fromEntries(local) }, core_ok: true, missing_core: [], missing_optional: [] };
+  }
   if (name === 'images') return h.listImages('output', new URLSearchParams([...q, ['subfolder', q.get('subfolder') || 'one_minimax_h3']]));
   if (name === 'videos') {
     const offset = Math.max(0, Number(q.get('offset')) || 0);
@@ -123,6 +128,14 @@ async function stitch(b, h) {
     fs.writeFileSync(list, clips.map((c) => `file '${c.replaceAll('\\', '/').replaceAll("'", "'\\''")}'`).join('\n'));
     try { await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out]); }
     finally { fs.rmSync(list, { force: true }); }
+  }
+  // "Replace with Audio Lock source": the stitched file's sound is swapped for the locked track
+  const oa = b.override_audio;
+  const audio = oa?.filename ? h.filePath(oa.type === 'output' ? 'output' : 'input', oa.subfolder ?? '', oa.filename) : '';
+  if (audio && fs.existsSync(audio)) {
+    const tmp = `${out}.audio.mp4`;
+    await ffmpeg(['-i', out, '-ss', String(Math.max(0, Number(oa.start) || 0)), '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', tmp]);
+    fs.renameSync(tmp, out);
   }
   return { ok: true, filename, subfolder: sub, path: out, clip_count: clips.length };
 }

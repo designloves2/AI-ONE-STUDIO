@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { load, save, dir } from './store.mjs';
 import { createRunningHub } from './runninghub.mjs';
 import { h3Route } from './h3.mjs';
+import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward } from './local.mjs';
 import { musicRoute } from './music.mjs';
 import { foundNames, typedNames, recheckIfStale } from './models.mjs';
 
@@ -139,12 +140,20 @@ function client() {
   return createRunningHub({
     apiKey: c.apiKey, workflowId: c.workflowId, instanceType: c.instanceType, outputDir: rootOf('output'),
     ...(process.env.AOS_RUNNINGHUB_URL ? { host: process.env.AOS_RUNNINGHUB_URL } : {}),
+    // a file the asset library copied sits in the local ComfyUI's input folder
     readInput: async (name) => {
-      const file = annotated(name);
-      if (!fs.existsSync(file)) throw new Error(`input file not found: ${name}`);
-      return { data: fs.readFileSync(file), filename: path.basename(file) };
+      try { return await readCloudInput(name); } catch (e) {
+        const data = await localFile(path.posix.basename(name), path.posix.dirname(name) === '.' ? '' : path.posix.dirname(name));
+        if (!data) throw e;
+        return { data, filename: path.posix.basename(name) };
+      }
     },
   });
+}
+async function readCloudInput(name) {
+  const file = annotated(name);
+  if (!fs.existsSync(file)) throw new Error(`input file not found: ${name}`);
+  return { data: fs.readFileSync(file), filename: path.basename(file) };
 }
 
 async function runJob(job) {
@@ -152,13 +161,22 @@ async function runJob(job) {
     job.finished = true;
     emit(job.clientId, type, { prompt_id: job.id, ...extra });
   };
-  const rh = client();
   try {
     emit(job.clientId, 'execution_start', { prompt_id: job.id });
+    if (job.local) {
+      job.state = 'LOCAL';
+      const outputs = await runLocal(job, { readInput: readCloudInput, rootOf, emit: (type, data) => emit(job.clientId, type, data) });
+      if (!outputs) return done('execution_interrupted');
+      job.outputs = outputs;
+      for (const [node, output] of Object.entries(outputs)) emit(job.clientId, 'executed', { prompt_id: job.id, node, output });
+      return done('execution_success');
+    }
+    const rh = client();
+    const graph = await expandAssets(job.graph, rootOf('input'));
     let task;
     for (;;) {
       if (job.cancelled) return done('execution_interrupted');
-      try { job.state = 'QUEUED'; task = await rh.submit(job.graph); break; }
+      try { job.state = 'QUEUED'; task = await rh.submit(graph); break; }
       catch (e) { if (e.code !== 421) throw e; job.state = 'SLOTS'; await sleep(10_000); }   // every task slot is busy: wait, then try again
     }
     job.taskId = task.taskId;
@@ -332,11 +350,16 @@ export async function comfyRoute(req, res) {
       if (!b.prompt) return send(400, { error: { message: 'no graph' } }), true;
       // a ComfyUI-native LLM graph must not become a paid RunningHub task
       if (Object.values(b.prompt).some((n) => n?.class_type === 'TextGenerate')) return send(400, { error: { message: 'ComfyUI TextGenerate needs the local server. Choose Open Router or Connect Custom in Settings > LLM.' } }), true;
-      const problem = modelProblem(b.prompt);
-      if (problem) return send(400, { error: { message: problem } }), true;
-      const c = load('runninghub');
-      if (!c.apiKey || !c.workflowId) return send(400, { error: { message: 'Set the RunningHub API key and workflow ID first.' } }), true;
-      const job = { id: crypto.randomUUID(), number: ++counter, clientId: b.client_id ?? '', graph: b.prompt };
+      // only this computer can run it: the whole job goes to the local ComfyUI (no points)
+      const why = localReason(b.prompt);
+      if (why && !(await localAlive())) return send(400, { error: { message: why } }), true;
+      if (!why) {
+        const problem = modelProblem(b.prompt);
+        if (problem) return send(400, { error: { message: problem } }), true;
+        const c = load('runninghub');
+        if (!c.apiKey || !c.workflowId) return send(400, { error: { message: 'Set the RunningHub API key and workflow ID first.' } }), true;
+      }
+      const job = { id: crypto.randomUUID(), number: ++counter, clientId: b.client_id ?? '', graph: b.prompt, local: !!why };
       jobs.set(job.id, job);
       if (jobs.size > 200) jobs.delete(jobs.keys().next().value);
       send(200, { prompt_id: job.id, number: job.number, node_errors: {} });
@@ -374,7 +397,13 @@ export async function comfyRoute(req, res) {
     if (p === '/free') return send(200, {}), true;
     // the Music settings read the sampler names from here
     if (p === '/object_info/KSamplerSelect') return send(200, { KSamplerSelect: { input: { required: { sampler_name: [SAMPLERS] } } } }), true;
-    if (p.startsWith('/object_info')) return send(200, {}), true;
+    if (p.startsWith('/object_info')) {
+      const node = decodeURIComponent(p.split('/')[2] ?? '');
+      return send(200, RH_LOCAL.test(node) ? await objectInfo(node) : {}), true;
+    }
+    // the asset library and the RefMod files live in the local ComfyUI
+    if (/^\/(tj_node|refmods)(\/|$)/.test(p)) return forward(req, res), true;
+    if (p === '/tj_studio_one/runninghub/check' && post) return send(200, { local: localReason((await jsonBody(req)).graph ?? {}) }), true;
     const [, prefix, name, action] = p.split('/');
     const helpers = { Reply, dir, rootOf, filePath, walk, readJson, metaFile, jsonBody, listImages, sendFile, modelLists };
     if (prefix === 'minimax_h3_one') {

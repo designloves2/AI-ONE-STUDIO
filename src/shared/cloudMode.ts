@@ -13,9 +13,12 @@ const LOCAL_ONLY = new Set(["Local GGUF", "ComfyUI Native", "Native (ComfyUI CLI
 // something already switched on stays usable so it can be switched off, and Generate says which one that is.
 export const RH_NO = "RunningHub에서는 사용할 수 없습니다";
 const NO_TOOLS = /^#?(ltx25|itda)/;
-const H3_OPTIONS = /^(One-Take|ReCaVSR|SLA Turbo|Turbo LoRA \(larryvrh\)|CK-Attention|SolAttn|H3 SLA|FirstBlockCache|H3 Memory Opt)/;
-const H3_BUTTONS = /^(Asset|Face Refine MMH3|Character Sheet|Asset Library)$/;
-const H3_CHECKS = /^(Lock audio \(keep the source track\)|Use RefMod \(saved references\)|Enabled — independent of Atten|Fused Modulation)/;
+const H3_OPTIONS = /^(SLA Turbo|Turbo LoRA \(larryvrh\)|CK-Attention|SolAttn|H3 SLA|FirstBlockCache|H3 Memory Opt)/;
+const H3_BUTTONS = /^(Face Refine MMH3|Character Sheet)$/;
+// the asset library is the local ComfyUI's: usable only when that is here
+const H3_ASSETS = /^(Asset|Asset Library)$/;
+let hasAssets = false;
+const H3_CHECKS = /^(Enabled — independent of Atten|Fused Modulation)/;
 
 function lock(el: HTMLElement, off: boolean) {
   if (off === !!el.dataset.rhOff) return;
@@ -25,12 +28,9 @@ function lock(el: HTMLElement, off: boolean) {
 
 function lockLocalChoices(root: ParentNode) {
   const h3 = location.hash.startsWith("#minimax_h3");
-  // Postprocess runs the TJ RTX nodes (swapped on the way to RunningHub); the video modes keep Deblur off
-  const post = document.documentElement.dataset.h3Mode === "postprocess";
   root.querySelectorAll("option").forEach((o) => {
     const text = o.textContent || "";
-    const deblur = h3 && !post && o.parentElement?.dataset.need === "TJ_RTXDeblur" && /^(Low|Medium|High|Ultra)$/.test(text);
-    if (!o.disabled && (LOCAL_ONLY.has(text) || (h3 && H3_OPTIONS.test(text)) || text === "jkass_quality" || /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step_pruned_comfy/.test(text) || (/\.gguf$/i.test(text) && [...(o.parentElement?.children || [])].some((x) => /\.safetensors/i.test(x.textContent || ""))) || deblur)) {
+    if (!o.disabled && (LOCAL_ONLY.has(text) || (h3 && H3_OPTIONS.test(text)) || text === "jkass_quality" || (/\.gguf$/i.test(text) && [...(o.parentElement?.children || [])].some((x) => /\.safetensors/i.test(x.textContent || ""))))) {
       o.disabled = true;
       o.textContent = text + " — " + RH_NO;
     }
@@ -38,7 +38,7 @@ function lockLocalChoices(root: ParentNode) {
   root.querySelectorAll<HTMLElement>("button, a").forEach((b) => {
     const text = (b.textContent || "").trim();
     const word = text.replace(/^[^A-Za-z]+/, "");
-    lock(b, (h3 && H3_BUTTONS.test(text)) || /^(Tools|Open folder|Folder Sequence)$/.test(word)
+    lock(b, (h3 && H3_BUTTONS.test(text)) || (h3 && !hasAssets && H3_ASSETS.test(text)) || /^(Tools|Open folder|Folder Sequence)$/.test(word)
       || (location.hash.startsWith("#qwen21") && text === "POSE") || (location.hash.startsWith("#music") && text === "Cover Music" && b.style.fontWeight !== "700")
       || NO_TOOLS.test(b.dataset.tool || "")
       || (NO_TOOLS.test(location.hash) && /^Generate$/.test(word)));
@@ -47,7 +47,6 @@ function lockLocalChoices(root: ParentNode) {
     const box = l.querySelector<HTMLInputElement>('input[type="checkbox"]');
     if (box && h3 && H3_CHECKS.test((l.textContent || "").trim())) lock(l, !box.checked);
   });
-  root.querySelectorAll<HTMLElement>('[data-need="TJLatentUpscaleTiledMP"]').forEach((b) => lock(b, true));
   root.querySelectorAll<HTMLElement>('[data-cloud="camera"]').forEach((b) => lock(b, b.dataset.on !== "1"));
 }
 
@@ -139,7 +138,7 @@ function watchTasks() {
       line.style.display = jobs.length ? "block" : "none";
       const s = jobs[0]?.[3] || {};
       const time = Math.floor((s.rh_seconds || 0) / 60) + ":" + String((s.rh_seconds || 0) % 60).padStart(2, "0");
-      line.textContent = "☁ " + (s.rh_state === "RUNNING" ? "생성 중입니다 " + time : s.rh_state === "SLOTS" ? "자리 기다리는 중" : "대기 중입니다") + (jobs.length > 1 ? " (" + jobs.length + ")" : "");
+      line.textContent = s.rh_state === "LOCAL" ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) " + time : "☁ " + (s.rh_state === "RUNNING" ? "생성 중입니다 " + time : s.rh_state === "SLOTS" ? "자리 기다리는 중" : "대기 중입니다") + (jobs.length > 1 ? " (" + jobs.length + ")" : "");
     } catch { line.style.display = "none"; }
   }, 2000);
 }
@@ -161,6 +160,8 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
     files.addEventListener("click", () => editFileNames());
     queueMicrotask(() => btn.after(files));
     guardClicks();
+    startInstallDetect(true);
+    fetch("/object_info/TJ_H3Reference").then((r) => r.json()).then((d) => { hasAssets = !!d.TJ_H3Reference; lockLocalChoices(document); }).catch(() => {});
     lockLocalChoices(document);
     // characterData too: toggles change their own text; lock() only writes when the state really changes
     new MutationObserver(() => lockLocalChoices(document)).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-on"] });

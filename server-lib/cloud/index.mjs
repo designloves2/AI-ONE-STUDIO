@@ -6,6 +6,7 @@
 import { load, save, dir } from './store.mjs';
 import { checkModels } from './models.mjs';
 import { llmRoute } from './llm.mjs';
+export { setLocalComfy } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
 
 const MAX_BODY = 64 * 1024 * 1024;

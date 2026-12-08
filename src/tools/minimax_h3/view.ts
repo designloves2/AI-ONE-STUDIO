@@ -176,6 +176,8 @@ export function renderMinimaxH3(container: HTMLElement) {
       saveAccordionOpen();
       if (det.open && !bodyWrap.childNodes.length) bodyWrap.append(...bodyThunk().filter((b): b is Node => !!b));
     });
+    // only this computer has these nodes: with them on, the job runs locally even when RunningHub is selected
+    if (isCloud() && (key === "audioLock" || key === "refmod")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
     det.append(sum, bodyWrap);
     return panel([det]);
   }
@@ -4327,7 +4329,6 @@ export function renderMinimaxH3(container: HTMLElement) {
         ? 'Reference to Image is set to the Asset Library but no asset / project is picked \u2014 pick one in the Reference Images box (or turn off "Warn if no reference image" to run without one).'
         : 'Reference to Image needs at least one reference image \u2014 add a picture in the Reference Images box first (or turn off "Warn if no reference image" to run without one).', true); return;
     }
-    if (isCloud() && subMode === "ref2i" && state.imgRefSource === "library") { showPopup(`Asset Library: ${RH_NO}`, true); return; }
     running = true; stopRequested = false;
     genBtn.disabled = true;
     const genLabel = genBtn.textContent;
@@ -4911,11 +4912,8 @@ export function renderMinimaxH3(container: HTMLElement) {
       const rmCount = refModNames(rm).length;
       leftPanel.appendChild(
         accordion("refmod", "RefMod",
-          isCloud() ? "RunningHub 사용 불가" : !haveRm ? "Not installed" : rm.on ? (rmCount ? `ON · ${rmCount} mod${rmCount > 1 ? "s" : ""}` : "ON · none picked") : "OFF",
+          !haveRm ? "Not installed" : rm.on ? (rmCount ? `ON · ${rmCount} mod${rmCount > 1 ? "s" : ""}` : "ON · none picked") : "OFF",
           () => {
-            // a RefMod switched on while the backend was local can still be switched off here
-            if (isCloud()) return [el("div", { text: RH_NO, style: { fontSize: "10px", color: C.muted } }),
-              ...(rm.on ? [checkboxRow("Use RefMod (saved references)", true, (v: boolean) => { rm.on = v; persist(); renderLeft(); })] : [])];
             if (!haveRm) return [el("div", {
               html: `⚠ <code>ComfyUI-MiniMaxH3Mod</code> is not installed — RefMod unavailable. Run <b>install_requirements.bat</b>, or clone <a href="${REFMOD_REPO}" target="_blank" style="color:${BRAND}">the repo</a> into custom_nodes and restart.`,
               style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } })];
@@ -5966,7 +5964,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       let tiledLo = 0;   // where the TJ Tiled tile step starts on the bar (after the first step)
       let h3Total = 0, h3Fps = FPS;   // the source's frame count and rate, for Split mode
       // RunningHub runs the filter chain (VSR, deblur, RIFE, resize); the LTX / H3 latent upscalers stay local
-      if (isCloud() && state.ppUpscaleOn && ["ltx", "h3lat", "recavsr"].includes(ppMethod)) throw new Error(`${RH_NO}: 다른 Upscale 방식을 고르세요 (LTX / H3 Latent / ReCaVSR).`);
+      if (isCloud() && state.ppUpscaleOn && ["ltx", "h3lat"].includes(ppMethod)) throw new Error(`${RH_NO}: 다른 Upscale 방식을 고르세요 (LTX / H3 Latent).`);
       if (state.ppUpscaleOn && ppMethod === "h3lat") {
         const info: any = _ppSrcInfo || {};
         const sm0: any = state.ppSourceMeta || {};
@@ -6633,11 +6631,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
     if (isCloud() && !["imagegen", "postprocess"].includes(state.generationMode)) {
       const on = [
-        state.audioLock && "Audio Lock", (state as any).refMod?.on && "RefMod", assetRefActive(state.assetRef, state.generationMode) && "Asset Library 참조",
-        (state.deblurStrength || "none") !== "none" && "Deblur", state.upscaleMode === "recavsr" && "Upscale (ReCaVSR)",
-        state.hiresFinish && state.hiresUpscaler === "tiled" && "H3 Latent Upscale Tiled",
         ["larryvrh", "lightx2v"].includes(state.turboMode) && "Turbo",
-        state.continuityMode === "onetake" && activePrompts(state).length > 1 && "One-Take (Continuity)",
       ].filter(Boolean);
       if (on.length) { showPopup(`${RH_NO}. 먼저 꺼 주세요: ${on.join(", ")}`, true); return; }
     }
@@ -6708,10 +6702,6 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (!active.length) throw new Error("No prompts are switched on.");
       totClip = active.length;
       cloudIds.clear();
-      if (isCloud() && rs.continuityMode === "onetake") {
-        if (active.length > 1) throw new Error("One-Take는 로컬 서버가 필요합니다. Continuity를 바꿔 주세요.");
-        rs.continuityMode = "none";
-      }
       // 예전엔 "활성 프롬프트 1개일 때만" 노출했는데, 런 시작 시 패널 전체를 스냅샷
       // 고정(위 rs)하는 지금은 그 제약이 필요 없다 — 몇 클립짜리 런이든 실행 중이면
       // 항상 노출해서 다음 런을 계속 대기열에 쌓을 수 있게 한다.
@@ -6777,7 +6767,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       // RunningHub: clips that do not feed each other are all submitted up front (5 at a time, like the node);
       // Last Frame Chain needs the previous result, so it stays one at a time. Results are read in prompt order.
       let cloudJobs: ReturnType<typeof queuePrompt>[] | null = null;
-      if (isCloud() && !resume && active.length > 1 && rs.continuityMode !== "lastframe") {
+      if (isCloud() && !resume && active.length > 1 && rs.continuityMode !== "lastframe" && rs.continuityMode !== "onetake") {
         const graphs = active.map(({ i }, pos) => setupClip(pos, i).built.graph);
         let busy = 0;
         const waiting: (() => void)[] = [];

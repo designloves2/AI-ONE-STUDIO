@@ -111,9 +111,9 @@ export function adaptGraph(source) {
   if (Object.values(g).some((n) => Object.values(n.inputs).some((v) => typeof v === 'string' && /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step/.test(v)))) {
     throw new RunningHubError('RunningHub에서는 Acc 8Step LoRA가 실패합니다. Turbo 8step LoRA를 고르세요 (minimax_h3_fl2v_turbo_8step_v1.0_768p / ..._ref2v_...). / The Acc 8Step LoRA fails on RunningHub.');
   }
-  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod)/.test(c)))].sort();
+  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|LTXDirector|LTXChunk)/.test(c)))].sort();
   if (local.length) {
-    throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')} (turn off Asset Library references, RefMod, Audio Lock and One-Take)`);
+    throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')}`);
   }
   const renumber = new Map(Object.keys(g).map((old, i) => [old, String(i + 1)]));
   const graph = {};

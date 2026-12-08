@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleConnection, applySaved } from './server-lib/connection.mjs';
-import { handleCloud, handleCloudUpgrade } from './server-lib/cloud/index.mjs';
+import { handleCloud, handleCloudUpgrade, setLocalComfy } from './server-lib/cloud/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, 'dist');
@@ -33,6 +33,7 @@ const secure = () => target.protocol === 'https:';
 const targetPort = () => Number(target.port || (secure() ? 443 : 80));
 const connApi = { getTarget: () => target, setTarget(url, headers) { target = url ? new URL(/^https?:\/\//.test(url) ? url : `http://${url}`) : defaultTarget; targetHeaders = headers ?? {}; } };
 applySaved(connApi);
+setLocalComfy(() => ({ url: target.origin, headers: targetHeaders }));
 const port = Number(process.env.PORT ?? 8778);
 
 const matches = (list, p) => list.some((x) => p === x || p.startsWith(x + '/'));

@@ -3,6 +3,15 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.38.0] — 2026-12-08
+
+### Added
+- RunningHub: Asset Library references (H3 video and H3 Image R2I) run in the cloud. Needs this computer's ComfyUI with the node pack (`/tj_studio_one/runninghub/expand`).
+- RunningHub: what only this computer can run (Audio Lock, One-Take, RefMod, H3 Latent Upscale Tiled, ReCaVSR, ...) can be picked when it is installed here; that whole job runs on the local GPU (no points) and its result lands in the cloud gallery. A flat green dot ("Local Backend") marks them.
+
+### Changed
+- RunningHub: Deblur is no longer locked in the video modes. Node v1.76.0, ledger row 138.
+
 ## [0.37.1] — 2026-12-08
 
 ### Fixed

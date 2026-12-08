@@ -403,6 +403,18 @@ export async function comfyRoute(req, res) {
     }
     // the asset library and the RefMod files live in the local ComfyUI
     if (/^\/(tj_node|refmods)(\/|$)/.test(p)) return forward(req, res), true;
+    // the same settings block as with a ComfyUI, kept in this server's own file; the key is never sent back
+    if (p === '/tj_studio_one/runninghub/config') {
+      if (post) {
+        if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')) return send(403, { error: 'Only on the computer that runs the server (open it as localhost).' }), true;
+        const b = await jsonBody(req);
+        const patch = Object.fromEntries(['workflowId', 'instanceType'].filter((k) => k in b).map((k) => [k, String(b[k]).trim()]));
+        if (String(b.apiKey ?? '').trim()) patch.apiKey = String(b.apiKey).trim();
+        save('runninghub', patch);
+      }
+      const c = load('runninghub');
+      return send(200, { hasKey: !!c.apiKey, workflowId: c.workflowId ?? '', instanceType: c.instanceType ?? '' }), true;
+    }
     if (p === '/tj_studio_one/runninghub/check' && post) return send(200, { local: localReason((await jsonBody(req)).graph ?? {}) }), true;
     const [, prefix, name, action] = p.split('/');
     const helpers = { Reply, dir, rootOf, filePath, walk, readJson, metaFile, jsonBody, listImages, sendFile, modelLists };

@@ -1,5 +1,6 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
+import { rhMaybe } from "../../shared/rhScreen";
 // comfyClient.ts — ComfyUI 웹소켓 큐잉/이벤트 클라이언트 (Moss).
 // 다른 도구들과 동일 패턴 — clientId는 탭/페이지 로드마다 새로 발급.
 const BASE = getComfyBase();
@@ -66,8 +67,8 @@ export interface QueueResult {
   byNode: Record<string, any>;
 }
 
-export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void }): Promise<QueueResult> {
-  return new Promise(async (resolve, reject) => {
+export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean }): Promise<QueueResult> {
+  const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
     let promptId: string | null = null;
     const outputs: Record<string, any> = {};
@@ -130,4 +131,6 @@ export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgres
       reject(e);
     }
   });
+  // the switch above Generate: RunningHub, or this computer when only it can run the graph
+  return opts?.local ? here() : rhMaybe(promptGraph).then((r) => r ?? here());
 }

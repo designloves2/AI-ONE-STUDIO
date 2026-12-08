@@ -1,6 +1,7 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
 import { API } from "./core";
+import { rhMaybe } from "../../shared/rhScreen";
 // comfyClient.ts — ComfyUI 웹소켓 기반 큐잉/이벤트 클라이언트.
 // 원본 ComfyUI 프론트엔드의 scripts/api.js(EventTarget 인터페이스)를 독립 사이트에서
 // 재구현한 것 — §3-2 comfy-client.ts의 이 도구 전용 슬라이스. 다른 도구를 이식할 때
@@ -118,9 +119,11 @@ export function queuePrompt(
     /** Fired on each /history poll tick while the job is still running — a heartbeat for when
      *  the WS has gone quiet (mobile background throttling) and the poll is all that's left. */
     onPoll?: () => void;
+    /** always on this computer, whatever the backend switch says */
+    local?: boolean;
   }
 ): Promise<QueueResult> {
-  return new Promise(async (resolve, reject) => {
+  const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
     let promptId: string | null = opts?.existingPromptId || null;
     const outputs: Record<string, any> = {};
@@ -324,4 +327,6 @@ export function queuePrompt(
       reject(e);
     }
   });
+  // the switch above Generate: RunningHub, or this computer when only it can run the graph
+  return opts?.local || !promptGraph || opts?.existingPromptId ? here() : rhMaybe(promptGraph).then((r) => r ?? here());
 }

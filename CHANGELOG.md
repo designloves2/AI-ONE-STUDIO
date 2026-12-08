@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.38.1] — 2026-12-08
+
+### Fixed
+- A "backend: local GPU / RunningHub" switch above every Generate button (8 image tools, Music, H3), remembered per screen. With ComfyUI running the screen stays local (models, settings, gallery) and the switch only decides where Generate runs; results are saved in the local output folder. The top-bar button now appears only when there is no ComfyUI (or the server is in RunningHub mode). RunningHub settings block in every Settings. Node v1.76, ledger row 139.
+
 ## [0.38.0] — 2026-12-08
 
 ### Added

@@ -148,6 +148,8 @@ import { attachAtComplete } from "../../shared/reflibAt";
 import { ltxUpscaleReady, ltxUpscaleMissing, type LtxLoraEntry } from "./core";
 import { faceRefineReady, faceRefineMissing } from "./core";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch, rhOn, rhActive } from "../../shared/rhScreen";
+import { viewListener } from "../../shared/viewScope";
 
 export function renderMinimaxH3(container: HTMLElement) {
   const state: MinimaxState = defaultState(loadState());
@@ -177,7 +179,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (det.open && !bodyWrap.childNodes.length) bodyWrap.append(...bodyThunk().filter((b): b is Node => !!b));
     });
     // only this computer has these nodes: with them on, the job runs locally even when RunningHub is selected
-    if (isCloud() && (key === "audioLock" || key === "refmod")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
+    if ((isCloud() || rhOn()) && (key === "audioLock" || key === "refmod")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
     det.append(sum, bodyWrap);
     return panel([det]);
   }
@@ -3858,6 +3860,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         let r;
         try {
           r = await queuePrompt(built.graph, {
+            local: true,
             onProgress: (v, m) => {
               setStepProgress(chain ? (i + (v || 0) / (m || 1)) : v, chain ? chain.length : m);
               setStatus(`Face Refine${passLabel} · step ${v}/${m}`);
@@ -4490,6 +4493,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         filenamePrefix: `${state.imgSaveSubfolder || state.saveSubfolder || SUBFOLDER}/${subjectStem}_${Date.now()}`,
       });
       const res = await queuePrompt(built.graph, {
+        local: true,
         onProgress: (v: number, m: number) => setStatus(`Character Sheet — ${Math.round((v / (m || 1)) * 100)}%`),
       });
       const o = firstOutput(res.byNode, built.saveNode);
@@ -4535,7 +4539,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       framesFilenamePrefix: `${folder}/${subjectStem}_frames`,
       filenamePrefix: `${folder}/${subjectStem}_sheet_${Date.now()}`,
     }, ctx.availability || {});
-    const res = await queuePrompt(built.graph, {});
+    const res = await queuePrompt(built.graph, { local: true });
     const o = firstOutput(res.byNode, built.saveNode);
     if (!o) throw new Error("No sheet output produced.");
     const url = outputViewUrl(o.filename, o.subfolder || "", "output");
@@ -5917,7 +5921,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (reattachId) setStatus(`Postprocess: reconnecting to segment ${i + 1}/${N} after the reload…`);
       inFlightId = null;
       const r = await queuePrompt(built.graph, {
-        onProgress: prog, samplerNode: sampler, existingPromptId: reattachId,
+        onProgress: prog, samplerNode: sampler, existingPromptId: reattachId, local: true,
         onQueued: (pid: string) => { R.curPromptId = pid; if (state._ppRelay) { state._ppRelay.curPromptId = pid; persist(); } },
       });
       const out = firstOutput(r.byNode, built.saveNode);
@@ -6086,6 +6090,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       prog.start();
       const res = await queuePrompt(built.graph, {
         onProgress: prog.onProgress,
+        local: !!(state.ppUpscaleOn && (ppMethod === "ltx" || ppMethod === "h3lat")),
         // what a reload needs to reattach to this run and finish it (state is saved with the page)
         onQueued: (pid: string) => { state._ppRelay = { ...info, promptId: pid, startedAt: Date.now() }; persist(); },
       });
@@ -6247,7 +6252,10 @@ export function renderMinimaxH3(container: HTMLElement) {
     renderQueueListPopup();
     queueListOv.style.display = "flex";
   });
-  seedGenWrap.appendChild(row([genBtn, stopBtn, nextGenBtn, queueListBtn]));
+  const genRow = row([genBtn, stopBtn, nextGenBtn, queueListBtn]);
+  seedGenWrap.appendChild(genRow);
+  mountRhSwitch(genRow);
+  viewListener(window, "tj-rh-changed", () => renderLeft());
 
   // ── Next Gen queue popup ──────────────────────────────────────────
   const queueListOv = el("div", {
@@ -6534,6 +6542,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         let r;
         try {
         r = await queuePrompt(built.graph, {
+          local: true,
           // LTX segments don't fit H3's curClip/totClip-driven setStepProgress() — drive the
           // bar directly off this segment's own step/max, offset by how many segments are
           // already done.
@@ -7049,7 +7058,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // 쓰는 것과 동일)가 있는지 봐서, 없으면 확인창을 띄운다. /queue 조회 자체가 실패하면
   // 판단 불가이니 사용자를 막지 않고 그냥 통과시킨다.
   async function confirmStopIsOurs(): Promise<boolean> {
-    if (isCloud()) return true; // Stop cancels this screen's own RunningHub tasks only
+    if (isCloud() || rhActive()) return true; // Stop cancels this screen's own RunningHub tasks only
     try {
       const r = await comfyApi.fetchApi("/queue");
       const q = await r.json();

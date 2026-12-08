@@ -33,6 +33,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 
@@ -367,6 +368,7 @@ export function renderKrea2(root: HTMLElement) {
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottomBar.append(genBtn, stopBtn);
+  mountRhSwitch(genBtn);
 
   // Hermes agent job file: {tool:"krea2", job:{...}, target:"..."} — straight from the panel's
   // current settings, see buildAgentJob(). Hidden in Upscale mode (separate headless package).
@@ -583,7 +585,7 @@ export function renderKrea2(root: HTMLElement) {
         try {
           previewBtn.textContent = "…";
           const g = buildControlPreviewGraph(state, file, type);
-          const r = await queuePrompt(g);
+          const r = await queuePrompt(g, { local: true });
           const out = Object.values(r.byNode).find((o: any) => o.images?.length) as any;
           if (out) {
             const im = out.images[0];

@@ -15,6 +15,7 @@ import { useKoCheckbox } from "../../shared/koSetting";
 import { mountLLMSettingsSection } from "../../shared/llmSettingsSection";
 import { C, BRAND } from "../../identity";
 import { buildDepFix } from "./depBanner";
+import { rhSettingsRow } from "../../shared/rhScreen";
 import {
   getConfig,
   getModels,
@@ -693,7 +694,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
   function outputTab() {
     const wrap = el("div", { class: "flex flex-col gap-2" });
     const hOpt = { text: C.text, muted: C.muted, bg: C.bg2, border: C.border };
-    wrap.append(historySettingsRow("minimax_h3", hOpt), historySettingsRow("minimax_h3_video", hOpt));   // image / video prompt history
+    wrap.append(historySettingsRow("minimax_h3", hOpt), historySettingsRow("minimax_h3_video", hOpt), rhSettingsRow(hOpt));   // image / video prompt history
     const pathIn = el("input", { type: "text", placeholder: "one_minimax_h3", style: numInputStyle() }) as HTMLInputElement;
     pathIn.value = state.saveSubfolder || "";
     pathIn.addEventListener("input", () => { state.saveSubfolder = pathIn.value.trim(); ctx.persist(); });

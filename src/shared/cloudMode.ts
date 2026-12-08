@@ -149,7 +149,11 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
   btn.className = "aos-backend-btn shrink-0 h-8 px-3 rounded-md text-xs font-bold text-muted hover:text-text hover:bg-bg2 border border-border transition-colors whitespace-nowrap";
   const paint = () => {
     btn.textContent = isCloud() ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
-    if (!isCloud()) return startInstallDetect();
+    if (!isCloud()) {
+      // with a ComfyUI here the switch above each Generate is the only one; this button is for a computer without it
+      fetch("/system_stats").then((r) => { if (r.ok) btn.style.setProperty("display", "none", "important"); }).catch(() => {});
+      return startInstallDetect();
+    }
     // !important: the phone layout forces the monitor visible with !important
     localWidgets.forEach((w) => w.style.setProperty("display", "none", "important"));
     watchTasks();

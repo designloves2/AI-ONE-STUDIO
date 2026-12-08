@@ -8,6 +8,7 @@
 import { mountLLMSettingsSection } from "./llmSettingsSection";
 import { translationSettingsPanel } from "./translationSettings";
 import { historySettingsRow } from "./promptHistory";
+import { rhSettingsRow } from "./rhScreen";
 
 export function tabSettings(ov: HTMLElement, { brand, bg, border, nodeKey = "", openLlm = false }: { brand: string; bg: string; border: string; nodeKey?: string; openLlm?: boolean }) {
   const header = ov.firstElementChild;
@@ -19,6 +20,7 @@ export function tabSettings(ov: HTMLElement, { brand, bg, border, nodeKey = "", 
   mountLLMSettingsSection(llmBox);
   translationBox.appendChild(translationSettingsPanel({ brand, bg, border }, nodeKey));
   if (nodeKey) modelBox.appendChild(historySettingsRow(nodeKey, { bg, border }));
+  if (nodeKey) modelBox.appendChild(rhSettingsRow({ bg, border }));
 
   const bar = document.createElement("div");
   Object.assign(bar.style, { display: "flex", gap: "6px", flexShrink: "0" });

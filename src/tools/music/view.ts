@@ -29,6 +29,7 @@ import { recordPrompt, markMachine, unmark, historyButton, historySettingsRow } 
 import { attachSensitiveToggle, mediaKey } from "../../shared/sensitiveMedia";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
 import { isCloud, RH_NO } from "../../shared/cloudMode";
+import { mountRhSwitch, rhMaybe, rhSettingsRow } from "../../shared/rhScreen";
 
 const UNIQUE_ID = "music_web";
 
@@ -1159,6 +1160,7 @@ export function renderMusic(container: HTMLElement) {
     const genRow = el("div", { style: { display: "flex", gap: "6px" } });
     genRow.append(genBtn, stopBtn);
     composeFixed.appendChild(genRow);
+    mountRhSwitch(genRow);
     composeFixed.appendChild(el("div", { style: { marginTop: "6px" } }, [agentJsonBtn]));
   }
 
@@ -1300,7 +1302,8 @@ export function renderMusic(container: HTMLElement) {
     }
 
     job.stage = "Queued…"; job.pct = 0; paintJob(job);
-    const res = await submitPrompt(graph, `MusicMaker · ${job.title}`);
+    const rh = await rhMaybe(graph, () => !genQueue.includes(job));
+    const res = rh ? { prompt_id: "" } : await submitPrompt(graph, `MusicMaker · ${job.title}`);
     if (res.error || (res.node_errors && Object.keys(res.node_errors).length)) {
       throw new Error(res.error?.message || JSON.stringify(res.node_errors || res.error));
     }
@@ -1328,7 +1331,7 @@ export function renderMusic(container: HTMLElement) {
     comfyApi.addEventListener("progress", onProg);
     comfyApi.addEventListener("executing", onExec);
     try {
-      let outputs: any = null;
+      let outputs: any = rh?.byNode ?? null;
       for (let i = 0; i < 1200 && !outputs; i++) {
         await new Promise((r) => setTimeout(r, 2500));
         if (!genQueue.includes(job)) return;
@@ -1769,7 +1772,7 @@ export function renderMusic(container: HTMLElement) {
 
     const hOpt = { text: C.text, muted: C.muted };
     const histWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "4px", margin: "6px 0" } });
-    histWrap.append(historySettingsRow("music_lyrics", hOpt), historySettingsRow("music_style", hOpt));
+    histWrap.append(historySettingsRow("music_lyrics", hOpt), historySettingsRow("music_style", hOpt), rhSettingsRow({ bg: C.bg2, border: C.border }));
     settingsEl.appendChild(histWrap);
     const bodyEl = el("div", { className: "mmm-ov-body" });
     settingsEl.appendChild(bodyEl);

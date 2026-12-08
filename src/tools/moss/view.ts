@@ -36,6 +36,7 @@ import { createMaskEditor } from "./maskEditor";
 import { withCurrent } from "../../shared/samplerLists";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch } from "../../shared/rhScreen";
 
 export function renderMoss(root: HTMLElement) {
   clear(root);
@@ -400,6 +401,7 @@ export function renderMoss(root: HTMLElement) {
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottomBar.append(genBtn, stopBtn);
+  mountRhSwitch(genBtn);
 
   const settingsOv = createSettingsOverlay(state, {
     persist,

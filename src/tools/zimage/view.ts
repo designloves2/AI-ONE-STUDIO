@@ -37,6 +37,7 @@ import { SAMPLERS as FULL_SAMPLERS, SCHEDULERS as FULL_SCHEDULERS, LISTS_FROM_SE
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 
@@ -367,6 +368,7 @@ export function renderZImage(root: HTMLElement) {
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottomBar.append(genBtn, stopBtn);
+  mountRhSwitch(genBtn);
 
   // Hermes agent job file: {tool:"zimage", job:{...}, target:"..."} — straight from the panel's
   // current settings, see buildAgentJob(). Hidden outside t2i/i2i (not in zimage-headless's

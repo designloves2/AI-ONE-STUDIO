@@ -38,6 +38,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 
@@ -201,7 +202,7 @@ export function renderQwen21(root: HTMLElement) {
       poseTempInput = poseInput; poseRenderURL = null;
     } else {
       statusText.textContent = "Extracting pose…";
-      const extractResult = await queuePrompt(buildPoseExtractGraph(state));
+      const extractResult = await queuePrompt(buildPoseExtractGraph(state), { local: true });
       const extractOut = Object.values(extractResult.byNode).find((o: any) => o.images?.length) as any;
       const renderIm = extractOut?.images?.[0];
       if (!renderIm) throw new Error("Pose extraction produced no image.");
@@ -449,6 +450,7 @@ export function renderQwen21(root: HTMLElement) {
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottomBar.append(genBtn, stopBtn);
+  mountRhSwitch(genBtn);
 
   // ── Overlays ────────────────────────────────────────────────────────────
   const settingsOv = createSettingsOverlay(state, {
@@ -979,7 +981,7 @@ export function renderQwen21(root: HTMLElement) {
         if (!state.poseImageRaw) { showPopup("Upload the pose image first."); return; }
         previewBtn.disabled = true; previewBtn.textContent = "⏳ Building…";
         try {
-          const result = await queuePrompt(buildPoseMeshGraph(state));
+          const result = await queuePrompt(buildPoseMeshGraph(state), { local: true });
           const out = Object.values(result.byNode).find((o: any) => o?.["3d"]?.length) as any;
           const f = out?.["3d"]?.[0];
           if (!f) throw new Error("no 3D file was produced");

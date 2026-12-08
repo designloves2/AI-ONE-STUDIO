@@ -1,5 +1,6 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
+import { rhMaybe } from "../../shared/rhScreen";
 // comfyClient.ts — ComfyUI 웹소켓 기반 큐잉/이벤트 클라이언트 (Krea2).
 // MiniMax H3의 comfyClient.ts와 동일 패턴 — clientId는 탭/페이지 로드마다 새로 발급한다
 // (localStorage에 영구 저장하면 유령 소켓이 progress/executed 이벤트를 가로채는 문제가 있었음).
@@ -68,8 +69,8 @@ export interface QueueResult {
 }
 
 /** Submit one graph and resolve once ComfyUI finishes executing it (or reject on error). */
-export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void }): Promise<QueueResult> {
-  return new Promise(async (resolve, reject) => {
+export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean }): Promise<QueueResult> {
+  const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
     let promptId: string | null = null;
     const outputs: Record<string, any> = {};
@@ -132,4 +133,6 @@ export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgres
       reject(e);
     }
   });
+  // the switch above Generate: RunningHub, or this computer when only it can run the graph
+  return opts?.local ? here() : rhMaybe(promptGraph).then((r) => r ?? here());
 }

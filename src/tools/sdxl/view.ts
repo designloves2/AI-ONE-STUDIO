@@ -37,6 +37,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch } from "../../shared/rhScreen";
 
 export function renderSDXL(root: HTMLElement) {
   clear(root);
@@ -362,6 +363,7 @@ export function renderSDXL(root: HTMLElement) {
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottomBar.append(genBtn, stopBtn);
+  mountRhSwitch(genBtn);
 
   const settingsOv = createSettingsOverlay(state, {
     persist,

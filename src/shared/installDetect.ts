@@ -4,6 +4,7 @@
 // With the RunningHub backend only the local-only items (RH_LOCAL) are checked: installed here = a flat green dot in
 // the list (that job runs on this computer's GPU), missing = greyed out (node SPEC_RELAY_V1_76_0).
 import { ATTN_BACKENDS, ATTN_FORWARDS, BLOCK_CACHES, turboModesFor } from "../tools/minimax_h3/core";
+import { rhOn } from "./rhScreen";
 
 const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$)/;
 const LOCAL = "Local Backend";
@@ -70,7 +71,8 @@ function mark() {
     const need = o.parentElement?.dataset.need;
     const names = need && o.value !== "none" ? need.split(",") : OPTIONS.find(([re]) => re.test(text))?.[1] ?? h3.filter(([l]) => l === text).map(([, n]) => n);
     const reason = names.length ? why(names) : "";
-    if (cloud && !reason && names.some((n) => RH_LOCAL.test(n) && known.get(n))) o.title = LOCAL;
+    if ((cloud || rhOn()) && !reason && names.some((n) => RH_LOCAL.test(n) && known.get(n))) o.title = LOCAL;
+    else if (o.title === LOCAL) o.title = "";
     if (!reason) return;
     o.dataset.needText = o.textContent || "";
     o.disabled = true;
@@ -131,6 +133,7 @@ export function startInstallDetect(rh = false) {
     if (!locked) return;
     e.preventDefault(); e.stopImmediatePropagation(); alert(locked.dataset.needInstall);
   }, true);
+  window.addEventListener("tj-rh-changed", later);
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
   later();
 }

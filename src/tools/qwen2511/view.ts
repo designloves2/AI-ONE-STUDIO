@@ -38,6 +38,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { mountRhSwitch } from "../../shared/rhScreen";
 
 export function renderQwen2511(root: HTMLElement) {
   clear(root);
@@ -376,6 +377,7 @@ export function renderQwen2511(root: HTMLElement) {
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottomBar.append(genBtn, stopBtn);
+  mountRhSwitch(genBtn);
 
   // ── Overlays ────────────────────────────────────────────────────────────
   const settingsOv = createSettingsOverlay(state, {

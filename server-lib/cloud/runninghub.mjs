@@ -20,6 +20,12 @@ const MODEL_EXT = /\.(safetensors|pth|pt|gguf|ckpt)$/i;
 const FILE_INPUTS = { LoadImage: 'image', LoadAudio: 'audio', VHS_LoadVideo: 'video' };
 // helper nodes that can be taken out of the graph: class -> the input that passes straight through
 const PASS_THROUGH = { TJ_FreeTextEncoderVRAM: 'trigger', ModelPreviewOverrideKJ: 'model', H3MemoryOptimization: 'model' };
+// files RunningHub keeps under another name: ours -> theirs
+const RH_NAMES = {
+  'moss_image_edit_lora_rank_64_bf16.safetensors': 'Moss_image_edit_adapter.safetensors',
+  'moss-8step-lora.safetensors': 'MOSS-Image-SFT-8steps-lora-v2.safetensors',
+  'moge_3_vitg_fp16.safetensors': 'moge_2_vitl_normal_fp16.safetensors',   // MoGe 3 is not in RunningHub's list
+};
 const SAVE_NODES = new Set(['VHS_VideoCombine', 'SaveVideo', 'SaveImage', 'SaveAudio', 'SaveAudioMP3', 'SaveAudioOpus', 'SaveAudioAdvanced']);
 const AUDIO = ['flac', 'mp3', 'opus', 'wav'];
 const OUTPUT_EXT = ['mp4', 'png', 'jpg', 'jpeg', 'webp', ...AUDIO];
@@ -30,6 +36,45 @@ export class RunningHubError extends Error {
 }
 
 const isLink = (v) => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string';
+
+const title = (v) => String(v).toLowerCase().replace(/^./, (c) => c.toUpperCase());
+
+/** TJ post-process nodes -> nodes RunningHub has (Deno RTX VSR, core resize). */
+function postNodes(g) {
+  const resize = (input, kind, extra) => ({ class_type: 'ResizeImageMaskNode', inputs: {
+    input, resize_type: kind, scale_method: 'lanczos', ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [`resize_type.${k}`, v])) } });
+  for (const [id, node] of Object.entries(g)) {
+    const kind = node.class_type;
+    const i = node.inputs;
+    if (kind === 'TJ_RTXDeblur' || kind === 'TJ_NODE_RTXDenoise') {
+      g[id] = { class_type: 'DenoRTXVFXVideoFinisher', inputs: {
+        images: i.images, first_pass: kind === 'TJ_RTXDeblur' ? 'Deblur' : 'Denoise', first_quality: title(i.strength ?? 'MEDIUM'),
+        upscale_pass: 'Off', upscale_quality: 'High', resize_type: 'Same Size', scale: 1, megapixels: 4, width: 1920, height: 1080,
+        divisible_by: '1', ratio_preset: '16:9', resize_method: 'Center Crop (Fill)' } };
+    } else if (kind === 'TJ_NODE_RTXVSR') {
+      const how = i.resize_type;
+      const vsr = {
+        images: i.images, mode: `VSR ${title(i.quality ?? 'ULTRA')}`, resize_type: 'Scale', scale: i.scale ?? 2, megapixels: 2,
+        width: i.width ?? 1920, height: i.height ?? 1080, divisible_by: '1', device: 0, ratio_preset: '16:9', resize_method: 'Center Crop (Fill)' };
+      if (how === 'target dimensions' || how === 'target dimensions (crop to fit)') vsr.resize_type = 'Manual';
+      if (how === 'short edge' || how === 'long edge') {   // x2 first, then down to the asked edge
+        vsr.scale = 2;
+        g[`${id}_vsr`] = { class_type: 'DenoRTXVFXEasyUpscale', inputs: vsr };
+        const side = how === 'short edge' ? 'shorter' : 'longer';
+        g[id] = resize([`${id}_vsr`, 0], `scale ${side} dimension`, { [`${side}_size`]: i.edge ?? 1080 });
+      } else g[id] = { class_type: 'DenoRTXVFXEasyUpscale', inputs: vsr };
+    } else if (kind === 'TJ_VideoResize') {
+      if (i.mode === 'Long side' || i.mode === 'Short side') {
+        const side = i.mode === 'Long side' ? 'longer' : 'shorter';
+        g[id] = resize(i.images, `scale ${side} dimension`, { [`${side}_size`]: i.target_px ?? 1080 });
+      } else if (i.mode === 'Mega Pixel') g[id] = resize(i.images, 'scale total pixels', { megapixels: i.megapixels ?? 1 });
+      else if (i.mode === 'Width x Height') g[id] = resize(i.images, 'scale dimensions', { width: i.target_width ?? 1280, height: i.target_height ?? 720, crop: i.crop_mode === 'crop' ? 'center' : 'disabled' });
+      else throw new RunningHubError('RunningHub: Resize의 Ratio 방식은 지원하지 않습니다. Long side / Short side / Mega Pixel / Width x Height를 고르세요.');
+    } else if (kind === 'FlashVSRInitPipe') i.device = 'cuda';   // RunningHub's copy only knows "cuda"
+    else if (kind === 'GLSLShader') throw new RunningHubError('RunningHub에서는 Film Grain이 색 점을 만듭니다. 끄고 실행한 뒤 로컬에서 Grain을 적용하세요.');
+    else if (kind === 'TJ_SkinRetouch') throw new RunningHubError('RunningHub에는 Skin Retouch 노드가 없습니다. 끄거나 로컬 GPU로 실행하세요.');
+  }
+}
 
 /** -> { graph (numeric ids), ids: { numeric id: caller's node id } }. Throws for nodes only a local ComfyUI has. */
 export function adaptGraph(source) {
@@ -43,6 +88,7 @@ export function adaptGraph(source) {
       for (const [k, v] of Object.entries(other.inputs)) if (isLink(v) && v[0] === id) other.inputs[k] = from;
     }
   }
+  postNodes(g);
   // Enhanced KSampler (TJ) for Krea 2 = the original enhancer it was ported from + a plain KSampler
   for (const [id, node] of Object.entries(g)) {
     const inputs = node.inputs;
@@ -61,9 +107,13 @@ export function adaptGraph(source) {
       node.inputs.filename_prefix = 'runninghub/RH';
     }
   }
-  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|MiniMaxH3RefMod)/.test(c)))].sort();
+  // these files crash RunningHub's sampler (tensor size mismatch) and the points are still charged
+  if (Object.values(g).some((n) => Object.values(n.inputs).some((v) => typeof v === 'string' && /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step/.test(v)))) {
+    throw new RunningHubError('RunningHub에서는 Acc 8Step LoRA가 실패합니다. Turbo 8step LoRA를 고르세요 (minimax_h3_fl2v_turbo_8step_v1.0_768p / ..._ref2v_...). / The Acc 8Step LoRA fails on RunningHub.');
+  }
+  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod)/.test(c)))].sort();
   if (local.length) {
-    throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')} (turn off Asset Library references, RefMod, Audio Lock, One-Take and Deblur)`);
+    throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')} (turn off Asset Library references, RefMod, Audio Lock and One-Take)`);
   }
   const renumber = new Map(Object.keys(g).map((old, i) => [old, String(i + 1)]));
   const graph = {};
@@ -73,7 +123,10 @@ export function adaptGraph(source) {
     for (let [k, v] of Object.entries(node.inputs)) {
       if (isLink(v) && renumber.has(v[0])) v = [renumber.get(v[0]), v[1]];
       // RunningHub keeps models in one flat list (the detector folders stay)
-      else if (typeof v === 'string' && MODEL_EXT.test(v) && !/^(bbox|segm)\//.test(v)) v = v.replaceAll('\\', '/').split('/').pop();
+      else if (typeof v === 'string' && MODEL_EXT.test(v) && !/^(bbox|segm)\//.test(v)) {
+        v = v.replaceAll('\\', '/').split('/').pop();
+        v = RH_NAMES[v] ?? v;
+      }
       inputs[k] = v;
     }
     if (node.class_type === 'VHS_VideoCombine' && String(inputs.format).includes('nvenc')) {

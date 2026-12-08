@@ -475,6 +475,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   imgAspect: string;
   imgPreviewMp: number;
   imgFinalMp: number;
+  imgOfficialMp: number;
   imgLoras: LoraEntry[];       // up to 3 user LoRA slots, its own list (never the main `loras`)
   imgSaveSubfolder: string;
   imgPreviewSaveToGallery: boolean; // node "Save Preview to Gallery" — off = PreviewImage/temp only
@@ -2480,7 +2481,8 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     imgAssetRef: normalizeAssetRef(saved.imgAssetRef),
     imgAspect: saved.imgAspect || "2:3 Portrait",
     imgPreviewMp: saved.imgPreviewMp ?? 0.2,
-    imgFinalMp: saved.imgFinalMp ?? 1.0,
+    imgFinalMp: saved.imgFinalMp ?? 1.0,   // Character Sheet
+    imgOfficialMp: saved.imgOfficialMp ?? 16,   // T2I / R2I (official template: 16 MP)
     imgLoras: Array.isArray(saved.imgLoras)
       ? saved.imgLoras.map((l) => ({ name: l.name || "none", strength: l.strength ?? 1.0, triggerWord: l.triggerWord || "", enabled: l.enabled !== false }))
       : [],

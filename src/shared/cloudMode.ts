@@ -13,9 +13,9 @@ const LOCAL_ONLY = new Set(["Local GGUF", "ComfyUI Native", "Native (ComfyUI CLI
 // something already switched on stays usable so it can be switched off, and Generate says which one that is.
 export const RH_NO = "RunningHub에서는 사용할 수 없습니다";
 const NO_TOOLS = /^#?(ltx25|itda)/;
-const H3_OPTIONS = /^(One-Take|RTX VSR|FlashVSR|ReCaVSR|RelayVSR|SLA Turbo|Turbo LoRA \(larryvrh\)|Sage$|CK-Attention|SolAttn|H3 SLA|MemEff Sage|FirstBlockCache|H3 Memory Opt)/;
-const H3_BUTTONS = /^(Asset|Face Refine MMH3|Postprocess|Character Sheet|Asset Library)$/;
-const H3_CHECKS = /^(Lock audio \(keep the source track\)|Use RefMod \(saved references\)|Split Sigma|Enabled — independent of Atten|Fused Modulation|Torch settings patch|fp16 accumulation)/;
+const H3_OPTIONS = /^(One-Take|ReCaVSR|SLA Turbo|Turbo LoRA \(larryvrh\)|CK-Attention|SolAttn|H3 SLA|FirstBlockCache|H3 Memory Opt)/;
+const H3_BUTTONS = /^(Asset|Face Refine MMH3|Character Sheet|Asset Library)$/;
+const H3_CHECKS = /^(Lock audio \(keep the source track\)|Use RefMod \(saved references\)|Enabled — independent of Atten|Fused Modulation)/;
 
 function lock(el: HTMLElement, off: boolean) {
   if (off === !!el.dataset.rhOff) return;
@@ -25,10 +25,12 @@ function lock(el: HTMLElement, off: boolean) {
 
 function lockLocalChoices(root: ParentNode) {
   const h3 = location.hash.startsWith("#minimax_h3");
+  // Postprocess runs the TJ RTX nodes (swapped on the way to RunningHub); the video modes keep Deblur and RTX VSR off
+  const post = document.documentElement.dataset.h3Mode === "postprocess";
   root.querySelectorAll("option").forEach((o) => {
     const text = o.textContent || "";
-    const deblur = h3 && /^(Low|Medium|High|Ultra)$/.test(text) && o.parentElement?.firstElementChild?.textContent === "None";
-    if (!o.disabled && (LOCAL_ONLY.has(text) || (h3 && H3_OPTIONS.test(text)) || text === "jkass_quality" || /MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy/.test(text) || /\.gguf$/i.test(text) || deblur)) {
+    const deblur = h3 && !post && o.parentElement?.dataset.need === "TJ_RTXDeblur" && /^(Low|Medium|High|Ultra)$/.test(text);
+    if (!o.disabled && (LOCAL_ONLY.has(text) || (h3 && (H3_OPTIONS.test(text) || (!post && /^RTX VSR/.test(text)))) || text === "jkass_quality" || /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step_pruned_comfy/.test(text) || (/\.gguf$/i.test(text) && [...(o.parentElement?.children || [])].some((x) => /\.safetensors/i.test(x.textContent || ""))) || deblur)) {
       o.disabled = true;
       o.textContent = text + " — " + RH_NO;
     }
@@ -36,8 +38,7 @@ function lockLocalChoices(root: ParentNode) {
   root.querySelectorAll<HTMLElement>("button, a").forEach((b) => {
     const text = (b.textContent || "").trim();
     const word = text.replace(/^[^A-Za-z]+/, "");
-    const gallery = h3 && /^(Upscale|Interpolate|Resize)$/.test(word) && [...(b.parentElement?.children || [])].some((x) => /Interpolate/.test(x.textContent || ""));
-    lock(b, (h3 && H3_BUTTONS.test(text)) || gallery || /^(Tools|Open folder|Folder Sequence)$/.test(word)
+    lock(b, (h3 && H3_BUTTONS.test(text)) || /^(Tools|Open folder|Folder Sequence)$/.test(word)
       || (location.hash.startsWith("#qwen21") && text === "POSE") || (location.hash.startsWith("#music") && text === "Cover Music" && b.style.fontWeight !== "700")
       || NO_TOOLS.test(b.dataset.tool || "")
       || (NO_TOOLS.test(location.hash) && /^Generate$/.test(word)));
@@ -46,6 +47,7 @@ function lockLocalChoices(root: ParentNode) {
     const box = l.querySelector<HTMLInputElement>('input[type="checkbox"]');
     if (box && h3 && H3_CHECKS.test((l.textContent || "").trim())) lock(l, !box.checked);
   });
+  root.querySelectorAll<HTMLElement>('[data-need="TJLatentUpscaleTiledMP"]').forEach((b) => lock(b, true));
   root.querySelectorAll<HTMLElement>('[data-cloud="camera"]').forEach((b) => lock(b, b.dataset.on !== "1"));
 }
 

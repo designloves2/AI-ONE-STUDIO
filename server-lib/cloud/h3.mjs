@@ -10,6 +10,12 @@ import { setRoute } from './sets.mjs';
 const NODES = [
   'MiniMaxH3ImageToVideo', 'MiniMaxH3ReferenceToVideo', 'MiniMaxH3SigmaShift', 'MiniMaxH3ImageConditioning', 'ConditioningZeroOut', 'SamplerCustomAdvanced', 'CreateVideo', 'SaveVideo',
   'VHS_VideoCombine', 'VHS_LoadVideo', 'LoadAudio', 'TrimAudioDuration', 'UpscaleModelLoader', 'ImageUpscaleWithModel',
+  // Split Sigma (7+1)
+  'MinimaxH3LatentUpscaler3D', 'BlockSparseAttention', 'H3MemoryOptimization',  // the last one is taken out on the way
+   'ModelPatchTorchSettings', 'PathchSageAttentionKJ', 'MiniMaxH3MemoryEfficientSageAttentionPatch',
+  // post-processing; the TJ ones are swapped for RunningHub nodes (or refused with a reason) when the graph is sent
+  'FlashVSRInitPipe', 'FlashVSRNodeAdv', 'RelayVSRConditioning', 'VSRDecode', 'RIFEInterpolation', 'ResizeImageMaskNode',
+  'TJ_RTXDeblur', 'TJ_NODE_RTXDenoise', 'TJ_NODE_RTXVSR', 'TJ_VideoResize', 'TJ_SkinRetouch', 'GLSLShader',
 ];
 
 const run = (exe, args, timeout = 900_000) => new Promise((resolve, reject) => {

@@ -4065,8 +4065,12 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
 
     const imgResInfo = el("div", { style: { fontSize: "11px", color: C.muted, lineHeight: "1.5" } });
+    // T2I/R2I keep their own MP, counted as 1024x1024 like ComfyUI's ResolutionSelector (16 → 4096x4096)
+    const sheet = state.imageGenMode === "charsheet";
+    const mpKey = sheet ? "imgFinalMp" : "imgOfficialMp";
+    const mpVal = () => state[mpKey] ?? (sheet ? 1.0 : 16);
     const updateImgRes = () => {
-      const r = resolveResolution(state.imgAspect || "2:3 Portrait", state.imgFinalMp ?? 1.0);
+      const r = resolveResolution(state.imgAspect || "2:3 Portrait", mpVal() * (sheet ? 1 : 1.048576));
       imgResInfo.textContent = `→ ${r.width} × ${r.height} px (${(r.width * r.height / 1e6).toFixed(2)} MP, multiples of 32)`;
     };
     updateImgRes();
@@ -4074,7 +4078,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       label("Resolution"),
       row([col([label("Aspect"), select(ASPECTS.map((a) => ({ value: a.label, label: a.label })), state.imgAspect || "2:3 Portrait", (v) => { state.imgAspect = v; persist(); updateImgRes(); })])]),
       row([
-        col([label("MP"), numberField(state.imgFinalMp ?? 1.0, (v) => { state.imgFinalMp = Math.max(0.1, v); persist(); updateImgRes(); }, 0.1)]),
+        col([label("MP"), numberField(mpVal(), (v) => { state[mpKey] = Math.max(0.1, v); persist(); updateImgRes(); }, 0.1)]),
       ]),
       imgResInfo,
     ]));
@@ -4346,7 +4350,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       }
       await ensureEnglishPrompts("image");
       const previewRes = resolveResolution(state.imgAspect || "2:3 Portrait", state.imgPreviewMp ?? 0.2);
-      const finalRes = resolveResolution(state.imgAspect || "2:3 Portrait", state.imgFinalMp ?? 1.0);
+      const finalRes = resolveResolution(state.imgAspect || "2:3 Portrait", (state.imgOfficialMp ?? 16) * 1.048576);
       const seed = state.seedMode === "fixed" ? (state.seed ?? 0) : randomSeed();
       if (state.seedMode !== "fixed") { state.seed = seed; persist(); seedInput.value = String(seed); }
       const turboKey = subMode === "ref2i" ? "imgTurboLoraRef2i" : "imgTurboLoraT2i";
@@ -4402,7 +4406,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           created: Date.now(), prompt: state.imgPrompt || "",
           w: finalRes.width, h: finalRes.height,
           imgAspect: state.imgAspect || "2:3 Portrait",
-          imgPreviewMp: state.imgPreviewMp ?? 0.2, imgFinalMp: state.imgFinalMp ?? 1.0,
+          imgPreviewMp: state.imgPreviewMp ?? 0.2, imgFinalMp: state.imgOfficialMp ?? 16,
           imgLoras: state.imgLoras || [], subMode, ...(cam?.meta || {}),
           refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : (state.imgRefImages || [])) : [],
           ...(libRun ? { refSource: "library", assetRef: state.imgAssetRef, resolvedPrompt: libRun.prompt } : {}),
@@ -4716,6 +4720,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // Keep the user's place (select changes / toggles re-render; typing in number fields must not).
   function renderLeft() {
     const top = leftPanel.scrollTop;
+    document.documentElement.dataset.h3Mode = state.generationMode;   // cloudMode locks by mode
     renderLeftImpl();
     if (top) leftPanel.scrollTop = top;
   }
@@ -5960,6 +5965,8 @@ export function renderMinimaxH3(container: HTMLElement) {
       let h3Cap = 0, tiledTiles = 0, barBase = 0;   // barBase: share of the bar the prompt stages already used
       let tiledLo = 0;   // where the TJ Tiled tile step starts on the bar (after the first step)
       let h3Total = 0, h3Fps = FPS;   // the source's frame count and rate, for Split mode
+      // RunningHub runs the filter chain (VSR, deblur, RIFE, resize); the LTX / H3 latent upscalers stay local
+      if (isCloud() && state.ppUpscaleOn && ["ltx", "h3lat", "recavsr"].includes(ppMethod)) throw new Error(`${RH_NO}: 다른 Upscale 방식을 고르세요 (LTX / H3 Latent / ReCaVSR).`);
       if (state.ppUpscaleOn && ppMethod === "h3lat") {
         const info: any = _ppSrcInfo || {};
         const sm0: any = state.ppSourceMeta || {};
@@ -6620,15 +6627,16 @@ export function renderMinimaxH3(container: HTMLElement) {
   genBtn.addEventListener("click", () => dispatchGenerate());
   const cloudIds = new Set<string>(); // RunningHub tasks of this run, so Stop cancels exactly these
   function dispatchGenerate() {
-    if (isCloud() && ["ltxupscale", "facerefine", "postprocess"].includes(state.generationMode)) {
+    if (isCloud() && ["ltxupscale", "facerefine"].includes(state.generationMode)) {
       showPopup(RH_NO, true);
       return;
     }
-    if (isCloud() && state.generationMode !== "imagegen") {
+    if (isCloud() && !["imagegen", "postprocess"].includes(state.generationMode)) {
       const on = [
         state.audioLock && "Audio Lock", (state as any).refMod?.on && "RefMod", assetRefActive(state.assetRef, state.generationMode) && "Asset Library 참조",
-        (state.deblurStrength || "none") !== "none" && "Deblur", !["none", "model", undefined, ""].includes(state.upscaleMode) && "Upscale (RTX / FlashVSR / ReCaVSR / RelayVSR)",
-        state.hiresFinish && "Split Sigma", ["larryvrh", "lightx2v"].includes(state.turboMode) && "Turbo",
+        (state.deblurStrength || "none") !== "none" && "Deblur", ["rtx", "recavsr"].includes(state.upscaleMode as string) && "Upscale (RTX VSR / ReCaVSR)",
+        state.hiresFinish && state.hiresUpscaler === "tiled" && "H3 Latent Upscale Tiled",
+        ["larryvrh", "lightx2v"].includes(state.turboMode) && "Turbo",
         state.continuityMode === "onetake" && activePrompts(state).length > 1 && "One-Take (Continuity)",
       ].filter(Boolean);
       if (on.length) { showPopup(`${RH_NO}. 먼저 꺼 주세요: ${on.join(", ")}`, true); return; }
@@ -7295,7 +7303,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     else state.imgPrompt = String(meta.prompt || "");
     if (meta.imgAspect) state.imgAspect = meta.imgAspect;
     if (meta.imgPreviewMp != null) state.imgPreviewMp = meta.imgPreviewMp;
-    if (meta.imgFinalMp != null) state.imgFinalMp = meta.imgFinalMp;
+    if (meta.imgFinalMp != null) state[subMode === "charsheet" ? "imgFinalMp" : "imgOfficialMp"] = meta.imgFinalMp;
     if (Array.isArray(meta.imgLoras)) {
       state.imgLoras = meta.imgLoras.map((l: any) => ({
         name: l.name || "none", strength: l.strength ?? 1.0, triggerWord: l.triggerWord || "", enabled: l.enabled !== false,

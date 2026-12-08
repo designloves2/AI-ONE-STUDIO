@@ -894,7 +894,6 @@ export function renderQwen21(root: HTMLElement) {
             button("✕ Remove", () => { state.inpaintAnnotImage = null; state.inpaintAnnotStrokes = []; persist(); renderLeftPanel(); }, "danger"),
           ]));
         }
-        leftScroll.appendChild(panel([label("Denoise"), numberField(state.inpaintDenoise ?? 0.85, (v) => { state.inpaintDenoise = Math.max(0.1, Math.min(1, v)); persist(); }, 0.01)]));
         leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
         leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
       } else {

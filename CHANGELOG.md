@@ -3,6 +3,20 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.37.0] — 2026-12-08
+
+### Added
+- RunningHub: video post-processing runs in the cloud (Postprocess mode and the gallery's Upscale / Interpolate / Resize): RTX Deblur / Denoise / VSR, FlashVSR, RelayVSR, RIFE, Resize. LTX and H3 latent upscale stay local. Node v1.75.0, ledger row 136.
+- RunningHub: Split Sigma (7+1), Sage / MemEff Sage and the Torch patch can be used.
+
+### Changed
+- MiniMax H3 Image T2I / R2I default to 16 MP (own value, `imgOfficialMp`); Character Sheet keeps 1.0 MP.
+- RunningHub refuses the Acc 8Step LoRA, Film Grain and Skin Retouch before anything is charged.
+
+### Fixed
+- Qwen Image 2.1 I2I starts from the encoded source; Inpaint always runs at denoise 1.0 (its slider is gone).
+- RelayVSR picks the decoder with the same factor (x2 / x4) as the model.
+
 ## [0.36.0] — 2026-12-08
 
 ### Added

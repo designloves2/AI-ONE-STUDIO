@@ -83,7 +83,7 @@ export function modelLists() {
 
 // ── model choice ────────────────────────────────────────────────────────────
 const MODEL_INPUT = /^(unet_name|clip_name\d?|vae_name|ckpt_name|lora_name|model_name|control_net_name)$/;
-const BROKEN = ['MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors'];   // fails on RunningHub (tested)
+const BROKEN = ['MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors', 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors'];   // fails on RunningHub (tested)
 const base = (v) => path.posix.basename(String(v ?? '').split(path.win32.sep).join('/'));
 /** why this graph must not be sent: a model that was not chosen, or one RunningHub does not have. Nothing is swapped. */
 export function modelProblem(graph) {

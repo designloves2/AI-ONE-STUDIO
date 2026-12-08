@@ -9,9 +9,12 @@
    "oneObsession_anima29BV1.safetensors",
    "qwen_image_2.1_turbo_int8_convrot.safetensors",
    "qwen_image_edit_2511_int8_convrot.safetensors",
+   "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
    "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
    "acestep_v1.5_merge_sft_turbo_ta_0.5.safetensors",
-   "minimax_music3_dit_fp16.safetensors"
+   "minimax_music3_dit_fp16.safetensors",
+   "relayvsr_x2_lightx2v_int8_convrot.safetensors",
+   "relayvsr_x4_int8_convrot.safetensors"
   ],
   "text_encoders": [
    "qwen3.5_9b_bf16.safetensors",
@@ -35,7 +38,9 @@
    "minimax_h3_video_vae_int8_convrot.safetensors",
    "minimax_h3_audio_vae_fp32.safetensors",
    "ace_1.5_vae.safetensors",
-   "minimax_music3_dav.safetensors"
+   "minimax_music3_dav.safetensors",
+   "relayvsr_flash_vae_x2_fp32.safetensors",
+   "relayvsr_flash_vae_x4_fp32.safetensors"
   ],
   "model_patches": [
    "Z-Image-Turbo-Fun-Controlnet-Union-2.1.safetensors",
@@ -53,7 +58,11 @@
    "moss_image_color_depth_control.safetensors",
    "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors",
    "pika_h3_flex_ref2va_v1_bf16.safetensors",
-   "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"
+   "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+   "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+   "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+   "moss_image_edit_lora_rank_64_bf16.safetensors",
+   "moss-8step-lora.safetensors"
   ],
   "upscale_models": [
    "4x-AnimeSharp.pth",
@@ -62,7 +71,10 @@
   "other": [
    "birefnet.safetensors",
    "ema_vae_fp16.safetensors",
-   "seedvr2_ema_3b_fp8_e4m3fn.safetensors"
+   "seedvr2_ema_3b_fp8_e4m3fn.safetensors",
+   "flownet.pkl",
+   "minimax_h3_latent_upscaler_3d_bf16.safetensors",
+   "moge_3_vitg_fp16.safetensors"
   ],
   "face_detectors": [
    "bbox/face_yolov8m.pt"

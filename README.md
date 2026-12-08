@@ -152,6 +152,8 @@ Generate), and the H3 galleries load "Load more" pages of the size set in Settin
 
 ## RunningHub 백엔드 / Cloud backend
 
+영상 후처리(Deblur·Denoise·VSR·FlashVSR·RelayVSR·RIFE·Resize)와 Split Sigma도 RunningHub에서 실행할 수 있습니다. LTX·H3 latent 업스케일, Film Grain, Skin Retouch는 로컬에서만 됩니다.
+
 상단바의 **백엔드** 버튼으로 RunningHub(클라우드)로 전환하면, 내 GPU 대신 본인 RunningHub 계정으로 생성합니다(**포인트가 차감됩니다**). 자동으로 전환되지 않습니다. 키는 서버 컴퓨터의 `~/.ai-one-studio/cloud/runninghub.json`(`apiKey`, `workflowId`)에만 둡니다. `☁ 파일`에서 models 폴더나 파일 이름을 넣으면 RunningHub에 있는 모델을 무료로 확인해 목록에 넣습니다. 거기서 안 되는 기능(LTX 2.5, 로컬 LLM, 일부 후처리 등)은 흐리게 표시됩니다.
 
 <sub>Optional: generate on your own RunningHub account instead of the local GPU (costs points, never switched automatically). Keys stay on the server computer. What cannot run there is greyed out.</sub>

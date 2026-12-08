@@ -117,6 +117,12 @@ export function openAssetRegister(result) {
       const r = await reflib.upload(new File([blob], filename, { type: blob.type || "image/png" }),
         { category: category.value, subcategory: sub.value.trim(), name: name.value.trim() });
       if (!r.ok) throw new Error(reflibError(r));
+      // The server returns the existing asset for a picture it already holds: say so and leave it untouched.
+      if (r.duplicate) {
+        save.disabled = false; status.style.color = C.err;
+        status.textContent = `⚠ This picture is already registered as "${r.asset?.name}" (#${r.asset?.id}, ${r.asset?.category}). Nothing was changed.`;
+        return;
+      }
       const list = tags.value.split(",").map((t) => t.trim()).filter(Boolean);
       if (r.asset?.id && (list.length || note.value.trim())) {
         const u = await reflib.update(r.asset.id, { name: name.value.trim(), category: category.value, subcategory: sub.value.trim(), tags: list, note: note.value.trim() });

@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.39.0] — 2026-12-09
+
+### Added
+- Image tools (the 8 of them, and their Prompt Edit image box): the gallery picker has a **📦 Asset Library** button; the picked image asset is copied into ComfyUI's input folder and used like a gallery pick.
+- **📦 To Asset** on the result line of the 8 image tools, and on a finished H3 Image Generator result: register it in the Asset Library (name, category, sub-category, tags, note). A name already in use is warned about, with a free name suggested, and is not registered.
+
 ## [0.38.3] — 2026-12-09
 
 ### Changed

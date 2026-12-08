@@ -9,6 +9,8 @@ import { getComfyBase } from "./comfyBase";
 import { attachSensitiveToggle, mediaKey, isBlurred, wireRevealButton } from "./sensitiveMedia";
 import { mountGalleryLayout } from "./galleryLayout";
 import { createGallerySidebar, DRAG_TYPE } from "./gallerySidebar";
+import { reflib } from "./reflibApi";
+import { openAssetPicker } from "./reflibPicker";
 
 const BASE = getComfyBase();
 
@@ -178,7 +180,22 @@ function viewUrl(img: PickerImage, tool: GalleryToolDef) {
 
 const ALL_PICKER_TOOLS: GalleryToolDef[] = [...IMAGE_GALLERY_TOOLS, INPUT_TOOL, OUTPUT_TOOL];
 
-export function openImageGalleryPicker(onPick: (filename: string) => void, initialToolId?: string) {
+// An image asset from the Asset Library, copied into input/ under a stable name (re-picking overwrites it).
+async function assetToInput(id: number): Promise<string> {
+  const r = await fetch(reflib.fileUrl({ id, updated: Date.now() / 1000 }), { credentials: "include" });
+  if (!r.ok) throw new Error(`asset ${id}: ${r.status}`);
+  const blob = await r.blob();
+  const ext = ({ "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/bmp": "bmp" } as Record<string, string>)[blob.type] || "png";
+  const form = new FormData();
+  form.append("image", blob, `asset_${id}.${ext}`);
+  form.append("overwrite", "true");
+  const up = await fetch(`${BASE}/upload/image`, { method: "POST", body: form, credentials: "include" });
+  if (!up.ok) throw new Error(`upload: ${up.status}`);
+  return (await up.json()).name;
+}
+
+// assets: also offer the Asset Library's images (the image tools pass it).
+export function openImageGalleryPicker(onPick: (filename: string) => void, initialToolId?: string, { assets = false } = {}) {
   delete folderTreeCache.input; // re-list the folder tree fresh each time the picker opens
   delete folderTreeCache.output;
   let activeTool = ALL_PICKER_TOOLS.find((t) => t.id === initialToolId) || ALL_PICKER_TOOLS[0];
@@ -251,6 +268,17 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   });
   mountGalleryLayout(grid, topRow, { colMin: 120, before: closeBtn, like: closeBtn });
   topRow.insertBefore(selectBtn, cacheBtn);
+  if (assets) {
+    const assetBtn = el("button", { type: "button", text: "📦 Asset Library", title: "Pick an image asset", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: `1px solid ${BRAND}`, background: BRAND, color: "#fff" } });
+    assetBtn.addEventListener("click", () => openAssetPicker({
+      title: "Pick an image asset", kinds: ["image"] as any, multi: false,
+      onPick: async ([id]: number[]) => {
+        try { const name = await assetToInput(id); onPick(name); close(); }
+        catch (e: any) { statusEl.textContent = `Could not load the asset — ${e.message}`; }
+      },
+    }));
+    topRow.insertBefore(assetBtn, selectBtn);
+  }
   const statusEl = el("div", { style: { color: C.muted, fontSize: "11px", flexShrink: "0" } });
   const moreBtn = el("button", { type: "button", text: "Load more", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "6px 10px", borderRadius: "6px", border: `1px solid ${C.border}`, background: C.bg2, color: C.text, flexShrink: "0" } });
   moreBtn.style.display = "none";

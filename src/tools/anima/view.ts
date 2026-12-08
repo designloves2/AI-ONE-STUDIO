@@ -18,6 +18,7 @@ import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
+import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { buildT2IGraph, buildInpaintGraph, buildAnyControlGraph, buildDepthControlGraph, buildUpscaleGraph } from "./graphBuilder";
 import { queuePrompt } from "./comfyClient";
 import type { AppConfig } from "./settings";
@@ -186,7 +187,7 @@ export function renderAnima(root: HTMLElement) {
   const sendToWrap = el("div", { style: { flexShrink: "0", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } });
   const sendLeft = el("div", { style: { flex: "1", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px" } });
   const sendRight = el("div", { style: { display: "flex", alignItems: "center", gap: "4px", flexShrink: "0" } });
-  sendToWrap.append(sendLeft, sendRight);
+  sendToWrap.append(sendLeft, assetRegisterButton(() => assetResult(modeResults[state.mode])), sendRight);
   rightPanel.appendChild(sendToWrap);
 
   function renderSendTo() {
@@ -336,7 +337,7 @@ export function renderAnima(root: HTMLElement) {
     getPrompt: () => getModePrompt(state, state.mode),
     setPrompt: (text) => { setModePrompt(state, state.mode, text); refreshPromptBox(); },
     persist,
-    openImageGalleryPicker: (onPick) => openImageGalleryPicker(onPick),
+    openImageGalleryPicker: (onPick) => openImageGalleryPicker(onPick, undefined, { assets: true }),
     viewUrl: (filename) => api.viewUrl(filename, "", "input"),
     llm: llmState,
     saveLlm: () => saveLlmState(llmState),
@@ -477,7 +478,7 @@ export function renderAnima(root: HTMLElement) {
       } catch (e: any) { hint.textContent = "Upload failed: " + (e.message || e); }
     }
     const galleryPickBtn = el("button", { type: "button", text: "🖼", title: "Pick from gallery", style: { position: "absolute", bottom: "4px", left: "4px", zIndex: "3", background: "rgba(0,0,0,0.7)", color: "#fff", border: "none", borderRadius: "4px", width: "22px", height: "22px", cursor: "pointer", fontSize: "12px", padding: "0" } });
-    galleryPickBtn.addEventListener("click", (e) => { e.stopPropagation(); openImageGalleryPicker((name) => applyPicked(name)); });
+    galleryPickBtn.addEventListener("click", (e) => { e.stopPropagation(); openImageGalleryPicker((name) => applyPicked(name), undefined, { assets: true }); });
     wrap.appendChild(galleryPickBtn);
 
     wrap.addEventListener("click", () => fileIn.click());

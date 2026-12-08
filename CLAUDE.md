@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.38.3**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.39.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 v0.39.0 (행 142): 이미지 도구 8개 갤러리 선택 창 `📦 Asset Library`, 결과 `📦 To Asset`(+H3 Image 최종 결과, `src/shared/assetRegister.ts`). 새 이미지 도구/선택 지점에는 `openImageGalleryPicker(..., { assets: true })`. 미검증: 실제 등록, 렌더 후 등록, Prompt Edit 선택 창, 설치된 앱, 실기기.
 - 2026-12-09 v0.38.3 (행 141, 노드 v1.76.4): RunningHub H3 생성에서 못 쓰는 옵션은 비활성화 + 실행 때 제외(`view.ts` `rhStrip`, 저장값 유지), 후처리만 연두색 점 + 로컬. **Acc 8Step LoRA는 일반 로라**(사용자 결정, 특별 처리 다시 넣지 말 것). 실제 RunningHub 미검증.
 - 2026-12-08 v0.38.2 (행 140, 노드 v1.76.3): RunningHub 취소(즉시, `tj_rh_pending` 알림, 807), H3만 GPU 24/48(`tj_rh_h3_gpu`), 갤러리 정지, 작업 시작 때 백엔드 고정(`rhOn` 스냅숏 — 새 생성 경로도 같게), 화면과 `server-lib/cloud` 규칙을 같이 유지. 가짜 응답으로만 시험. 미검증: 실제 RunningHub, 갤러리 정지 버튼, poll 6회 실패, 설치된 앱, 폰. 스튜디오에 확인 요청 중: H3 기본 One-Take는 항상 로컬 실행.
 - 2026-12-08 v0.38.1 (행 139): **백엔드 스위치는 생성 버튼 위, 화면별 저장**(사용자 결정, `src/shared/rhScreen.ts`; H3는 영상·이미지·후처리 공용). ComfyUI가 켜져 있으면 화면은 로컬 그대로이고 Generate만 노드의 `runninghub/*`로 보냄(키 = 노드 설정). ComfyUI가 없을 때만 상단바의 서버 RunningHub 모드(키 = `~/.ai-one-studio/cloud`). 새 생성 경로는 `queuePrompt`를 지나게 하고, 미리보기·전처리용 호출은 `{ local: true }`. 미검증: Z-Image 외 화면의 실제 RunningHub 실행, 여러 클립, 설치된 앱.

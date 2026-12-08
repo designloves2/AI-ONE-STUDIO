@@ -22,6 +22,7 @@ import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, 
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
+import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { imageSlot } from "../minimax_h3/imagesPanel";
 import { buildGraph, buildPoseExtractGraph, buildPoseMeshGraph, buildPoseGraph } from "./graphBuilder";
 import { queuePrompt, comfyApi } from "./comfyClient";
@@ -273,7 +274,7 @@ export function renderQwen21(root: HTMLElement) {
   const sendToWrap = el("div", { style: { flexShrink: "0", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } });
   const sendLeft = el("div", { style: { flex: "1", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px" } });
   const sendRight = el("div", { style: { display: "flex", alignItems: "center", gap: "4px", flexShrink: "0" } });
-  sendToWrap.append(sendLeft, sendRight);
+  sendToWrap.append(sendLeft, assetRegisterButton(() => assetResult(modeResults[resultKey()])), sendRight);
   rightPanel.appendChild(sendToWrap);
 
   function renderSendTo() {
@@ -413,7 +414,7 @@ export function renderQwen21(root: HTMLElement) {
     getPrompt: () => getModePrompt(state, state.mode),
     setPrompt: (text) => { setModePrompt(state, state.mode, text); refreshPromptBox(); },
     persist,
-    openImageGalleryPicker: (onPick) => openImageGalleryPicker(onPick),
+    openImageGalleryPicker: (onPick) => openImageGalleryPicker(onPick, undefined, { assets: true }),
     viewUrl: (filename) => api.viewUrl(filename, "", "input"),
     llm: llmState,
     saveLlm: () => saveLlmState(llmState),
@@ -620,7 +621,7 @@ export function renderQwen21(root: HTMLElement) {
       }
     }
     const galleryBtn2 = el("button", { type: "button", text: "🖼", title: "Pick from gallery", style: { position: "absolute", bottom: "4px", left: "4px", zIndex: "3", background: "rgba(0,0,0,0.7)", color: "#fff", border: "none", borderRadius: "4px", width: "22px", height: "22px", cursor: "pointer", fontSize: "12px", padding: "0" } });
-    galleryBtn2.addEventListener("click", (e) => { e.stopPropagation(); openImageGalleryPicker((name) => applyPicked(name)); });
+    galleryBtn2.addEventListener("click", (e) => { e.stopPropagation(); openImageGalleryPicker((name) => applyPicked(name), undefined, { assets: true }); });
     wrap2.appendChild(galleryBtn2);
 
     wrap2.addEventListener("click", () => fileIn.click());

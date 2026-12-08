@@ -3,6 +3,7 @@
 // 우측 프리뷰/프롬프트 구조였다. 여기서는 그 정사각형 제약을 버리고, 넓어진 가로 폭을
 // 살려 좌측 컨트롤 레일(고정폭, 스크롤) + 우측 프리뷰/프롬프트(넓은 가변폭)로 재배치했다.
 // 백엔드 연결은 다음 단계(§4-2) — 지금은 정적 UI + 로컬 상태 저장까지만 동작한다.
+import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { viewInterval } from "../../shared/viewScope";
@@ -737,6 +738,9 @@ export function renderMinimaxH3(container: HTMLElement) {
     style: { background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "4px", padding: "3px 8px", cursor: "pointer", fontSize: "11px" },
   });
   previewBox.appendChild(sendR2iBtn);
+  // Any finished Image Generator result can go straight into the Asset Library
+  const assetBtn = assetRegisterButton(() => assetResult(lastImgOut), { position: "absolute", bottom: "8px", left: "8px", zIndex: "6", display: "none" });
+  previewBox.appendChild(assetBtn);
   sendR2iBtn.addEventListener("click", async () => {
     if (!lastImgOut) return;
     if ((state.imgRefImages || []).length >= 9) { showPopup("9 reference images max.", true); return; }
@@ -1188,6 +1192,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     fsBtn.classList.toggle("hidden", hasOriginal);
     compareBtn.classList.toggle("hidden", !hasOriginal);
     sendR2iBtn.classList.add("hidden");
+    assetBtn.style.display = "none";
   }
   function resetPreview() {
     placeholder.style.display = "block";
@@ -1207,6 +1212,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     fsBtn.classList.add("hidden");
     compareBtn.classList.add("hidden");
     sendR2iBtn.classList.add("hidden");
+    assetBtn.style.display = "none";
   }
 
   const onKJPreview = (d: any) => {
@@ -3974,6 +3980,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     fsBtn.classList.remove("hidden");
     compareBtn.classList.add("hidden");
     sendR2iBtn.classList.add("hidden");
+    assetBtn.style.display = "none";
   }
 
   // ── Image Generator mode (generationMode "imagegen") ───────────────────────────────────
@@ -4430,6 +4437,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       showResultImage(url);
       lastImgOut = opts.final ? { filename: o.filename, subfolder: o.subfolder || "", type: o.type || "output" } : null;
       sendR2iBtn.classList.toggle("hidden", !(opts.final && subMode === "t2i"));
+      assetBtn.style.display = lastImgOut && state.generationMode === "imagegen" ? "block" : "none";
       if (opts.final) {
         await saveMeta(o.filename, o.subfolder || (state.imgSaveSubfolder || state.saveSubfolder || SUBFOLDER), {
           created: Date.now(), prompt: state.imgPrompt || "",

@@ -102,8 +102,9 @@ function clock(sec) {
  *                    each row has kind / filename / title / url
  */
 export function openGalleryImport(onDone, options = {}) {
-  const { maxImages = 0, singleVideoAudio = false, pick = null } = options;
-  let tab = TABS[0];
+  const { maxImages = 0, singleVideoAudio = false, pick = null, imageOnly = false } = options;
+  const tabs = imageOnly ? TABS.filter((t) => t.kind === "image") : TABS;
+  let tab = tabs[0];
   let folder = "";
   let offset = 0, total = 0, loading = false, busy = false;
   let musicSub = "one_music";
@@ -131,11 +132,11 @@ export function openGalleryImport(onDone, options = {}) {
 
   const tabBar = el("div", { className: "rl-gi-tabs", style: { display: "flex", gap: "6px", flexWrap: "wrap", flexShrink: "0" } });
   // Web-only: on phones the 14 tab chips become one combo box (reflibDom.ts MOBILE_CSS swaps which of the two shows).
-  const tabSel = el("select", { className: "rl-gi-tabsel", style: { ...fieldStyle, flexShrink: "0" } }, TABS.map(t => el("option", { value: t.id, text: t.label })));
-  tabSel.addEventListener("change", () => { const t = TABS.find(x => x.id === tabSel.value); if (t && t.id !== tab.id) { tab = t; folder = ""; if (singleVideoAudio) dropOtherKind(); reset(); } });
+  const tabSel = el("select", { className: "rl-gi-tabsel", style: { ...fieldStyle, flexShrink: "0" } }, tabs.map(t => el("option", { value: t.id, text: t.label })));
+  tabSel.addEventListener("change", () => { const t = tabs.find(x => x.id === tabSel.value); if (t && t.id !== tab.id) { tab = t; folder = ""; if (singleVideoAudio) dropOtherKind(); reset(); } });
   function drawTabs() {
     tabSel.value = tab.id;
-    tabBar.replaceChildren(...TABS.map(t => {
+    tabBar.replaceChildren(...tabs.map(t => {
       const on = t.id === tab.id;
       return btn(t.label, () => { if (t.id !== tab.id) { tab = t; folder = ""; if (singleVideoAudio) dropOtherKind(); reset(); } }, {
         fontSize: "11px", padding: "5px 10px", borderRadius: "14px",

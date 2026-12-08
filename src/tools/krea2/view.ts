@@ -14,11 +14,12 @@ import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
-import { panel, label, button, select, numberField, row, col, modeBar, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
+import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
 import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
+import { createAssetTab } from "../../shared/assetTab";
 import { buildGraph, buildControlPreviewGraph } from "./graphBuilder";
 import { queuePrompt } from "./comfyClient";
 import type { AppConfig } from "./settings";
@@ -57,10 +58,11 @@ export function renderKrea2(root: HTMLElement) {
   // ── Sub bar: mode pills + icons ────────────────────────────────────────
   const subBar = el("div", { class: "aos-sub-bar", style: { display: "flex", alignItems: "center", gap: "10px", flexShrink: "0" } });
   const modeBarWrap = el("div", { class: "aos-mode-bar-wrap" });
+  const assetTab = createAssetTab(() => body, () => renderModeBar());
   function renderModeBar() {
     clear(modeBarWrap);
     modeBarWrap.appendChild(
-      modeBar(MODES.map((m) => ({ key: m.key, label: m.label })), state.mode, (key) => {
+      assetTab.bar(MODES.map((m) => ({ key: m.key, label: m.label })), state.mode, (key) => {
         state.mode = key as any;
         state.prompt = getModePrompt(state, state.mode);
         persist();

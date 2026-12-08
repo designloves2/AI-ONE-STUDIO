@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.40.0", date: "2026-12-09", title: "An Asset tab in the image tools, and your assets inside the gallery picker" },
   { version: "0.39.1", date: "2026-12-09", title: "To Asset no longer renames a picture that is already in your library" },
   { version: "0.39.0", date: "2026-12-09", title: "Load images from your Asset Library, and save results to it with one button" },
   { version: "0.38.3", date: "2026-12-09", title: "RunningHub leaves out the options it cannot run instead of switching to your GPU" },

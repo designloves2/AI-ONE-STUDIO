@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.39.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.40.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 v0.40.0 (행 144): 노드 v1.78.0 이식. 이미지 도구의 에셋은 갤러리 선택 창 왼쪽 위(별도 버튼·팝업 없음), 모드 탭 맨 앞 `Asset`(`src/shared/assetTab.ts`). 미검증: 이미지 전용 탭의 Add/From Gallery, Prompt Edit 선택 창, 설치된 앱, 실기기.
 - 2026-12-09 v0.39.1 (행 143): 에셋 업로드 답에 `duplicate: true`면 `update`를 하지 말 것(기존 에셋 이름이 바뀜). 가로챈 응답으로만 확인.
 - 2026-12-09 v0.39.0 (행 142): 이미지 도구 8개 갤러리 선택 창 `📦 Asset Library`, 결과 `📦 To Asset`(+H3 Image 최종 결과, `src/shared/assetRegister.ts`). 새 이미지 도구/선택 지점에는 `openImageGalleryPicker(..., { assets: true })`. 미검증: 실제 등록, 렌더 후 등록, Prompt Edit 선택 창, 설치된 앱, 실기기.
 - 2026-12-09 v0.38.3 (행 141, 노드 v1.76.4): RunningHub H3 생성에서 못 쓰는 옵션은 비활성화 + 실행 때 제외(`view.ts` `rhStrip`, 저장값 유지), 후처리만 연두색 점 + 로컬. **Acc 8Step LoRA는 일반 로라**(사용자 결정, 특별 처리 다시 넣지 말 것). 실제 RunningHub 미검증.

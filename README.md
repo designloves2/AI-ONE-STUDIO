@@ -94,8 +94,8 @@ tool's source-image slot, or directly into MiniMax H3's First/Last Frame or Refe
   <sub>Canvas, Clip length, Preset and Steps are accordions with live summaries; F/L Asset Library shows First / Last cards and LOCAL ENHANCE has the Files / Asset Library switch; Postprocess hides the prompt buttons.</sub>
 
 ### 에셋 라이브러리 / Asset Library (MiniMax H3)
-이미지 도구에서는 갤러리 선택 창의 **📦 Asset Library**로 에셋 이미지를 불러오고, 결과 줄의 **📦 To Asset**으로 라이브러리에 바로 등록합니다.
-<sub>Image tools: load an image asset from the gallery picker (**📦 Asset Library**) and register a result with **📦 To Asset** (also on H3 Image Generator results).</sub>
+이미지 도구에는 모드 탭 맨 앞에 **Asset** 탭(이미지 에셋만)이 있고, 갤러리 선택 창 왼쪽 위의 **📦 Asset Library**에서 에셋 이미지를 불러오며, 결과 줄의 **📦 To Asset**으로 라이브러리에 바로 등록합니다.
+<sub>Image tools: an **Asset** tab (image assets only), load an asset from **📦 Asset Library** at the top left of the gallery picker, and register a result with **📦 To Asset** (also on H3 Image Generator results).</sub>
 
 H3 상단 첫 번째 **Asset** 탭("+ Add ▾" 메뉴: Single Image / Images as a set / Video / Audio / From Gallery)에서 ComfyUI-TJ_NODE의 레퍼런스 에셋 라이브러리(이미지·영상·오디오·세트, 프로젝트)를
 보고 등록·교체·저장·삭제할 수 있습니다. Reference / First-Last 패널의 "Files / Gallery | Asset Library" 스위치와

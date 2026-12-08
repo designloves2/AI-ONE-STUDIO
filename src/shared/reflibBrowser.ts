@@ -170,7 +170,8 @@ function column(title) {
 }
 
 // mods (optional, only the H3 node passes it): { getState, onUse(mod) } — adds the "Mods" tab (saved RefMods of ComfyUI-MiniMaxH3Mod)
-export function mountAssetBrowser({ height, mods = null }: { height: any; mods?: any }) {
+// imageOnly (the image tools): only images and image sets are listed and can be added.
+export function mountAssetBrowser({ height, mods = null, imageOnly = false }: { height: any; mods?: any; imageOnly?: boolean }) {
   // Web-only: phones (<=767px) get a stacked layout (see applyLayout below).
   const narrow = window.matchMedia("(max-width: 767px)");
   const coarse = window.matchMedia("(pointer: coarse)");
@@ -178,7 +179,7 @@ export function mountAssetBrowser({ height, mods = null }: { height: any; mods?:
   const CARD_KEY = "tj_reflib_card_cols";      // cards per row: 4 (small) / 3 / 2 (large)
   let cardCols = 4;
   try { const n = Number(localStorage.getItem(CARD_KEY)); if (n >= 2 && n <= 4) cardCols = Math.round(n); } catch { /* storage blocked */ }
-  const S = { assets: [], category: "all", query: "", id: null, detail: null, form: null, armed: null,
+  const S = { assets: [], all: [], category: "all", query: "", id: null, detail: null, form: null, armed: null,
     tab: "assets", projects: [], draft: null };
 
   const search = el("input", { type: "text", placeholder: "Search name / tag / ID", style: { ...fieldStyle, flex: "1" } });
@@ -213,10 +214,9 @@ export function mountAssetBrowser({ height, mods = null }: { height: any; mods?:
     border: `1px solid ${C.border}`, borderRadius: "6px", boxShadow: "0 6px 20px rgba(0,0,0,0.5)", overflow: "hidden" } },
     menuItem("Single Image", () => pickers.image.click()),
     menuItem(`Images as a set (2-${MAX_SET})`, () => pickers.set.click()),
-    menuItem("Video", () => pickers.video.click()),
-    menuItem("Audio", () => pickers.audio.click()),
+    ...(imageOnly ? [] : [menuItem("Video", () => pickers.video.click()), menuItem("Audio", () => pickers.audio.click())]),
     menuItem("From Gallery", () => openGalleryImport(async (last) => { await reload(); if (last != null) select(last); },
-      { maxImages: MAX_SET, singleVideoAudio: true })));
+      { maxImages: MAX_SET, singleVideoAudio: true, imageOnly })));
   const registerMenu = el("div", { style: { position: "relative" } }, btn("+ Add ▾", () => {
     menuBox.style.display = menuBox.style.display === "none" ? "block" : "none";
   }), menuBox);
@@ -318,7 +318,8 @@ export function mountAssetBrowser({ height, mods = null }: { height: any; mods?:
     cats.body.replaceChildren();
     const counts = { all: S.assets.length };
     for (const a of S.assets) counts[a.category] = (counts[a.category] || 0) + 1;
-    for (const c of ["all", ...CATEGORIES]) {
+    const shown = ["all", ...CATEGORIES.filter((c) => !imageOnly || counts[c] || !["music", "voice", "video"].includes(c))];
+    for (const c of shown) {
       const on = S.category === c;
       const row = el("div", { className: "rl-cat", style: {
         padding: "6px 9px", borderRadius: "6px", cursor: "pointer", display: "flex", justifyContent: "space-between",
@@ -328,7 +329,7 @@ export function mountAssetBrowser({ height, mods = null }: { height: any; mods?:
       cats.body.appendChild(row);
     }
     catSelect.onchange = () => { S.category = catSelect.value; drawCats(); drawList(); };
-    catSelect.replaceChildren(...["all", ...CATEGORIES].map(c => el("option", { value: c, text: `${c === "all" ? "All" : c} ${counts[c] || 0}`, selected: S.category === c })));
+    catSelect.replaceChildren(...shown.map(c => el("option", { value: c, text: `${c === "all" ? "All" : c} ${counts[c] || 0}`, selected: S.category === c })));
   }
 
   function drawList() {
@@ -415,7 +416,7 @@ export function mountAssetBrowser({ height, mods = null }: { height: any; mods?:
 
   // ── Projects tab: projects | the project's assets (alias, order) | library to add from ───────────
   const draftItems = () => S.draft?.items || [];
-  const assetById = (id) => S.assets.find(a => a.id === id);
+  const assetById = (id) => S.all.find(a => a.id === id);
 
   function setTab(tab) {
     S.tab = tab; S.armed = null; resetDelete();
@@ -582,10 +583,11 @@ export function mountAssetBrowser({ height, mods = null }: { height: any; mods?:
     await loadCategories();
     const r = await reflib.list();
     if (!r.ok) {
-      S.assets = [];
+      S.all = S.assets = [];
       say(`Asset library unavailable — ${reflibError(r)}. Is ComfyUI-TJ_NODE installed and up to date?`, true);
     } else {
-      S.assets = r.assets || [];
+      S.all = r.assets || [];
+      S.assets = imageOnly ? S.all.filter((a) => a.kind === "image" || a.kind === "set") : S.all;
     }
     if (S.id != null && !S.assets.some(a => a.id === S.id)) { S.id = null; S.detail = null; }
     if (S.tab === "projects") { drawProjectList(); drawDraft(); drawLibrary(); return; }

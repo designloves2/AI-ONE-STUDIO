@@ -10,7 +10,6 @@ import { attachSensitiveToggle, mediaKey, isBlurred, wireRevealButton } from "./
 import { mountGalleryLayout } from "./galleryLayout";
 import { createGallerySidebar, DRAG_TYPE } from "./gallerySidebar";
 import { reflib } from "./reflibApi";
-import { openAssetPicker } from "./reflibPicker";
 
 const BASE = getComfyBase();
 
@@ -194,6 +193,9 @@ async function assetToInput(id: number): Promise<string> {
   return (await up.json()).name;
 }
 
+// the Asset Library as a place in the left column (SPEC_RELAY_V1_78_0.md)
+const ASSET_TOOL: GalleryToolDef = { id: "__assets__", label: "Asset Library", api: "", subfolder: "" };
+
 // assets: also offer the Asset Library's images (the image tools pass it).
 export function openImageGalleryPicker(onPick: (filename: string) => void, initialToolId?: string, { assets = false } = {}) {
   delete folderTreeCache.input; // re-list the folder tree fresh each time the picker opens
@@ -231,10 +233,12 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
     tools: ALL_PICKER_TOOLS.map((t) => (t.id === INPUT_TOOL.id || t.id === OUTPUT_TOOL.id) ? Object.assign(t, { children: () => treeOf(t.id === INPUT_TOOL.id ? "input" : "output") }) : t),
     getSub: (t: GalleryToolDef) => liveSub(t),
     onSelect: (t: GalleryToolDef, path: string) => {
+      if (assets) { search.style.display = "none"; cacheBtn.style.display = ""; }
       const next = ALL_PICKER_TOOLS.find((x) => x.id === t.id)!;
       activeTool = next;
       // per-tool entries: a path equal to the tool own folder = its whole gallery
       activeFolder = (next.id === INPUT_TOOL.id || next.id === OUTPUT_TOOL.id) ? (path || "") : (path && path !== liveSub(next) ? path : "");
+      if (assets) renderAssetList();
       reset();
     },
     onChanged: () => reset(),
@@ -268,27 +272,71 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   });
   mountGalleryLayout(grid, topRow, { colMin: 120, before: closeBtn, like: closeBtn });
   topRow.insertBefore(selectBtn, cacheBtn);
-  if (assets) {
-    const assetBtn = el("button", { type: "button", text: "📦 Asset Library", title: "Pick an image asset", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: `1px solid ${BRAND}`, background: BRAND, color: "#fff" } });
-    assetBtn.addEventListener("click", () => openAssetPicker({
-      title: "Pick an image asset", kinds: ["image"] as any, multi: false,
-      onPick: async ([id]: number[]) => {
-        try { const name = await assetToInput(id); onPick(name); close(); }
-        catch (e: any) { statusEl.textContent = `Could not load the asset — ${e.message}`; }
-      },
-    }));
-    topRow.insertBefore(assetBtn, selectBtn);
-  }
   const statusEl = el("div", { style: { color: C.muted, fontSize: "11px", flexShrink: "0" } });
   const moreBtn = el("button", { type: "button", text: "Load more", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "6px 10px", borderRadius: "6px", border: `1px solid ${C.border}`, background: C.bg2, color: C.text, flexShrink: "0" } });
   moreBtn.style.display = "none";
   moreBtn.addEventListener("click", () => loadMore());
 
   const main = el("div", { style: { flex: "1", minWidth: "0", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px" } });
-  main.append(selBar, grid, statusEl, moreBtn);
+  const search = el("input", { type: "text", placeholder: "Search name or tag…", style: { display: "none", flexShrink: "0", fontFamily: "inherit", fontSize: "12px", padding: "6px 8px", borderRadius: "6px", border: `1px solid ${C.border}`, background: C.bg2, color: C.text } }) as HTMLInputElement;
+  search.addEventListener("input", () => reset());
+  main.append(search, selBar, grid, statusEl, moreBtn);
   const body = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
   body.append(sidebar.el, main);
   box.append(topRow, body);
+
+  // Asset Library entries on top of the folder tree: "All" plus one row per category that holds images.
+  let assetRows: any[] | null = null;
+  const assetList = el("div", { style: { flexShrink: "0", maxHeight: "45%", overflowY: "auto", fontSize: "12px", borderBottom: `1px solid ${C.border}`, paddingBottom: "6px" } });
+  function renderAssetList() {
+    clear(assetList);
+    const counts = new Map<string, number>();
+    for (const a of assetRows || []) counts.set(a.category, (counts.get(a.category) || 0) + 1);
+    const entry = (cat: string, label: string, count: number | undefined, depth: number) => {
+      const on = activeTool === ASSET_TOOL && activeFolder === cat;
+      const r = el("div", { style: { display: "flex", gap: "4px", padding: "4px 6px", paddingLeft: `${6 + depth * 14}px`, borderRadius: "5px", cursor: "pointer", background: on ? BRAND : "", color: on ? "#fff" : C.text, whiteSpace: "nowrap" } });
+      r.append(el("span", { text: depth ? "📁" : "📦" }), el("span", { text: label, style: { flex: "1", overflow: "hidden", textOverflow: "ellipsis" } }), el("span", { text: count == null ? "" : String(count), style: { fontSize: "10px", opacity: ".7" } }));
+      r.addEventListener("click", () => showAssets(cat));
+      assetList.appendChild(r);
+    };
+    entry("", "Asset Library", assetRows?.length, 0);
+    for (const c of [...counts.keys()].sort()) entry(c, c, counts.get(c), 1);
+  }
+  async function showAssets(category: string) {
+    activeTool = ASSET_TOOL; activeFolder = category; selectMode = false; selected.clear();
+    sidebar.state.tool = ASSET_TOOL; sidebar.refresh(); // clears the folder highlight, disables folder buttons
+    search.style.display = ""; cacheBtn.style.display = "none";
+    renderAssetList(); reset();
+    if (!assetRows) {
+      const r: any = await reflib.list("image" as any);
+      assetRows = r.ok ? r.assets || [] : [];
+      renderAssetList();
+      if (activeTool === ASSET_TOOL) reset();
+      if (!r.ok) statusEl.textContent = "Asset Library is not reachable (ComfyUI-TJ_NODE).";
+    }
+  }
+  function loadAssets() {
+    clear(grid);
+    moreBtn.style.display = "none";
+    if (!assetRows) { statusEl.textContent = "Loading…"; return; }
+    const q = search.value.trim().toLowerCase();
+    const rows = assetRows.filter((a) => (!activeFolder || a.category === activeFolder)
+      && (!q || [a.name, ...(a.tags || [])].join(" ").toLowerCase().includes(q)));
+    for (const a of rows) {
+      const cell = el("div", { title: `${a.name} (#${a.id}, ${a.category})`, style: { position: "relative", borderRadius: "4px", overflow: "hidden", border: `1px solid ${C.border}`, background: C.bg2, cursor: "pointer" } });
+      const im = el("img", { src: reflib.thumbUrl(a), loading: "lazy", style: { width: "100%", height: "auto", display: "block" } });
+      cell.append(im, el("div", { text: a.name, style: { fontSize: "10px", color: C.text, padding: "2px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }));
+      cell.addEventListener("click", async () => {
+        if (picking) return;
+        picking = true; cell.style.opacity = "0.5";
+        try { onPick(await assetToInput(a.id)); close(); }
+        catch (e: any) { picking = false; cell.style.opacity = ""; statusEl.textContent = `Could not load the asset — ${e.message}`; }
+      });
+      grid.appendChild(cell);
+    }
+    statusEl.textContent = rows.length ? `${rows.length} assets` : "No image assets here.";
+  }
+  if (assets) { sidebar.el.prepend(assetList); renderAssetList(); }
   ov.appendChild(box);
 
   function close() {
@@ -313,6 +361,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   }
 
   async function loadMore() {
+    if (activeTool === ASSET_TOOL) { loadAssets(); return; }
     if (loading) return;
     loading = true;
     const tool = activeTool;
@@ -373,6 +422,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
 
   resolveToolSubfolders().then(() => {
     const t = activeTool;
+    if (t === ASSET_TOOL) return sidebar.refresh();
     sidebar.state.path = t.nodeKey ? liveSub(t) : "";
     sidebar.state.open.add(t.id + ":" + (t.nodeKey ? liveSub(t) : ""));
     return sidebar.refresh();

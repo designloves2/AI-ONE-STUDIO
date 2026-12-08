@@ -84,7 +84,6 @@ export function modelLists() {
 
 // ── model choice ────────────────────────────────────────────────────────────
 const MODEL_INPUT = /^(unet_name|clip_name\d?|vae_name|ckpt_name|lora_name|model_name|control_net_name)$/;
-const BROKEN = ['MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors', 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors'];   // fails on RunningHub (tested)
 const base = (v) => path.posix.basename(String(v ?? '').split(path.win32.sep).join('/'));
 /** why this graph must not be sent: a model that was not chosen, or one RunningHub does not have. Nothing is swapped. */
 export function modelProblem(graph) {
@@ -94,7 +93,6 @@ export function modelProblem(graph) {
       if (!(MODEL_INPUT.test(key) || (node.class_type === 'ModelPatchLoader' && key === 'name')) || Array.isArray(value)) continue;
       const name = base(value);
       if (!name || name === 'none') return `모델을 선택하세요 (${node.class_type} · ${key})`;
-      if (BROKEN.includes(name)) return `RunningHub에서는 사용할 수 없습니다: ${name}. 다른 파일을 선택하세요.`;
       if (!known.has(name)) return `모델을 선택하세요: ${name} 은(는) RunningHub 파일 목록에 없습니다 (☁ 파일에서 이름을 추가할 수 있습니다).`;
     }
   }

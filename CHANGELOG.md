@@ -3,6 +3,15 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.38.3] — 2026-12-09
+
+### Changed
+- RunningHub, H3 video: Audio lock, RefMod, One-Take, the Tiled upscaler, ReCaVSR during generation, FirstBlockCache and H3 Memory Opt + Sparse are disabled and left out of the run (with a notice) instead of moving the whole job to this computer. Saved values stay.
+- Post-processing that runs here as a whole keeps the green dot (Skin Retouch, Film Grain, ReCaVSR, Latent Upscale Use H3 / Tiled, Resize Ratio).
+- The Acc 8Step LoRA is treated like any other LoRA (no greying, dot, local switch or refusal). Earlier tests saw it fail on RunningHub with points charged.
+
+Node v1.76.4, ledger row 141. Not run on the real RunningHub.
+
 ## [0.38.2] — 2026-12-08
 
 ### Added

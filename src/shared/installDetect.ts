@@ -71,9 +71,9 @@ function mark() {
     const need = o.parentElement?.dataset.need;
     const names = need && o.value !== "none" ? need.split(",") : OPTIONS.find(([re]) => re.test(text))?.[1] ?? h3.filter(([l]) => l === text).map(([, n]) => n);
     const reason = names.length ? why(names) : "";
-    // Acc 8Step LoRA files and Resize "Ratio" use no special node, but only a local ComfyUI can run them
-    const byName = route === "minimax_h3" && (/MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step/.test(text) || /^Ratio( \(centre crop\))?$/.test(text)) &&!(cloud && missing(["TJ_H3Reference"]).length);
-    if ((cloud || rhOn()) && !reason && (byName || names.some((n) => RH_LOCAL.test(n) && known.get(n)))) {
+    // Resize "Ratio" and the H3 latent upscale of Postprocess run as a whole job on this computer
+    const byName = route === "minimax_h3" && ((/^Ratio( \(centre crop\))?$/.test(text) && !(cloud && missing(["TJ_H3Reference"]).length)) || (!cloud && text === "Latent Upscale (Use H3)"));
+    if ((cloud || rhOn()) && !reason && !o.disabled && (byName || names.some((n) => RH_LOCAL.test(n) && known.get(n)))) {
       if (o.title !== LOCAL) { o.dataset.ownTitle = o.title; o.title = LOCAL; }
     } else if (o.title === LOCAL) o.title = o.dataset.ownTitle || "";
     if (!reason) return;

@@ -179,10 +179,32 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (det.open && !bodyWrap.childNodes.length) bodyWrap.append(...bodyThunk().filter((b): b is Node => !!b));
     });
     // only this computer has these nodes: with them on, the job runs locally even when RunningHub is selected
-    if ((isCloud() || rhOn()) && (key === "audioLock" || key === "refmod" || key === "ppGrain")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
+    if ((isCloud() || rhOn()) && (key === "ppGrain" || key === "ppSkinRetouch")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
     det.append(sum, bodyWrap);
     return panel([det]);
   }
+  // RunningHub cannot do some options inside a generation (node v1.76.4): they are disabled, and a run leaves them out.
+  // The saved values stay, so switching back to the local GPU brings them back.
+  const rhGen = () => (isCloud() || rhOn("minimax_h3")) && ["t2v", "firstlast", "reference"].includes(state.generationMode);
+  const rhContinuity = (s: MinimaxState) => (s.generationMode === "reference" ? "none" : "lastframe");   // stands in for One-Take
+  const contNow = () => (rhGen() && state.continuityMode === "onetake" ? rhContinuity(state) : state.continuityMode);
+  const mpState = (): MinimaxState => (rhGen() ? { ...state, hiresUpscaler: "h3" } : state);
+  const cacheNow = () => (rhGen() && state.blockCache === "fbcache" ? "none" : state.blockCache);
+  const optNow = () => (rhGen() && state.h3Optimizer === "memory_sparse" ? "memory" : state.h3Optimizer);
+  const upNow = () => (rhGen() && state.upscaleMode === "recavsr" ? "none" : state.upscaleMode);
+  const rhNote = () => el("div", { text: `${RH_NO}. 저장해 둔 설정은 그대로이며, 로컬로 바꾸면 다시 적용됩니다.`, style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } });
+  function rhStrip(rs: MinimaxState, clips: number) {
+    const off: string[] = [];
+    if (rs.audioLock) { rs.audioLock = false; off.push("Audio lock"); }
+    if (rs.generationMode === "reference" && rs.refMod?.on) { rs.refMod = { ...rs.refMod, on: false }; off.push("RefMod"); }
+    if (rs.continuityMode === "onetake") { rs.continuityMode = rhContinuity(rs); if (clips > 1) off.push("One-Take"); }
+    if (rs.hiresFinish && rs.hiresUpscaler === "tiled") { rs.hiresUpscaler = "h3"; off.push("Tiled 업스케일러 → H3 Latent Upscaler"); }
+    if (rs.upscaleMode === "recavsr") { rs.upscaleMode = "none"; off.push("ReCaVSR"); }
+    if (rs.blockCache === "fbcache") { rs.blockCache = "none"; off.push("FirstBlockCache"); }
+    if (rs.h3Optimizer === "memory_sparse") { rs.h3Optimizer = "memory"; off.push("H3 Sparse"); }
+    return off;
+  }
+
   // ModelPreviewOverrideKJ가 프레임을 이 id로 태깅해 보낸다 — 탭마다 하나씩 생기므로 고정 문자열로 충분.
   const instanceId = "mmh3_web";
   // 이 클립이 지금 샘플링 중일 때만 true — queuePrompt가 resolve된 뒤(또는 결과 영상을
@@ -2407,9 +2429,9 @@ export function renderMinimaxH3(container: HTMLElement) {
     // The two MP fields only change this line, so they must not rebuild the panel
     // (a rebuild put the column back at the top while you were typing).
     const hiresText = () => {
-      const hs = hiresSizes(state);
-      const mp = hiresMp(state);
-      const rawFinal = state.hiresUpscaler === "tiled" ? (state.hiresTiledFinalMp ?? 2.0) : (state.hiresFinalMp ?? 1.6);
+      const hs = hiresSizes(mpState());
+      const mp = hiresMp(mpState());
+      const rawFinal = mpState().hiresUpscaler === "tiled" ? (state.hiresTiledFinalMp ?? 2.0) : (state.hiresFinalMp ?? 1.6);
       const raised = rawFinal < mp.start ? " · Final MP is below Start MP, so it is raised to Start MP" : "";
       return `${hs.start.width}×${hs.start.height} → ${hs.final.width}×${hs.final.height} (×${hs.scale})${raised}`;
     };
@@ -2419,7 +2441,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     const highText = () => {
       const total = hiresTotalSteps(state);
       return `Turbo step ${total} = LOW + HIGH. The latent upscale runs after the LOW Sigma steps, then the HIGH Sigma steps run at Final MP.`
-        + (state.hiresUpscaler === "tiled" ? " Tiled is slow, so HIGH Sigma step 1 is recommended." : " LOW 7 / HIGH 1 is recommended for 8 steps.");
+        + (mpState().hiresUpscaler === "tiled" ? " Tiled is slow, so HIGH Sigma step 1 is recommended." : " LOW 7 / HIGH 1 is recommended for 8 steps.");
     };
     const highLine = el("div", { text: highText(), style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } });
     let lowField: HTMLInputElement | null = null, highField: HTMLInputElement | null = null;
@@ -2457,7 +2479,8 @@ export function renderMinimaxH3(container: HTMLElement) {
         })(),
         (() => {
           // capsule switch: A = H3 Latent Up Scaler (default), B = H3 Latent Upscale Tiled (TJ)
-          const tiled = state.hiresUpscaler === "tiled";
+          const tiled = mpState().hiresUpscaler === "tiled";
+          const off = (node: HTMLElement) => { if (rhGen()) { node.title = RH_NO; node.style.opacity = "0.35"; node.style.pointerEvents = "none"; } return node; };
           const half = (text: string, on: boolean, tip: string, v: "h3" | "tiled") => el("div", { text, title: tip, style: {
             flex: "1", textAlign: "center", padding: "4px 6px", fontSize: "11px", cursor: "pointer",
             background: on ? "#7c3aed" : "transparent", color: on ? "#fff" : C.muted, fontWeight: on ? "700" : "400",
@@ -2466,7 +2489,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           return col([label("Upscaler"),
             el("div", { style: { display: "flex", border: `1px solid ${C.border}`, borderRadius: "6px", overflow: "hidden" } },
               [half("H3 Latent Upscaler", !tiled, "A : 기존 방식 : H3 Latent Up Scaler", "h3"),
-               half("H3 Latent Upscale Tiled (TJ)", tiled, "B : 신규 추가 : H3 Latent Upscale Tiled (TJ)", "tiled")]),
+               off(half("H3 Latent Upscale Tiled (TJ)", tiled, "B : 신규 추가 : H3 Latent Upscale Tiled (TJ)", "tiled"))]),
             ...(tiled ? [
               ...(availKnown && !ctx.availability?.TJLatentUpscaleTiledMP
                 ? [el("div", { html: "⚠ <code>TJLatentUpscaleTiledMP</code> not installed — this option is skipped at run time.", style: { fontSize: "10px", color: C.warn, lineHeight: "1.5" } })] : []),
@@ -2486,7 +2509,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           }, 1);
           return row([
             col([label("LOW Sigma step"), lowField]),
-            col([state.hiresUpscaler === "tiled" ? labelHelp("HIGH Sigma step", TILED_HIGH_TIP) : label("HIGH Sigma step"), highField]),
+            col([mpState().hiresUpscaler === "tiled" ? labelHelp("HIGH Sigma step", TILED_HIGH_TIP) : label("HIGH Sigma step"), highField]),
           ]);
         })(),
         highLine,
@@ -2494,8 +2517,8 @@ export function renderMinimaxH3(container: HTMLElement) {
           state.hiresNoOpt = v; persist(); renderLeft();
         }, { title: "Skip only the H3 Memory Optimization node on the last (large) step. Sol-Attn stays on. Use it if the last step fails with a shape error." }),
         row([
-          col([label("Start MP"), numberField(hiresMp(state).start, (v) => { (state as any)[state.hiresUpscaler === "tiled" ? "hiresTiledStartMp" : "hiresStartMp"] = Math.max(0.1, v); persist(); hiresLine.textContent = hiresText(); refreshPlan(); }, 0.1)]),
-          col([label("Final MP"), numberField(hiresMp(state).final, (v) => { (state as any)[state.hiresUpscaler === "tiled" ? "hiresTiledFinalMp" : "hiresFinalMp"] = Math.max(0.1, v); persist(); hiresLine.textContent = hiresText(); refreshPlan(); }, 0.1)]),
+          col([label("Start MP"), numberField(hiresMp(mpState()).start, (v) => { (state as any)[mpState().hiresUpscaler === "tiled" ? "hiresTiledStartMp" : "hiresStartMp"] = Math.max(0.1, v); persist(); hiresLine.textContent = hiresText(); refreshPlan(); }, 0.1)]),
+          col([label("Final MP"), numberField(hiresMp(mpState()).final, (v) => { (state as any)[mpState().hiresUpscaler === "tiled" ? "hiresTiledFinalMp" : "hiresFinalMp"] = Math.max(0.1, v); persist(); hiresLine.textContent = hiresText(); refreshPlan(); }, 0.1)]),
         ]),
         col([label("Activation chunk rows"), numberField(state.hiresChunkRows ?? 2048, (v) => { state.hiresChunkRows = Math.max(256, Math.round(v)); persist(); }, 256)]),
         hiresLine,
@@ -2567,8 +2590,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     const backend = ATTN_BACKENDS.find((b) => b.key === state.attnBackend)?.label || "None";
     const fwd = ATTN_FORWARDS.find((f) => f.key === state.attnForward)?.label;
     let s = state.attnForward !== "none" && fwd ? `${backend} + ${fwd}` : backend;
-    if (state.h3Optimizer === "memory") s += " · MemOpt";
-    else if (state.h3Optimizer === "memory_sparse") s += " · MemOpt+Sparse";
+    if (optNow() === "memory") s += " · MemOpt";
+    else if (optNow() === "memory_sparse") s += " · MemOpt+Sparse";
     return s;
   }
   // H3-Optimizations (Zironic) — third control in the attention accordion.
@@ -2576,10 +2599,10 @@ export function renderMinimaxH3(container: HTMLElement) {
     const rows: (Node | null)[] = [
       col([label("H3 optimizer (VRAM / sparse)"), select(
         H3_OPTIMIZERS.map((o) => {
-          const reason = h3OptimizerBlockedReason(state, o.key);
+          const reason = rhGen() && o.key === "memory_sparse" ? RH_NO : h3OptimizerBlockedReason(state, o.key);
           return { value: o.key, label: reason ? `${o.label} — ${reason}` : o.label, disabled: !!reason };
         }),
-        state.h3Optimizer,
+        optNow(),
         (v) => { state.h3Optimizer = v; persist(); renderLeft(); },
       )]),
     ];
@@ -2603,7 +2626,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         }),
       );
     }
-    if (state.h3Optimizer === "memory_sparse" && !h3OptimizerBlockedReason(state, "memory_sparse")) {
+    if (optNow() === "memory_sparse" && !h3OptimizerBlockedReason(state, "memory_sparse")) {
       rows.push(
         col([label("video attention budget"), n(state.h3SparseBudget ?? 0.15, (v) => (state.h3SparseBudget = Math.min(1, Math.max(0.01, v))), 0.05)]),
         checkboxRow("Denser early/late steps (≥ 50% for first & last 20%)", state.h3SparseDenserEdges !== false, (v) => { state.h3SparseDenserEdges = v; persist(); }),
@@ -2675,10 +2698,10 @@ export function renderMinimaxH3(container: HTMLElement) {
   }
 
   function blockCacheSummary() {
-    return BLOCK_CACHES.find((b) => b.key === state.blockCache)?.label || "None";
+    return BLOCK_CACHES.find((b) => b.key === cacheNow())?.label || "None";
   }
   function blockCacheSettings() {
-    if (state.blockCache === "fbcache") {
+    if (cacheNow() === "fbcache") {
       return [
         col([
           label("mode"),
@@ -4918,8 +4941,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       const rmCount = refModNames(rm).length;
       leftPanel.appendChild(
         accordion("refmod", "RefMod",
-          !haveRm ? "Not installed" : rm.on ? (rmCount ? `ON · ${rmCount} mod${rmCount > 1 ? "s" : ""}` : "ON · none picked") : "OFF",
+          rhGen() ? RH_NO : !haveRm ? "Not installed" : rm.on ? (rmCount ? `ON · ${rmCount} mod${rmCount > 1 ? "s" : ""}` : "ON · none picked") : "OFF",
           () => {
+            if (rhGen()) return [rhNote()];
             if (!haveRm) return [el("div", {
               html: `⚠ <code>ComfyUI-MiniMaxH3Mod</code> is not installed — RefMod unavailable. Run <b>install_requirements.bat</b>, or clone <a href="${REFMOD_REPO}" target="_blank" style="color:${BRAND}">the repo</a> into custom_nodes and restart.`,
               style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } })];
@@ -5002,9 +5026,9 @@ export function renderMinimaxH3(container: HTMLElement) {
     leftPanel.appendChild(
       accordion("blockCache", "Block Cache", blockCacheSummary(), () => [
         col([select(BLOCK_CACHES.map((b) => {
-          const reason = blockCacheBlockedReason(state, b.key);
+          const reason = rhGen() && b.key === "fbcache" ? RH_NO : blockCacheBlockedReason(state, b.key);
           return { value: b.key, label: reason ? `${b.label} — ${reason}` : b.label, disabled: !!reason };
-        }), state.blockCache, (v) => { state.blockCache = v; persist(); renderLeft(); })]),
+        }), cacheNow(), (v) => { state.blockCache = v; persist(); renderLeft(); })]),
         ...blockCacheSettings(),
       ])
     );
@@ -5052,7 +5076,7 @@ export function renderMinimaxH3(container: HTMLElement) {
               (v) => { state.deblurStrength = v; persist(); renderLeft(); }
             )),
           ]),
-          col([label("Upscale"), select(UPSCALE_MODES.map((m) => ({ value: m.key, label: m.label })), state.upscaleMode, (v) => { state.upscaleMode = v; persist(); renderLeft(); })]),
+          col([label("Upscale"), select(UPSCALE_MODES.map((m) => { const why = rhGen() && m.key === "recavsr" ? RH_NO : ""; return { value: m.key, disabled: !!why, label: why ? `${m.label} — ${why}` : m.label }; }), upNow(), (v) => { state.upscaleMode = v; persist(); renderLeft(); })]),
           ...(state.upscaleMode === "rtx"
             ? [
                 col([label("Quality"), select(["LOW", "MEDIUM", "HIGH", "ULTRA"].map((q) => ({ value: q, label: q })), state.rtxQuality || "ULTRA", (v) => { state.rtxQuality = v; persist(); })]),
@@ -5100,7 +5124,7 @@ export function renderMinimaxH3(container: HTMLElement) {
               ]
             : []),
           // ReCaVSR / RelayVSR — all their options (the model files are in Settings → UpScale Model)
-          ...((state.upscaleMode === "recavsr" || state.upscaleMode === "relayvsr")
+          ...((upNow() === "recavsr" || state.upscaleMode === "relayvsr")
             ? [col(vsrOptionRows(state.upscaleMode))]
             : []),
           // SPEC_MINIMAX_H3_INLINE_POSTPROCESS_META.md §6 — only meaningful once deblur or
@@ -5114,12 +5138,12 @@ export function renderMinimaxH3(container: HTMLElement) {
     );
 
     leftPanel.appendChild(
-      accordion("continuity", "Continuity", contModes.find((m) => m.key === state.continuityMode)?.label || "None", () => [
+      accordion("continuity", "Continuity", contModes.find((m) => m.key === contNow())?.label || "None", () => [
         col([
-          labelHelp("Continuity between clips", [(contModes.find((m) => m.key === state.continuityMode) || ({} as any)).hint || "", "One prompt renders one clip. To make a longer piece that holds together, split the brief into shots — each shot becomes a clip and continuity carries the look forward."].filter(Boolean).join("\n\n")),
-          select(contModes.map((m) => ({ value: m.key, disabled: m.disabled, label: m.disabled ? `${m.label} — ${m.reason}` : m.label })), state.continuityMode, (v) => { state.continuityMode = v; persist(); renderLeft(); }),
+          labelHelp("Continuity between clips", [(contModes.find((m) => m.key === contNow()) || ({} as any)).hint || "", "One prompt renders one clip. To make a longer piece that holds together, split the brief into shots — each shot becomes a clip and continuity carries the look forward."].filter(Boolean).join("\n\n")),
+          select(contModes.map((m) => { const why = rhGen() && m.key === "onetake" ? RH_NO : m.disabled ? m.reason : ""; return { value: m.key, disabled: !!why, label: why ? `${m.label} — ${why}` : m.label }; }), contNow(), (v) => { state.continuityMode = v; persist(); renderLeft(); }),
         ]),
-        ...(state.continuityMode === "onetake"
+        ...(contNow() === "onetake"
           ? (() => {
               const onetakeAvailable = !!ctx.availability?.TJ_H3_LatentContinuation;
               return [
@@ -5158,7 +5182,7 @@ export function renderMinimaxH3(container: HTMLElement) {
 
     // Audio Lock — H3는 레퍼런스 오디오를 참고만 하고 새로 만들기 때문에, 립싱크나
     // 음악 영상처럼 원본 오디오를 그대로 유지해야 할 때 이 락이 필요하다.
-    leftPanel.appendChild(accordion("audioLock", "Audio Lock", state.audioLock ? "ON" : "Off", () => audioLockControls()));
+    leftPanel.appendChild(accordion("audioLock", "Audio Lock", rhGen() ? RH_NO : state.audioLock ? "ON" : "Off", () => (rhGen() ? [rhNote()] : audioLockControls())));
 
     // Sampling — sampler/scheduler/denoise + sigma shift, moved from Settings so they sit next
     // to Steps/Turbo as per-run controls instead of fixed config.
@@ -5457,6 +5481,13 @@ export function renderMinimaxH3(container: HTMLElement) {
       { value: "rtx", label: "RTX VSR(TJ)" },
       { value: "model", label: "Model" },
     ];
+    const localDot = (node: HTMLElement) => {
+      if (rhOn("minimax_h3")) {
+        node.title = "Local Backend";
+        node.appendChild(el("span", { style: { display: "inline-block", width: "0.6em", height: "0.6em", marginLeft: "8px", borderRadius: "50%", background: "#9be15d" } }));
+      }
+      return node;
+    };
     leftPanel.appendChild(accordion("ppUpscale", "C. Upscale",
       state.ppUpscaleOn ? ((state.upscaleMode && state.upscaleMode !== "none" ? state.upscaleMode : "flashvsr")
         + (state.ppUpscale2On && state.upscaleMode !== "rtx" ? " → rtx" : "")) : "OFF", () => {
@@ -5516,7 +5547,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           kids.push(col([label("Upscaler"),
             el("div", { style: { display: "flex", border: `1px solid ${C.border}`, borderRadius: "6px", overflow: "hidden" } },
               [half("H3 Latent Upscaler", !tiled, "A : 기존 방식 : H3 Latent Up Scaler", "h3"),
-               half("H3 Latent Upscale Tiled (TJ)", tiled, "B : 신규 추가 : H3 Latent Upscale Tiled (TJ)", "tiled")])]));
+               localDot(half("H3 Latent Upscale Tiled (TJ)", tiled, "B : 신규 추가 : H3 Latent Upscale Tiled (TJ)", "tiled"))])]));
           if (tiled) kids.push(col([label("Latent upscale"), select([
             { value: "neural", label: "Neural (trained upscaler)" },
             { value: "bicubic", label: "Bicubic (plain interpolation)" },
@@ -6711,6 +6742,10 @@ export function renderMinimaxH3(container: HTMLElement) {
       // resume.runState may be missing on progress saved before this snapshot field existed —
       // fall back to the live panel rather than crash the reconnect.
       const rs: MinimaxState = resume?.runState ? resume.runState : JSON.parse(JSON.stringify(state));
+      if (!resume && (useRh || isCloud())) {
+        const off = rhStrip(rs, activePrompts(rs).length);
+        if (off.length) showPopup(`RunningHub에서 사용할 수 없어 빼고 생성합니다: ${off.join(", ")}`, false);
+      }
       const plan = clipPlan(rs);
       const active = activePrompts(rs);
       if (!active.length) throw new Error("No prompts are switched on.");

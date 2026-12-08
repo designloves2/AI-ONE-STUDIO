@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { load, save, dir } from './store.mjs';
-import { createRunningHub } from './runninghub.mjs';
+import { createRunningHub, KNOWN_NAMES } from './runninghub.mjs';
 import { h3Route } from './h3.mjs';
 import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward } from './local.mjs';
 import { musicRoute } from './music.mjs';
@@ -88,7 +88,7 @@ const BROKEN = ['MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors', 'MiniMax
 const base = (v) => path.posix.basename(String(v ?? '').split(path.win32.sep).join('/'));
 /** why this graph must not be sent: a model that was not chosen, or one RunningHub does not have. Nothing is swapped. */
 export function modelProblem(graph) {
-  const known = new Set([...Object.values(catalog.lists).flat(), ...Object.values(typedNames()).flat(), ...Object.values(foundNames()).flat()].map(base));
+  const known = new Set([...Object.values(catalog.lists).flat(), ...Object.values(typedNames()).flat(), ...Object.values(foundNames()).flat(), ...Object.keys(KNOWN_NAMES)].map(base));
   for (const node of Object.values(graph)) {
     for (const [key, value] of Object.entries(node?.inputs ?? {})) {
       if (!(MODEL_INPUT.test(key) || (node.class_type === 'ModelPatchLoader' && key === 'name')) || Array.isArray(value)) continue;
@@ -135,10 +135,10 @@ export function acceptSocket(req, socket) {
   socket.on('close', drop);
 }
 
-function client() {
+function client(instanceType = '') {
   const c = load('runninghub');
   return createRunningHub({
-    apiKey: c.apiKey, workflowId: c.workflowId, instanceType: c.instanceType, outputDir: rootOf('output'),
+    apiKey: c.apiKey, workflowId: c.workflowId, instanceType, outputDir: rootOf('output'),
     ...(process.env.AOS_RUNNINGHUB_URL ? { host: process.env.AOS_RUNNINGHUB_URL } : {}),
     // a file the asset library copied sits in the local ComfyUI's input folder
     readInput: async (name) => {
@@ -171,7 +171,7 @@ async function runJob(job) {
       for (const [node, output] of Object.entries(outputs)) emit(job.clientId, 'executed', { prompt_id: job.id, node, output });
       return done('execution_success');
     }
-    const rh = client();
+    const rh = client(job.instanceType);   // 48GB only when H3 asked for it
     const graph = await expandAssets(job.graph, rootOf('input'));
     let task;
     for (;;) {
@@ -180,17 +180,25 @@ async function runJob(job) {
       catch (e) { if (e.code !== 421) throw e; job.state = 'SLOTS'; await sleep(10_000); }   // every task slot is busy: wait, then try again
     }
     job.taskId = task.taskId;
-    let failures = 0;
+    let asked;
+    const cancel = () => (asked ??= rh.cancel(task.taskId).catch((e) => ({ ok: false, error: e.message })).then((c) => {
+      console.log(`[runninghub] task ${task.taskId} cancel:`, c.ok ? 'accepted' : c.error);
+      return c.ok || /NOT_FOUND/.test(String(c.error)) ? '' : c.error || '응답 없음';
+    }));
+    job.send = cancel;   // Stop cancels at once
+    const stop = async () => {
+      const refused = await cancel();
+      if (refused) throw new Error(`RunningHub 취소 실패: ${refused}\n작업이 계속 돌면 과금됩니다. 작업 번호 ${task.taskId}`);
+      return done('execution_interrupted');
+    };
+    let failures = 0, gone = 0;
     for (;;) {
-      if (job.cancelled) {
-        const c = await rh.cancel(task.taskId).catch((e) => ({ ok: false, error: e.message }));
-        console.log(`[runninghub] task ${task.taskId} cancel:`, c.ok ? 'accepted' : c.error);
-        return done('execution_interrupted');
-      }
+      if (job.cancelled) return await stop();
       await sleep(5000);
       let r;
       try { r = await rh.poll(task); failures = 0; }
-      catch (e) { if (++failures < 5) continue; throw e; }   // the task is paid for: do not drop it on one bad answer
+      catch (e) { if (++failures < 6) continue; await cancel(); throw e; }   // giving up: it must not run on and be charged
+      if (r.code === 807 && ++gone > 2) throw new Error('RunningHub에서 취소됐거나 만료된 작업입니다');
       if (r.state === 'RUNNING') job.started ??= Date.now();
       job.state = r.state;
       if (r.state === 'FAILED') throw new Error(r.error || 'the RunningHub task failed');
@@ -359,7 +367,7 @@ export async function comfyRoute(req, res) {
         const c = load('runninghub');
         if (!c.apiKey || !c.workflowId) return send(400, { error: { message: 'Set the RunningHub API key and workflow ID first.' } }), true;
       }
-      const job = { id: crypto.randomUUID(), number: ++counter, clientId: b.client_id ?? '', graph: b.prompt, local: !!why };
+      const job = { id: crypto.randomUUID(), number: ++counter, clientId: b.client_id ?? '', graph: b.prompt, local: !!why, instanceType: b.instanceType === 'plus' ? 'plus' : '' };
       jobs.set(job.id, job);
       if (jobs.size > 200) jobs.delete(jobs.keys().next().value);
       send(200, { prompt_id: job.id, number: job.number, node_errors: {} });
@@ -370,7 +378,7 @@ export async function comfyRoute(req, res) {
     if (p === '/interrupt' && post) {
       const b = await jsonBody(req);
       const job = b.prompt_id ? jobs.get(b.prompt_id) : active().at(-1);   // only the one task the user stopped
-      if (job) job.cancelled = true;
+      if (job) { job.cancelled = true; job.send?.(); }
       return send(200, {}), true;
     }
     if (p === '/history' || p.startsWith('/history/')) {
@@ -408,12 +416,12 @@ export async function comfyRoute(req, res) {
       if (post) {
         if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')) return send(403, { error: 'Only on the computer that runs the server (open it as localhost).' }), true;
         const b = await jsonBody(req);
-        const patch = Object.fromEntries(['workflowId', 'instanceType'].filter((k) => k in b).map((k) => [k, String(b[k]).trim()]));
+        const patch = Object.fromEntries(['workflowId'].filter((k) => k in b).map((k) => [k, String(b[k]).trim()]));
         if (String(b.apiKey ?? '').trim()) patch.apiKey = String(b.apiKey).trim();
         save('runninghub', patch);
       }
       const c = load('runninghub');
-      return send(200, { hasKey: !!c.apiKey, workflowId: c.workflowId ?? '', instanceType: c.instanceType ?? '' }), true;
+      return send(200, { hasKey: !!c.apiKey, workflowId: c.workflowId ?? '' }), true;
     }
     if (p === '/tj_studio_one/runninghub/check' && post) return send(200, { local: localReason((await jsonBody(req)).graph ?? {}) }), true;
     const [, prefix, name, action] = p.split('/');

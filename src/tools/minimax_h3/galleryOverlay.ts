@@ -2,6 +2,9 @@
 // 결과가 비디오라서 공용 shared/gallery.ts(정적 이미지 그리드)로는 부족한 기능들 —
 // 썸네일 지연로딩, 호버 미리재생, 더블클릭 풀스크린, 프롬프트 표시/Reuse/Copy, 삭제,
 // 스티치 — 을 전부 이 도구 전용 오버레이로 이식했다.
+import { rhOn, type RhJob } from "../../shared/rhScreen";
+import { isCloud } from "../../shared/cloudMode";
+import { interrupt } from "./api";
 import { downloadVideo, attachMediaContextMenu } from "../../shared/imageDownload";
 import type { MinimaxState } from "./core";
 import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, computeRtxTarget, framesToSeconds, composeStitchedPrompt } from "./core";
@@ -560,7 +563,8 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     const track = el("div", { class: "flex-1 rounded-full overflow-hidden", style: { height: "6px", background: C.bg2 } });
     const fill = el("div", { class: "h-full rounded-full", style: { width: "0%", background: BRAND, transition: "width 0.15s" } });
     track.appendChild(fill);
-    bar.append(label, track);
+    const stop = el("button", { type: "button", text: "■ RunningHub 정지", style: { display: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "3px 10px", borderRadius: "6px", border: "none", background: "#c0392b", color: "#fff" } }) as HTMLButtonElement;
+    bar.append(label, track, stop);
     // Post-process runs client-side: the ComfyUI job survives a reload but the result's
     // metadata + cleanup do not, and a chunked job's remaining chunks are never queued.
     // iOS Safari reloads a backgrounded tab within ~30-60s, so this warning matters most there.
@@ -571,6 +575,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     wrap.append(bar, warn);
     return {
       wrap,
+      stop,
       start(msg: string) { wrap.style.display = "flex"; label.textContent = msg; fill.style.width = "0%"; },
       progress(v: number, m: number) { label.textContent = m ? `${Math.round((v / m) * 100)}%` : "working…"; fill.style.width = m ? `${Math.min(100, (v / m) * 100)}%` : "0%"; },
       // Overall progress across a chunked job (§16): chunk index plus how far the current
@@ -662,6 +667,16 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       // Chunk sizing. If video_info can't be read (ffprobe missing, odd container), fall back
       // to a single whole-file job rather than failing outright — that's exactly the old
       // behavior, so short clips are unaffected either way.
+      const useRh = rhOn("minimax_h3");   // every chunk goes the same way
+      // this run's own Stop: it never cancels the screen's main generation
+      const rhJob: RhJob = { cancelled: false, onStart: () => { readout.stop.style.display = ""; } };
+      let cloudId = "";
+      const watch = (pid: string) => { cloudId = pid; if (isCloud()) readout.stop.style.display = ""; };
+      readout.stop.onclick = () => {
+        rhJob.cancelled = true;
+        rhJob.send?.();
+        if (isCloud() && cloudId) void interrupt(cloudId);
+      };
       let chunkFrames = 0, totalFrames = 0;
       try {
         const info = await getVideoInfo(copied, "", "input");
@@ -684,12 +699,14 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
         readout.start(`${label}…`);
         const cap = copied;
         const res = await queuePrompt(graph, {
+          rh: useRh,
+          own: rhJob,
           onProgress: (val, max) => {
             readout.chunkStep(0, 1, val, max);
             ctx.reportGalleryJob?.(label, max ? (val / max) * 100 : null);
           },
           onPoll: () => readout.note(`${label} · still working (connection quiet)…`),
-          onQueued: (pid) => savePostJob({ promptId: pid, saveNode, source: v.filename, sourceMeta: (v as any).meta ?? null, label, outFolder, copied: cap, savedAt: Date.now(), postInfo }),
+          onQueued: (pid) => watch(pid) ?? savePostJob({ promptId: pid, saveNode, source: v.filename, sourceMeta: (v as any).meta ?? null, label, outFolder, copied: cap, savedAt: Date.now(), postInfo }),
         });
         outFile = await finishPost(res, saveNode, v.filename, (v as any).meta, label, outFolder, postInfo);
       } else {
@@ -702,8 +719,12 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
           const skip = i * chunkFrames;
           const cap = Math.min(chunkFrames, totalFrames - skip);
           const { graph, saveNode } = buildFn(copied, `${stem}_c${String(i).padStart(3, "0")}`, { folder: chunkSub, skipFirstFrames: skip, frameLoadCap: cap, saveSuffix: "" });
+          if (rhJob.cancelled) throw new Error("cancelled");   // Stop also ends the remaining chunks
           readout.start(`${label} — preparing chunk ${i + 1}/${chunkCount}…`);
           const res = await queuePrompt(graph, {
+            rh: useRh,
+            own: rhJob,
+            onQueued: watch,
             onProgress: (val, max) => {
               readout.chunkStep(i, chunkCount, val, max);
               const within = max ? val / max : 0;
@@ -741,6 +762,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       // the source copy that only ever existed to feed VHS_LoadVideo.
       for (const f of chunkFiles) await deleteVideo(f.filename, f.subfolder).catch(() => {});
       if (copied) discardInputCopy(copied);
+      readout.stop.style.display = "none";
       clearPostJob(); // this run is settled (ok or failed) — nothing to resume
       keepTabAlive(false);
       postRunning = false;

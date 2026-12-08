@@ -38,7 +38,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
-import { mountRhSwitch } from "../../shared/rhScreen";
+import { mountRhSwitch, rhOn } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 
@@ -853,7 +853,8 @@ export function renderQwen21(root: HTMLElement) {
       // 📁 Folder Sequence: every image of a folder goes into Image 1 in turn, prompt fixed, own size.
       // The image is already uploaded to input/tj_folder_seq/ by the shared module and deleted after the run, so
       // Image 1 (and its annotation) is put back to what it was afterwards.
-      mountFolderSequence(leftScroll, state, { persist, isBusy: () => samplingActive, runOne: async (image: string, { baseName, width, height, target }: any) => {
+      mountFolderSequence(leftScroll, state, { persist, isBusy: () => samplingActive, runOne: async (image: string, { index, baseName, width, height, target }: any) => {
+        if (index === 0) seqRh = rhOn("qwen21");   // one backend for the whole sequence
         const keep = { img: state.editImage1, annot: state.editAnnotImage, strokes: state.editAnnotStrokes, size: state.editSizeSource };
         state.editImage1 = image; state.editAnnotImage = null; state.editAnnotStrokes = []; state.editSizeSource = "img1";
         (state as any)._seqName = baseName.replace(/[\/:*?"<>|]/g, "_");
@@ -1127,6 +1128,7 @@ export function renderQwen21(root: HTMLElement) {
   // Auto Enhance is skipped (the prompt stays fixed), errors are handed back (seqErr; the web shows them in the
   // status line instead of alert) and the result is saved under the image's own file name (state._seqName).
   let seqRun = false, seqErr: string | null = null, seqOk = false;
+  let seqRh: boolean | undefined;
   async function generate() {
     if (samplingActive) return;
     if (!state.model || state.model === "none") { warnTag.textContent = "⚙ Set Model / Text Encoder / VAE in Settings"; return; }
@@ -1208,6 +1210,7 @@ export function renderQwen21(root: HTMLElement) {
       try { graph = state.mode === "pose" ? await preparePoseGraph() : buildGraph(state); } finally { _turbo?.(); }
       await addLivePreview(graph, "qwen21", comfyApi);
       const result = await queuePrompt(graph, {
+        rh: seqRun ? seqRh : undefined,
         onProgress: (v, m) => {
           statusText.textContent = `Sampling ${v}/${m}`;
           progressInner.style.width = `${Math.round((v / m) * 100)}%`;

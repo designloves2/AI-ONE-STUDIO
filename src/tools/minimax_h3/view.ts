@@ -179,7 +179,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (det.open && !bodyWrap.childNodes.length) bodyWrap.append(...bodyThunk().filter((b): b is Node => !!b));
     });
     // only this computer has these nodes: with them on, the job runs locally even when RunningHub is selected
-    if ((isCloud() || rhOn()) && (key === "audioLock" || key === "refmod")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
+    if ((isCloud() || rhOn()) && (key === "audioLock" || key === "refmod" || key === "ppGrain")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
     det.append(sum, bodyWrap);
     return panel([det]);
   }
@@ -4332,6 +4332,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         ? 'Reference to Image is set to the Asset Library but no asset / project is picked \u2014 pick one in the Reference Images box (or turn off "Warn if no reference image" to run without one).'
         : 'Reference to Image needs at least one reference image \u2014 add a picture in the Reference Images box first (or turn off "Warn if no reference image" to run without one).', true); return;
     }
+    const useRh = rhOn("minimax_h3");
     running = true; stopRequested = false;
     genBtn.disabled = true;
     const genLabel = genBtn.textContent;
@@ -4389,6 +4390,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           });
         }
         res = await queuePrompt(built.graph, {
+          rh: useRh,
           samplerNode: built.sampler,
           onProgress: (v: number, m: number) => {
             placeholder.style.display = "none";
@@ -5950,6 +5952,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     if (!state.ppSource) { showPopup("Pick a source clip first.", true); return; }
     const stepFlags: (keyof MinimaxState)[] = ["ppDeblurOn", "ppDenoiseOn", "ppUpscaleOn", "ppSkinRetouchOn", "ppGrainOn", "ppInterpolateOn", "ppResizeOn"];
     if (!stepFlags.some((k) => (state as any)[k])) { showPopup("Enable at least one effect (A-G) first.", true); return; }
+    const useRh = rhOn("minimax_h3");   // fixed for this run
     let prog: ReturnType<typeof ppProgress> | null = null;
     ppBusyOn({ full, source: state.ppSource });
     setStatus("Postprocess running…");
@@ -6091,6 +6094,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       const res = await queuePrompt(built.graph, {
         onProgress: prog.onProgress,
         local: !!(state.ppUpscaleOn && (ppMethod === "ltx" || ppMethod === "h3lat")),
+        rh: useRh,
         // what a reload needs to reattach to this run and finish it (state is saved with the page)
         onQueued: (pid: string) => { state._ppRelay = { ...info, promptId: pid, startedAt: Date.now() }; persist(); },
       });
@@ -6656,6 +6660,7 @@ export function renderMinimaxH3(container: HTMLElement) {
 
   async function runGenerate(resume?: RunProgress) {
     if (running) return;
+    const useRh = rhOn("minimax_h3");   // every clip of this run goes the same way
     running = true;
     stopRequested = false;
     genBtn.disabled = true;
@@ -6826,6 +6831,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         let res;
         try {
           res = cloudJobs ? await cloudJobs[pos].catch(async (e) => { for (const id of cloudIds) await interrupt(id); throw e; }) : await queuePrompt(built.graph, {
+            rh: useRh,
             onProgress: onClipProgress,
             samplerNode: progressNodes,
             existingPromptId: reattachId,

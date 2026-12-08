@@ -3,6 +3,21 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.38.2] — 2026-12-08
+
+### Added
+- RunningHub: "GPU 24GB / 48GB" list beside the H3 backend line (default 24GB). Every other screen always runs on 24GB; the Standard / Plus setting is gone.
+- RunningHub: a task left running after a reload or a closed window is offered at the bottom right (receive / cancel).
+- RunningHub: stop button in the gallery's post-processing (it does not cancel the main generation).
+
+### Fixed
+- RunningHub: Stop cancels the task at once; a refused cancel is shown with the task number; giving up after repeated errors cancels too; a task cancelled elsewhere ends instead of waiting for ever.
+- RunningHub: moving to another screen no longer changes where the rest of a running job goes, and the "this run is local" note ends with the job.
+- RunningHub: FirstBlockCache and H3 Sparse Attention are local-only; missing green dots added; Z-Image's VAE file name is translated when sent.
+- Sampler lists are read in ComfyUI's new list format too (MusicMaker's ACE-Step sampler list).
+
+Node v1.76.3, ledger row 140. Needs node pack v1.76.3 (and a ComfyUI restart). **Not checked on the real RunningHub**: this release was tested with fake RunningHub replies only.
+
 ## [0.38.1] — 2026-12-08
 
 ### Fixed

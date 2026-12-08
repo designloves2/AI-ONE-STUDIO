@@ -13,7 +13,7 @@ const LOCAL_ONLY = new Set(["Local GGUF", "ComfyUI Native", "Native (ComfyUI CLI
 // something already switched on stays usable so it can be switched off, and Generate says which one that is.
 export const RH_NO = "RunningHub에서는 사용할 수 없습니다";
 const NO_TOOLS = /^#?(ltx25|itda)/;
-const H3_OPTIONS = /^(SLA Turbo|Turbo LoRA \(larryvrh\)|CK-Attention|SolAttn|H3 SLA|FirstBlockCache|H3 Memory Opt)/;
+const H3_OPTIONS = /^(SLA Turbo|Turbo LoRA \(larryvrh\)|CK-Attention|SolAttn|H3 SLA|H3 Memory Opt(?! \+ Sparse))/;
 const H3_BUTTONS = /^(Face Refine MMH3|Character Sheet)$/;
 // the asset library is the local ComfyUI's: usable only when that is here
 const H3_ASSETS = /^(Asset|Asset Library)$/;

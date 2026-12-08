@@ -51,6 +51,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-08 · v0.37.1 · 릴리즈 커밋 · v0.37.1** — RunningHub에서 RTX VSR 잠금 해제. 맥 영향: 확인(원격 접속이면 Windows 서버를 새 버전으로)
 - **2026-12-08 · v0.38.0 · 릴리즈 커밋 · v0.38.0** — RunningHub 모드에서 에셋 참조 + 로컬 전용 작업은 서버 PC의 ComfyUI에서 실행(`server-lib/cloud/local.mjs`). 맥 영향: 확인(원격 접속이면 Windows 서버를 새 버전으로)
 - **2026-12-08 · v0.38.1 · 릴리즈 커밋 · v0.38.1** — 생성 버튼 위 화면별 백엔드 스위치. 맥 영향: 확인(원격 접속이면 Windows 서버를 새 버전으로)
+- **2026-12-08 · v0.38.2 · 릴리즈 커밋 · v0.38.2** — RunningHub 취소·GPU 선택·버그 수정(`server-lib/cloud` 포함). 맥 영향: 확인(원격 접속이면 Windows 서버를 새 버전으로, 원노드 v1.76.3)
 - **2026-12-08 · v0.37.0 · 릴리즈 커밋 · v0.37.0** — RunningHub 영상 후처리·Split Sigma, H3 Image 16MP, Qwen 2.1 수정. 맥 영향: 확인(원격 접속이면 Windows 서버를 새 버전으로)
 - **2026-12-05 · v0.30.0 · 릴리즈 커밋 · v0.30.0** — 이미지 도구 8개 Camera Control(웹 화면) + 서버 경로 목록 `comfy_paths.json`에 `/tj/camera` 추가(ComfyUI-TJ_NODE v2.32.0+). 맥 영향: **없음**(원격 접속이면 Windows 서버가 새 버전이어야 함, 맥 앱 코드 변경 없음).
 - **2026-12-04 · feat(h3-image-headless) · 태그 없음** — Hermes용 MiniMax 이미지 CLI 폴더 추가(웹앱 변경 없음). 맥 영향: **없음**(맥 앱과 무관).

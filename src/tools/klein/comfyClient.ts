@@ -1,6 +1,6 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
-import { rhMaybe } from "../../shared/rhScreen";
+import { rhMaybe, rhDone } from "../../shared/rhScreen";
 // comfyClient.ts — ComfyUI 웹소켓 큐잉/이벤트 클라이언트 (Flux2 Klein).
 // Krea2/H3와 동일 패턴 — clientId는 탭/페이지 로드마다 새로 발급 (localStorage에 영구 저장하면
 // 유령 소켓이 progress/executed 이벤트를 가로채는 문제가 있었음, 이 세션에서 실제로 겪은 버그).
@@ -68,7 +68,7 @@ export interface QueueResult {
   byNode: Record<string, any>;
 }
 
-export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean }): Promise<QueueResult> {
+export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean; rh?: boolean }): Promise<QueueResult> {
   const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
     let promptId: string | null = null;
@@ -133,5 +133,5 @@ export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgres
     }
   });
   // the switch above Generate: RunningHub, or this computer when only it can run the graph
-  return opts?.local ? here() : rhMaybe(promptGraph).then((r) => r ?? here());
+  return opts?.local ? here() : rhMaybe(promptGraph, "klein", opts?.rh).then((r) => r ?? here().finally(() => rhDone("klein")));
 }

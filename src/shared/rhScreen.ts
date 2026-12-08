@@ -9,7 +9,9 @@ declare global { interface WindowEventMap { "tj-rh-changed": Event } }
 const BASE = "/tj_studio_one/runninghub/";
 const SCREENS = /^(krea2|zimage|klein|qwen21|qwen2511|sdxl|anima|moss|music|minimax_h3)/;
 const screenKey = () => location.hash.replace(/^#\/?/, "").match(SCREENS)?.[1] ?? "";
-export const rhOn = () => !isCloud() && !!screenKey() && localStorage.getItem("tj_rh_" + screenKey()) === "1";
+/** is the switch of `screen` on? A job reads it once, when it starts, with its own screen's key: moving to another screen
+ *  while it runs must not change where the rest of it goes. */
+export const rhOn = (screen = screenKey()) => !isCloud() && !!screen && localStorage.getItem("tj_rh_" + screen) === "1";
 
 const call = async (path: string, body?: unknown): Promise<any> => {
   const r = await fetch(BASE + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
@@ -18,14 +20,17 @@ const call = async (path: string, body?: unknown): Promise<any> => {
 export const rhConfig = () => call("config").catch(() => ({}));
 
 // ── running tasks of this page ─────────────────────────────────────────────
-const running = new Set<{ cancelled: boolean }>();
-export const rhActive = () => running.size > 0;
+/** a job with its own Stop (the gallery's post-processing): the screen's Stop leaves it alone */
+export interface RhJob { cancelled: boolean; send?: () => void; onStart?: () => void }
+const running = new Set<RhJob & { screen: string; own: boolean }>();
+const here = () => [...running].filter((j) => j.screen === screenKey() && !j.own);
+export const rhActive = () => here().length > 0;
 
-// Stop: the screens call ComfyUI's /interrupt; while a RunningHub task of this page runs, that means this task
+// Stop: the screens call ComfyUI's /interrupt; while a RunningHub task of the shown screen runs, that means this task
 const realFetch = window.fetch.bind(window);
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-  if (running.size && init?.method === "POST" && /\/interrupt$/.test(String(input instanceof Request ? input.url : input))) {
-    running.forEach((j) => { j.cancelled = true; });
+  if (rhActive() && init?.method === "POST" && /\/interrupt$/.test(String(input instanceof Request ? input.url : input))) {
+    here().forEach((j) => { j.cancelled = true; j.send?.(); });   // cancel at once: a task that runs on is charged
     return Promise.resolve(new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
   }
   return realFetch(input, init);
@@ -43,13 +48,101 @@ function say(text: string) {
   banner.style.display = text ? "block" : "none";
 }
 
+/** H3's own GPU pick: "" = 24GB (default), "plus" = 48GB. No other screen can ask for 48GB. */
+export const rhGpu = () => (localStorage.getItem("tj_rh_h3_gpu") === "plus" ? "plus" : "");
+
+// ── tasks that may still be running (and charging): Stop, page reload, lost connection ──
+const PENDING = "tj_rh_pending";   // taskId -> { ids, prefixes, at, beat }; beat 0 or old = no page is watching it
+const pending = (): Record<string, any> => { try { return JSON.parse(localStorage.getItem(PENDING) || "{}"); } catch { return {}; } };
+function keep(taskId: string, patch: any) {
+  const all = pending();
+  if (patch === null) delete all[taskId];
+  else if (patch.ids || all[taskId]) all[taskId] = { ...all[taskId], ...patch };
+  localStorage.setItem(PENDING, JSON.stringify(all));
+}
+const mine = new Set<string>();   // watched by this page
+window.addEventListener("pagehide", () => mine.forEach((id) => keep(id, { beat: 0 })));
+
+type CardButton = [string, (node: HTMLElement, label: HTMLElement, line: HTMLElement) => void];
+function card(text: string, buttons: CardButton[], key = "") {
+  let box = document.getElementById("tj-rh-corner");
+  if (!box) {
+    box = Object.assign(document.createElement("div"), { id: "tj-rh-corner" });
+    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:100002;display:flex;flex-direction:column;gap:6px;max-width:380px;font-size:12px";
+    document.body.appendChild(box);
+  }
+  const node = document.createElement("div");
+  if (key) { box.querySelector(`[data-key="${key}"]`)?.remove(); node.dataset.key = key; }   // a retried cancel shows once
+  node.style.cssText = "background:#2a1c05;color:#fff;border:1px solid #c96a00;border-radius:8px;padding:10px";
+  const label = Object.assign(document.createElement("div"), { textContent: text });
+  label.style.cssText = "margin-bottom:6px;white-space:pre-line";
+  const line = document.createElement("div");
+  line.style.cssText = "display:flex;gap:6px;justify-content:flex-end";
+  for (const [name, fn] of buttons) {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: name, onclick: () => fn(node, label, line) });
+    b.style.cssText = "cursor:pointer;font-size:11px;padding:4px 10px";
+    line.appendChild(b);
+  }
+  node.append(label, line);
+  box.appendChild(node);
+}
+
+const cancelling = new Map<string, Promise<boolean>>();
+/** One cancel per task. A refusal is shown on screen and the task stays listed, so it can be cancelled again. */
+function cancelTask(taskId: string): Promise<boolean> {
+  if (!cancelling.has(taskId)) cancelling.set(taskId, (async () => {
+    const r = await call("cancel", { taskId }).catch((e) => ({ ok: false, error: e.message }));
+    if (r.ok || /NOT_FOUND/.test(String(r.error))) { keep(taskId, null); return true; }
+    mine.delete(taskId);
+    keep(taskId, { beat: 0 });
+    card(`RunningHub 취소 실패: ${r.error || "응답 없음"}\n작업이 계속 돌면 과금됩니다. 작업 번호 ${taskId}`, [["닫기", (n) => n.remove()]], taskId);
+    cancelling.delete(taskId);
+    return false;
+  })());
+  return cancelling.get(taskId)!;
+}
+
+/** Poll an unwatched task until it ends; the node saves its files into the normal output folders. */
+async function collect(taskId: string, info: any, label: HTMLElement) {
+  mine.add(taskId);
+  let errors = 0, gone = 0;
+  while (mine.has(taskId) && pending()[taskId]) {
+    keep(taskId, { beat: Date.now() });
+    const r = await call("poll", { taskId, ids: info.ids, prefixes: info.prefixes }).catch((e) => ({ ok: false, error: e.message }));
+    if (!r.ok) { if (++errors > 5) { label.textContent = `확인 실패: ${r.error}`; keep(taskId, { beat: 0 }); break; } }
+    else if (r.state === "SUCCESS") { label.textContent = "받았습니다. 갤러리에서 확인하세요."; keep(taskId, null); break; }
+    else if (r.state === "FAILED") { label.textContent = `실패한 작업입니다: ${r.error || ""}`; keep(taskId, null); break; }
+    else if (r.code === 807 && ++gone > 2) { label.textContent = "취소됐거나 만료된 작업입니다."; keep(taskId, null); break; }
+    else label.textContent = `기다리는 중… ${r.state || ""}`;
+    await wait(5000);
+  }
+  mine.delete(taskId);
+}
+
+const offered = new Set<string>();
+function offerOrphans() {
+  for (const [taskId, info] of Object.entries(pending())) {
+    if (offered.has(taskId) || mine.has(taskId) || Date.now() - (info.beat || 0) < 90000) continue;
+    offered.add(taskId);
+    const done = (node: HTMLElement) => setTimeout(() => node.remove(), 4000);
+    card(`RunningHub에 남은 작업이 있습니다 (${new Date(info.at).toLocaleTimeString()})\n끝까지 돌면 과금됩니다.`, [
+      ["받기", async (node, label, line) => { (line.firstChild as HTMLButtonElement).disabled = true; await collect(taskId, info, label); done(node); }],
+      ["취소", async (node, label) => { mine.delete(taskId); if (await cancelTask(taskId)) label.textContent = "취소했습니다."; done(node); }],
+    ]);
+  }
+}
+setTimeout(offerOrphans, 4000);
+setInterval(offerOrphans, 30000);
+
+// same files under another name on RunningHub (the user's own renames); a name typed on the screen wins
+const KNOWN_NAMES: Record<string, string> = { "z-Image-Vae.safetensors": "ae.safetensors" };
 // local file name -> the name the same model has on RunningHub, typed by the user when a run is refused
 const ALIAS = "tj_rh_model_names";
 const aliases = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(ALIAS) || "{}"); } catch { return {}; } };
 const baseName = (v: string) => v.split("\\").join("/").split("/").pop() || v;
 
 /** window.prompt() does not exist in the desktop app, so the question is drawn here (node askName) */
-function askName(missing: string): Promise<string> {
+function askName(missing: string, off: () => boolean): Promise<string> {
   return new Promise((resolve) => {
     const box = document.createElement("div");
     box.style.cssText = "position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.92);color:#fff;font-size:13px;text-align:center;white-space:pre-line";
@@ -59,7 +152,8 @@ function askName(missing: string): Promise<string> {
     input.addEventListener("keydown", (e) => e.stopPropagation());
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px";
-    const done = (v: string) => { box.remove(); resolve(v); };
+    const done = (v: string) => { clearInterval(stopped); box.remove(); resolve(v); };
+    const stopped = setInterval(() => { if (off()) done(""); }, 300);   // Stop closes the question too
     for (const [label, fn] of [["저장하고 다시 실행", () => done(input.value.trim())], ["취소", () => done("")]] as const) {
       const b = Object.assign(document.createElement("button"), { textContent: label, onclick: fn });
       b.style.cssText = "padding:6px 14px;cursor:pointer;background:#2a2a2a;color:#fff;border:1px solid #666;border-radius:6px";
@@ -72,9 +166,9 @@ function askName(missing: string): Promise<string> {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function run(graph: any, job: { cancelled: boolean }, stopped: () => boolean): Promise<{ byNode: Record<string, any> }> {
+async function run(graph: any, job: RhJob & { screen: string }, stopped: () => boolean): Promise<{ byNode: Record<string, any> }> {
   const g = structuredClone(graph);
-  const named = aliases();
+  const named = { ...KNOWN_NAMES, ...aliases() };
   for (const n of Object.values<any>(g)) for (const [k, v] of Object.entries(n.inputs)) if (typeof v === "string" && named[baseName(v)]) n.inputs[k] = named[baseName(v)];
   // "preview only" output has no file prefix, so it is saved to its own folder to be able to fetch it
   const saves = Object.values<any>(g).some((n) => n.class_type === "SaveImage");
@@ -83,43 +177,57 @@ async function run(graph: any, job: { cancelled: boolean }, stopped: () => boole
   const clock = () => { const s = Math.round((Date.now() - t0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const off = () => job.cancelled || stopped();
   say("☁ RunningHub · 업로드 중…");
-  let task = await call("submit", { graph: g });
+  const body = { graph: g, instanceType: job.screen === "minimax_h3" ? rhGpu() : "" };   // everything but H3: 24GB
+  let task = await call("submit", body);
   while (!task.ok && String(task.error).includes("TASK_QUEUE_MAXED")) {
     if (off()) throw new Error("cancelled");
     say(`☁ RunningHub · 자리 기다리는 중 ${clock()}`);
     await wait(10000);
-    task = await call("submit", { graph: g });
+    task = await call("submit", body);
   }
   if (!task.ok) {
     const missing = String(task.error).match(/_name\d?: '([^']+\.(?:safetensors|ckpt|gguf|pt|pth))' not in|Model not found in [^:]+: ([^"\\]+?\.(?:safetensors|ckpt|gguf|pt|pth))|with filename '([^']+)' not found/)?.slice(1).find(Boolean);
-    const name = missing && !off() ? await askName(missing) : "";
-    if (!name) throw new Error(task.error || "RunningHub submit failed");
+    if (!missing || off()) throw new Error(off() ? "cancelled" : task.error || "RunningHub submit failed");
+    const name = await askName(missing, off);
+    if (!name) throw new Error("cancelled");
     localStorage.setItem(ALIAS, JSON.stringify({ ...aliases(), [baseName(missing!)]: name }));
     return run(graph, job, stopped);
   }
-  for (let errors = 0; ;) {
-    if (off()) { await call("cancel", { taskId: task.taskId }).catch(() => {}); throw new Error("cancelled"); }
-    const r = await call("poll", { taskId: task.taskId, ids: task.ids, prefixes: task.prefixes }).catch((e) => ({ ok: false, error: e.message }));
-    if (!r.ok) { if (++errors > 5) throw new Error(r.error || "RunningHub poll failed"); }
-    else if (r.state === "FAILED") throw new Error(`RunningHub: ${r.error || "task failed"}`);
-    else if (r.state === "SUCCESS") {
-      if (!Object.keys(r.byNode || {}).length) throw new Error("RunningHub finished but returned no files");
-      console.info("[RunningHub] cost:", r.cost);
-      return { byNode: r.byNode };
-    } else errors = 0;
-    say(`☁ RunningHub · ${r.state === "RUNNING" ? "생성 중입니다" : "대기 중입니다"} ${clock()}`);
-    await wait(5000);
-  }
+  const id: string = task.taskId;
+  keep(id, { ids: task.ids, prefixes: task.prefixes, at: Date.now(), beat: Date.now() });
+  mine.add(id);
+  job.send = () => { void cancelTask(id); };
+  try {
+    for (let errors = 0, gone = 0; ;) {
+      if (off()) { await cancelTask(id); throw new Error("cancelled"); }
+      keep(id, { beat: Date.now() });
+      const r = await call("poll", { taskId: id, ids: task.ids, prefixes: task.prefixes }).catch((e) => ({ ok: false, error: e.message }));
+      if (!r.ok) { if (++errors > 5) { await cancelTask(id); throw new Error(r.error || "RunningHub poll failed"); } }
+      else if (r.state === "FAILED") { keep(id, null); throw new Error(`RunningHub: ${r.error || "task failed"}`); }
+      else if (r.code === 807 && ++gone > 2) { keep(id, null); throw new Error("RunningHub에서 취소됐거나 만료된 작업입니다"); }
+      else if (r.state === "SUCCESS") {
+        keep(id, null);
+        if (!Object.keys(r.byNode || {}).length) throw new Error("RunningHub finished but returned no files");
+        console.info("[RunningHub] cost:", r.cost);
+        return { byNode: r.byNode };
+      } else errors = 0;
+      say(`☁ RunningHub · ${r.state === "RUNNING" ? "생성 중입니다" : "대기 중입니다"} ${clock()}`);
+      await wait(5000);
+    }
+  } finally { mine.delete(id); job.send = undefined; }
 }
 
-/** null = run it on the local ComfyUI (switch off, or something only this computer can run); otherwise the result. */
-export async function rhMaybe(graph: any, stopped: () => boolean = () => false): Promise<{ byNode: Record<string, any> } | null> {
-  if (!graph || !rhOn() || Object.values<any>(graph).some((n) => n.class_type === "TextGenerate")) return null;
+/** null = run it on the local ComfyUI (switch off, or something only this computer can run); otherwise the result.
+ *  Call rhDone(screen) when a local job that came back as null has finished. */
+export async function rhMaybe(graph: any, screen: string, on = rhOn(screen), stopped: () => boolean = () => false, own?: RhJob): Promise<{ byNode: Record<string, any> } | null> {
+  if (!graph || !on || Object.values<any>(graph).some((n) => n.class_type === "TextGenerate")) return null;
   const check = await call("check", { graph }).catch(() => null);
   if (!check) throw new Error("RunningHub를 쓰려면 원노드 팩 v1.76 이상이 필요합니다.");
-  paintAll(check.local || "");
+  setWhy(screen, check.local || "");
   if (check.local) return null;
-  const job = { cancelled: false };
+  // the caller's own object is used as is, so that its Stop button reaches this task
+  const job = Object.assign(own ?? { cancelled: false }, { screen, own: !!own });
+  job.onStart?.();
   running.add(job);
   try { return await run(graph, job, stopped); }
   finally { running.delete(job); if (!running.size) say(""); }
@@ -127,20 +235,34 @@ export async function rhMaybe(graph: any, stopped: () => boolean = () => false):
 
 // ── the switch ──────────────────────────────────────────────────────────────
 const lines = new Set<() => void>();
-let localWhy = "";
-function paintAll(why = "") { localWhy = why; lines.forEach((p) => p()); }
+const localWhy: Record<string, string> = {};   // per screen: why the running job went to this computer
+const paintAll = () => lines.forEach((p) => p());
+function setWhy(screen: string, why: string) { localWhy[screen] = why; paintAll(); }
+export const rhDone = (screen: string) => { if (localWhy[screen]) setWhy(screen, ""); };
 
 /** puts the switch right above the element that holds Generate */
 export function mountRhSwitch(buttonRow: HTMLElement) {
   const line = document.createElement("div");
   line.dataset.rhSwitch = "1";
-  line.style.cssText = "cursor:pointer;font-size:11px;text-align:center;padding:2px;user-select:none;width:100%;flex-shrink:0";
+  line.style.cssText = "cursor:pointer;font-size:11px;text-align:center;padding:2px;user-select:none";
   let comfy = false;   // in the server's RunningHub mode: is a local ComfyUI there at all?
+  const gpu = document.createElement("select");
+  gpu.title = "RunningHub GPU (H3 전용). 15초 2.0MP는 48GB가 필요합니다. 48GB는 포인트가 더 듭니다.";
+  gpu.style.cssText = "font-size:11px;background:#1a1a1a;color:#ddd;border:1px solid #444;border-radius:6px;flex-shrink:0";
+  gpu.append(new Option("GPU 24GB", ""), new Option("GPU 48GB", "plus"));
+  gpu.onchange = () => localStorage.setItem("tj_rh_h3_gpu", gpu.value);
+  const box = document.createElement("div");
+  box.style.cssText = "display:flex;gap:6px;width:100%;flex-shrink:0";
+  line.style.flex = "1";
+  box.append(line, gpu);
   const paint = () => {
     if (!line.isConnected && lines.has(paint) && line.dataset.mounted) { lines.delete(paint); return; }
     const on = isCloud() || rhOn();
-    line.textContent = on && localWhy && !isCloud() ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) ⇄" : on ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
-    line.title = on && !isCloud() ? localWhy : "";
+    const why = localWhy[screenKey()] || "";
+    line.textContent = on && why && !isCloud() ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) ⇄" : on ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
+    line.title = on && !isCloud() ? why : "";
+    gpu.style.display = screenKey() === "minimax_h3" && on && !why ? "" : "none";
+    gpu.value = rhGpu();
     line.style.color = on ? "#ffb347" : "#9aa0a6";
     line.style.cursor = isCloud() && !comfy ? "default" : "pointer";
   };
@@ -162,9 +284,9 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     window.dispatchEvent(new Event("tj-rh-changed"));
   };
   queueMicrotask(() => {
-    buttonRow.before(line);
+    buttonRow.before(box);
     // other rows (Turbo, Seed) are added later: stay directly above Generate
-    if (buttonRow.parentElement) new MutationObserver(() => { if (buttonRow.isConnected && line.nextSibling !== buttonRow) buttonRow.before(line); }).observe(buttonRow.parentElement, { childList: true });
+    if (buttonRow.parentElement) new MutationObserver(() => { if (buttonRow.isConnected && box.nextSibling !== buttonRow) buttonRow.before(box); }).observe(buttonRow.parentElement, { childList: true });
     line.dataset.mounted = "1";
     lines.add(paint);
     paint();
@@ -183,10 +305,7 @@ export function rhSettingsRow(style: { bg: string; border: string }): HTMLElemen
   const input = (type: string, placeholder: string) => { const i = Object.assign(document.createElement("input"), { type, placeholder, autocomplete: "off" }); i.style.cssText = field; return i; };
   const key = input("password", "API Key");
   const wf = input("text", "Workflow ID (RunningHub 워크플로 주소 끝의 숫자)");
-  const type = document.createElement("select");
-  type.style.cssText = field;
-  type.append(new Option("Standard (24GB)", ""), new Option("Plus (48GB)", "plus"));
-  const show = (c: any) => { wf.value = c.workflowId || ""; type.value = c.instanceType || ""; key.value = ""; key.placeholder = c.hasKey ? "API Key 저장됨 (바꿀 때만 입력)" : "API Key"; };
+  const show = (c: any) => { wf.value = c.workflowId || ""; key.value = ""; key.placeholder = c.hasKey ? "API Key 저장됨 (바꿀 때만 입력)" : "API Key"; };
   const save = async (patch: any) => {
     const c = await call("config", patch).catch((e) => ({ error: String(e) }));
     if (c.error) return alert(c.error);
@@ -194,12 +313,11 @@ export function rhSettingsRow(style: { bg: string; border: string }): HTMLElemen
   };
   key.onchange = () => save({ apiKey: key.value });
   wf.onchange = () => save({ workflowId: wf.value });
-  type.onchange = () => save({ instanceType: type.value });
   const head = Object.assign(document.createElement("div"), { textContent: "RunningHub 설정 (모든 화면 공통)" });
   head.style.fontWeight = "700";
   const note = Object.assign(document.createElement("div"), { textContent: "로컬 ⇄ RunningHub 전환은 생성 버튼 위 줄을 누르세요." });
   note.style.opacity = ".8";
-  box.append(head, key, wf, type, note);
+  box.append(head, key, wf, note);
   rhConfig().then(show);
   return box;
 }

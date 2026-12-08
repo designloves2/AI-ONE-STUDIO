@@ -1,6 +1,6 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
-import { rhMaybe } from "../../shared/rhScreen";
+import { rhMaybe, rhDone } from "../../shared/rhScreen";
 // comfyClient.ts — ComfyUI 웹소켓 큐잉/이벤트 클라이언트 (QWEN IMAGE 2.1). qwen2511/comfyClient.ts와
 // 100% 동일한 범용 구현 — 도구별 상태가 없으므로 그대로 복제.
 const BASE = getComfyBase();
@@ -64,7 +64,7 @@ export interface QueueResult {
   byNode: Record<string, any>;
 }
 
-export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean }): Promise<QueueResult> {
+export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean; rh?: boolean }): Promise<QueueResult> {
   const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
     let promptId: string | null = null;
@@ -140,5 +140,5 @@ export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgres
     }
   });
   // the switch above Generate: RunningHub, or this computer when only it can run the graph
-  return opts?.local ? here() : rhMaybe(promptGraph).then((r) => r ?? here());
+  return opts?.local ? here() : rhMaybe(promptGraph, "qwen21", opts?.rh).then((r) => r ?? here().finally(() => rhDone("qwen21")));
 }

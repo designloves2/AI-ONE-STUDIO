@@ -77,8 +77,17 @@ function postNodes(g) {
 }
 
 /** -> { graph (numeric ids), ids: { numeric id: caller's node id } }. Throws for nodes only a local ComfyUI has. */
+// same files under another name on RunningHub (the user's own renames); a name the user chose wins
+export const KNOWN_NAMES = { 'z-Image-Vae.safetensors': 'ae.safetensors' };
+
 export function adaptGraph(source) {
   const g = structuredClone(source);
+  for (const node of Object.values(g)) {
+    for (const [k, v] of Object.entries(node.inputs ?? {})) {
+      const known = typeof v === 'string' && KNOWN_NAMES[v.replaceAll('\\', '/').split('/').pop()];
+      if (known) node.inputs[k] = known;
+    }
+  }
   for (const [id, node] of Object.entries(g)) {
     const through = PASS_THROUGH[node.class_type];
     if (!through) continue;
@@ -111,7 +120,7 @@ export function adaptGraph(source) {
   if (Object.values(g).some((n) => Object.values(n.inputs).some((v) => typeof v === 'string' && /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step/.test(v)))) {
     throw new RunningHubError('RunningHub에서는 Acc 8Step LoRA가 실패합니다. Turbo 8step LoRA를 고르세요 (minimax_h3_fl2v_turbo_8step_v1.0_768p / ..._ref2v_...). / The Acc 8Step LoRA fails on RunningHub.');
   }
-  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|LTXDirector|LTXChunk)/.test(c)))].sort();
+  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|LTXDirector|LTXChunk|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/.test(c)))].sort();
   if (local.length) {
     throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')}`);
   }
@@ -210,7 +219,7 @@ export function createRunningHub({ apiKey, workflowId, outputDir, readInput, ins
       for (const [id, node] of Object.entries(graph)) if (SAVE_NODES.has(node.class_type)) prefixes[ids[id]] = node.inputs.filename_prefix;
       await uploadInputs(graph);
       const res = await post('/task/openapi/create', {
-        json: { apiKey, workflowId, workflow: JSON.stringify(graph), ...(instanceType ? { instanceType } : {}) },
+        json: { apiKey, workflowId, workflow: JSON.stringify(graph), ...(instanceType === 'plus' ? { instanceType } : {}) },
       });
       if (res.code !== 0) {
         // 433: the graph was refused; node_errors name the missing model files and nodes
@@ -225,6 +234,7 @@ export function createRunningHub({ apiKey, workflowId, outputDir, readInput, ins
       const task = { apiKey, taskId: String(taskId) };
       const status = await post('/task/openapi/status', { json: task, timeout: 60_000 });
       const state = status.code === 0 ? status.data : 'WAIT';
+      if (status.code !== 0) return { state, code: status.code, msg: status.msg };
       if (state !== 'SUCCESS' && state !== 'FAILED') return { state };
       const res = await post('/task/openapi/outputs', { json: task, timeout: 60_000 });
       if (res.code !== 0) {

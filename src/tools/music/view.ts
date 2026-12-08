@@ -29,7 +29,7 @@ import { recordPrompt, markMachine, unmark, historyButton, historySettingsRow } 
 import { attachSensitiveToggle, mediaKey } from "../../shared/sensitiveMedia";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
 import { isCloud, RH_NO } from "../../shared/cloudMode";
-import { mountRhSwitch, rhMaybe, rhSettingsRow } from "../../shared/rhScreen";
+import { mountRhSwitch, rhMaybe, rhOn, rhDone, rhSettingsRow } from "../../shared/rhScreen";
 
 const UNIQUE_ID = "music_web";
 
@@ -1205,7 +1205,7 @@ export function renderMusic(container: HTMLElement) {
     genQueue.push({
       id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       snap, title: (snap.title || "").trim() || "New track", engine: snap.engine,
-      stage: "Queued…", pct: 0, err: false, done: false, cover: null, started: false,
+      stage: "Queued…", pct: 0, err: false, done: false, cover: null, started: false, rh: rhOn("music"),
     });
     renderPlaylist();
     statusEl.textContent = genQueue.filter((j) => !j.done && !j.err).length + " in queue";
@@ -1302,7 +1302,7 @@ export function renderMusic(container: HTMLElement) {
     }
 
     job.stage = "Queued…"; job.pct = 0; paintJob(job);
-    const rh = await rhMaybe(graph, () => !genQueue.includes(job));
+    const rh = await rhMaybe(graph, "music", job.rh, () => !genQueue.includes(job));
     const res = rh ? { prompt_id: "" } : await submitPrompt(graph, `MusicMaker · ${job.title}`);
     if (res.error || (res.node_errors && Object.keys(res.node_errors).length)) {
       throw new Error(res.error?.message || JSON.stringify(res.node_errors || res.error));
@@ -1367,6 +1367,7 @@ export function renderMusic(container: HTMLElement) {
     } finally {
       comfyApi.removeEventListener("progress", onProg);
       comfyApi.removeEventListener("executing", onExec);
+      rhDone("music");
     }
   }
 
@@ -1803,7 +1804,7 @@ export function renderMusic(container: HTMLElement) {
       b.appendChild(setSelectRow("CLIP 2 (qwen 4b)", "ace_clip2", m.text_encoders, cfg.ace_clip2));
       b.appendChild(setSelectRow("VAE (ace_1.5)", "ace_vae", m.vaes, cfg.ace_vae));
       let names = ["jkass_quality"];
-      try { const so = await comfyApi.fetchApi("/object_info/KSamplerSelect").then((r) => r.json()); names = so.KSamplerSelect?.input?.required?.sampler_name?.[0] || names; } catch {}
+      try { const so = await comfyApi.fetchApi("/object_info/KSamplerSelect").then((r) => r.json()); const spec = so.KSamplerSelect?.input?.required?.sampler_name; names = (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options) || names; } catch {}
       b.appendChild(fieldCol("sampler_name", sel(names, pending.ace_sampler_name ?? cfg.ace_sampler_name, (v) => { pending.ace_sampler_name = v; })));
       const g = el("div", { className: "mmm-grid2" });
       g.append(

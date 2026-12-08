@@ -13,7 +13,8 @@ async function readLists(): Promise<{ samplers: string[]; schedulers: string[]; 
   try {
     const r = await fetch(`${getComfyBase()}/object_info/KSampler`, { credentials: "include" });
     const req = (await r.json()).KSampler.input.required;
-    const samplers: string[] = req.sampler_name[0], schedulers: string[] = req.scheduler[0];
+    const list = (spec: any): string[] => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options) || [];   // old / ["COMBO",{options}]
+    const samplers = list(req.sampler_name), schedulers = list(req.scheduler);
     if (samplers.length && schedulers.length) return { samplers, schedulers, fromServer: true };
   } catch { /* use the fallback lists */ }
   return { samplers: FALLBACK_SAMPLERS, schedulers: FALLBACK_SCHEDULERS, fromServer: false };

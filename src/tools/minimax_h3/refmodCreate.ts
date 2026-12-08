@@ -82,7 +82,7 @@ async function masterDefaults() {
   const out = {};
   for (const [k, v] of Object.entries(d?.input?.required || {})) {
     const spec = v[1] || {};
-    out[k] = spec.default !== undefined ? spec.default : (Array.isArray(v[0]) ? v[0][0] : undefined);
+    out[k] = spec.default !== undefined ? spec.default : (Array.isArray(v[0]) ? v[0][0] : spec.options?.[0]);
   }
   return out;
 }

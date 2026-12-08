@@ -3,10 +3,10 @@
 // only picking it is blocked. An element can also name its need in data-need.
 // With the RunningHub backend only the local-only items (RH_LOCAL) are checked: installed here = a flat green dot in
 // the list (that job runs on this computer's GPU), missing = greyed out (node SPEC_RELAY_V1_76_0).
-import { ATTN_BACKENDS, ATTN_FORWARDS, BLOCK_CACHES, turboModesFor } from "../tools/minimax_h3/core";
+import { ATTN_BACKENDS, ATTN_FORWARDS, BLOCK_CACHES, H3_OPTIMIZERS, turboModesFor } from "../tools/minimax_h3/core";
 import { rhOn } from "./rhScreen";
 
-const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$)/;
+const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
 const LOCAL = "Local Backend";
 let cloud = false;
 const SEEDVR2 = ["SeedVR2LoadDiTModel", "SeedVR2LoadVAEModel", "SeedVR2VideoUpscaler"];
@@ -29,7 +29,7 @@ const OPTIONS: [RegExp, string[]][] = [
   [/^RelayVSR$/, ["RelayVSRConditioning", "VSRDecode"]],
 ];
 const h3Options = (): [string, string][] =>
-  [...ATTN_BACKENDS, ...ATTN_FORWARDS, ...BLOCK_CACHES, ...turboModesFor("t2v"), ...turboModesFor("reference"), { label: "One-Take (latent)", node: "TJ_H3_LatentContinuation" }]
+  [...ATTN_BACKENDS, ...ATTN_FORWARDS, ...BLOCK_CACHES, ...H3_OPTIMIZERS, ...turboModesFor("t2v"), ...turboModesFor("reference"), { label: "One-Take (latent)", node: "TJ_H3_LatentContinuation" }]
     .filter((o: any) => o.node).map((o: any) => [o.label, o.node]);
 
 /** marks the node classes a control needs */
@@ -71,8 +71,11 @@ function mark() {
     const need = o.parentElement?.dataset.need;
     const names = need && o.value !== "none" ? need.split(",") : OPTIONS.find(([re]) => re.test(text))?.[1] ?? h3.filter(([l]) => l === text).map(([, n]) => n);
     const reason = names.length ? why(names) : "";
-    if ((cloud || rhOn()) && !reason && names.some((n) => RH_LOCAL.test(n) && known.get(n))) o.title = LOCAL;
-    else if (o.title === LOCAL) o.title = "";
+    // Acc 8Step LoRA files and Resize "Ratio" use no special node, but only a local ComfyUI can run them
+    const byName = route === "minimax_h3" && (/MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step/.test(text) || /^Ratio( \(centre crop\))?$/.test(text)) &&!(cloud && missing(["TJ_H3Reference"]).length);
+    if ((cloud || rhOn()) && !reason && (byName || names.some((n) => RH_LOCAL.test(n) && known.get(n)))) {
+      if (o.title !== LOCAL) { o.dataset.ownTitle = o.title; o.title = LOCAL; }
+    } else if (o.title === LOCAL) o.title = o.dataset.ownTitle || "";
     if (!reason) return;
     o.dataset.needText = o.textContent || "";
     o.disabled = true;

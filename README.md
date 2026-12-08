@@ -156,6 +156,8 @@ Generate), and the H3 galleries load "Load more" pages of the size set in Settin
 
 각 화면의 **생성 버튼 위 백엔드 줄**에서 로컬 GPU ⇄ RunningHub를 고릅니다(화면별로 기억, ComfyUI가 켜져 있으면 모델·갤러리는 로컬 그대로이고 키는 ⚙ 설정의 RunningHub 칸). ComfyUI가 없는 컴퓨터에서는 상단바의 **백엔드** 버튼으로 RunningHub(클라우드)로 전환하면, 내 GPU 대신 본인 RunningHub 계정으로 생성합니다(**포인트가 차감됩니다**). 자동으로 전환되지 않습니다. 키는 서버 컴퓨터의 `~/.ai-one-studio/cloud/runninghub.json`(`apiKey`, `workflowId`)에만 둡니다. `☁ 파일`에서 models 폴더나 파일 이름을 넣으면 RunningHub에 있는 모델을 무료로 확인해 목록에 넣습니다. 거기서 안 되는 기능(LTX 2.5, 로컬 LLM, 일부 후처리 등)은 흐리게 표시됩니다.
 
+Stop을 누르면 RunningHub 작업을 바로 취소하고, 새로고침 뒤에 남은 작업은 오른쪽 아래에서 받거나 취소할 수 있습니다. H3 화면에서만 GPU 24GB / 48GB를 고를 수 있습니다(48GB는 포인트가 더 듭니다).
+
 <sub>Optional: generate on your own RunningHub account instead of the local GPU (costs points, never switched automatically). Keys stay on the server computer. What cannot run there is greyed out.</sub>
 
 ## 상단바 도구 / Top Bar Utilities

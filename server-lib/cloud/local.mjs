@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { adaptGraph, RunningHubError } from './runninghub.mjs';
 
 /** node classes only a local ComfyUI has (what a screen may offer in RunningHub mode only when it is installed here) */
-export const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$)/;
+export const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
 
 let target = () => ({ url: 'http://127.0.0.1:8188', headers: {} });
 /** serve.mjs / vite.config.ts say where their ComfyUI is */

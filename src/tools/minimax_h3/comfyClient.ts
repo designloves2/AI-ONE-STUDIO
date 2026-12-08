@@ -1,7 +1,8 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
 import { API } from "./core";
-import { rhMaybe } from "../../shared/rhScreen";
+import { rhMaybe, rhDone, rhGpu, type RhJob } from "../../shared/rhScreen";
+import { isCloud } from "../../shared/cloudMode";
 // comfyClient.ts — ComfyUI 웹소켓 기반 큐잉/이벤트 클라이언트.
 // 원본 ComfyUI 프론트엔드의 scripts/api.js(EventTarget 인터페이스)를 독립 사이트에서
 // 재구현한 것 — §3-2 comfy-client.ts의 이 도구 전용 슬라이스. 다른 도구를 이식할 때
@@ -121,6 +122,10 @@ export function queuePrompt(
     onPoll?: () => void;
     /** always on this computer, whatever the backend switch says */
     local?: boolean;
+    /** the switch as it was when this run started (several clips share it) */
+    rh?: boolean;
+    /** a RunningHub run with its own Stop (gallery post-processing) */
+    own?: RhJob;
   }
 ): Promise<QueueResult> {
   const here = () => new Promise<QueueResult>(async (resolve, reject) => {
@@ -278,6 +283,7 @@ export function queuePrompt(
         // gallery then lists as their own separate cards.
         body: JSON.stringify({
           prompt: promptGraph, client_id: CLIENT_ID,
+          ...(isCloud() && rhGpu() ? { instanceType: rhGpu() } : {}),   // server RunningHub mode: H3 only may ask for 48GB
           extra_data: { extra_pnginfo: { workflow: { extra: {
             VHS_KeepIntermediate: false, VHS_MetadataImage: false,
           } } } },
@@ -328,5 +334,5 @@ export function queuePrompt(
     }
   });
   // the switch above Generate: RunningHub, or this computer when only it can run the graph
-  return opts?.local || !promptGraph || opts?.existingPromptId ? here() : rhMaybe(promptGraph).then((r) => r ?? here());
+  return opts?.local || !promptGraph || opts?.existingPromptId ? here() : rhMaybe(promptGraph, "minimax_h3", opts?.rh, undefined, opts?.own).then((r) => r ?? here().finally(() => rhDone("minimax_h3")));
 }

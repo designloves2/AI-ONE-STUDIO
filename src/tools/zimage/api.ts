@@ -52,8 +52,9 @@ export async function getKSamplerOptions(): Promise<{ samplers: string[]; schedu
   try {
     const d = await jsonFetch(`/object_info/KSampler`);
     const inputs = d?.KSampler?.input?.required;
-    const samplers = inputs?.sampler_name?.[0];
-    const schedulers = inputs?.scheduler?.[0];
+    const list = (spec: any) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options);
+    const samplers = list(inputs?.sampler_name);
+    const schedulers = list(inputs?.scheduler);
     if (Array.isArray(samplers) && Array.isArray(schedulers)) return { samplers, schedulers };
     return null;
   } catch {

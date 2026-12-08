@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.37.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.38.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-08 v0.38.2 (행 140, 노드 v1.76.3): RunningHub 취소(즉시, `tj_rh_pending` 알림, 807), H3만 GPU 24/48(`tj_rh_h3_gpu`), 갤러리 정지, 작업 시작 때 백엔드 고정(`rhOn` 스냅숏 — 새 생성 경로도 같게), 화면과 `server-lib/cloud` 규칙을 같이 유지. 가짜 응답으로만 시험. 미검증: 실제 RunningHub, 갤러리 정지 버튼, poll 6회 실패, 설치된 앱, 폰. 스튜디오에 확인 요청 중: H3 기본 One-Take는 항상 로컬 실행.
 - 2026-12-08 v0.38.1 (행 139): **백엔드 스위치는 생성 버튼 위, 화면별 저장**(사용자 결정, `src/shared/rhScreen.ts`; H3는 영상·이미지·후처리 공용). ComfyUI가 켜져 있으면 화면은 로컬 그대로이고 Generate만 노드의 `runninghub/*`로 보냄(키 = 노드 설정). ComfyUI가 없을 때만 상단바의 서버 RunningHub 모드(키 = `~/.ai-one-studio/cloud`). 새 생성 경로는 `queuePrompt`를 지나게 하고, 미리보기·전처리용 호출은 `{ local: true }`. 미검증: Z-Image 외 화면의 실제 RunningHub 실행, 여러 클립, 설치된 앱.
 - 2026-12-08 v0.38.0 (행 138, 노드 v1.76.0): RunningHub 모드 + 로컬 ComfyUI 병행(`server-lib/cloud/local.mjs` — 서버가 그래프를 보고 `runninghub.mjs`가 거절하면 로컬에서 실행, 에셋 참조는 노드의 `runninghub/expand`, `/tj_node`·`/refmods` 전달). 로컬 전용 표시는 연두색 점 `#9be15d` + 툴팁 "Local Backend"만(글자·이모지 금지, 사용자 결정). 로컬 전용 노드 정규식은 `local.mjs`와 `installDetect.ts`의 `RH_LOCAL`을 같게 유지. 미검증: Audio Lock·One-Take·RefMod·Tiled·ReCaVSR 실제 로컬 렌더, Generate 버튼, 로컬 작업 Stop, R2I 라이브러리, 설치된 앱.
 - 2026-12-08 v0.37.1 (행 137): 클라우드에서 RTX VSR 잠금 해제(영상 모드 Deblur 잠금은 유지). RunningHub 실제 확인: RTX VSR 2배·FlashVSR·RelayVSR x2·Denoise+Resize(페이지 콘솔에서 웹 그래프 전송). 미검증: RTX VSR 크기 지정 방식, 버튼으로 실행, 설치된 앱.

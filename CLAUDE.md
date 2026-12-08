@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.37.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.37.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-08 v0.37.1 (행 137): 클라우드에서 RTX VSR 잠금 해제(영상 모드 Deblur 잠금은 유지). RunningHub 실제 확인: RTX VSR 2배·FlashVSR·RelayVSR x2·Denoise+Resize(페이지 콘솔에서 웹 그래프 전송). 미검증: RTX VSR 크기 지정 방식, 버튼으로 실행, 설치된 앱.
 - 2026-12-08 v0.37.0 (행 136, 노드 v1.75.0): RunningHub에서 영상 후처리(`cloud/runninghub.mjs` postNodes/RH_NAMES — 노드 `_post_nodes`와 같게 유지)와 Split Sigma 사용, H3 Image T2I/R2I 16MP(`imgOfficialMp`), Qwen 2.1 I2I/Inpaint 수정. 클라우드에 새 노드를 쓰면 `cloud/h3.mjs` NODES, 새 모델 파일은 `data/rh_models.json`에 추가. 영상 생성 모드의 Deblur·RTX VSR은 클라우드에서 잠금(후처리에서만). 미검증: FlashVSR/RelayVSR/Resize 실행, 갤러리 후처리 실행, Generate 버튼으로 Split Sigma, Qwen 2.1·16MP 렌더, 설치된 앱.
 - 2026-12-08 v0.36.0 (행 135): **RunningHub 백엔드** — 클라우드 모드에서는 웹 서버(`server-lib/cloud/`, `serve.mjs`·vite 공용)가 ComfyUI·노드 라우트를 대신 답함. 상태·키는 `~/.ai-one-studio/cloud`(시험은 `AOS_CLOUD_DIR` 임시 폴더, 키 출력 금지, 생성은 포인트 차감). 화면 잠금은 `shared/cloudMode.ts`, 로컬 모드의 미설치 노드 잠금은 `shared/installDetect.ts`(새 선택지에는 `data-need`). 모델 존재 확인 `cloud/models.mjs`(검사 그래프에 정상 출력 노드를 넣지 말 것 — 과금). H3 Image MODEL·VAE는 직접 선택(CLIP만 공유). 미검증: H3 R2I 클라우드, 실제 ComfyUI에서의 설치 잠금, 설치된 앱, 맥, 실기기.
 - 2026-12-07 v0.35.0 (행 134, 웹 전용·사용자 요청): 첫 화면 새 디자인(`src/landing/menu.ts`, `logos/`), 갤러리 랜덤 띠(`galleryReel.ts`, 가린 사진 제외), 업데이트 헤드라인(`updates.ts` — **사용자가 느끼는 릴리즈마다 한 줄 추가**), footer 저작권 표기는 **TJ.CHOI (designloves2)** — 동일 인물(`LICENSE`·`README.md`도 같게, v0.35.0 뒤 커밋만 하고 릴리즈 없음), 상단 제목 = 홈. 루트 `Logos/`(원본)는 커밋 안 함. 미검증: 폰에서 띠·업데이트·footer, 설치된 앱.

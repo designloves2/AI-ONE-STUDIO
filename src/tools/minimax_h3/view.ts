@@ -6634,7 +6634,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     if (isCloud() && !["imagegen", "postprocess"].includes(state.generationMode)) {
       const on = [
         state.audioLock && "Audio Lock", (state as any).refMod?.on && "RefMod", assetRefActive(state.assetRef, state.generationMode) && "Asset Library 참조",
-        (state.deblurStrength || "none") !== "none" && "Deblur", ["rtx", "recavsr"].includes(state.upscaleMode as string) && "Upscale (RTX VSR / ReCaVSR)",
+        (state.deblurStrength || "none") !== "none" && "Deblur", state.upscaleMode === "recavsr" && "Upscale (ReCaVSR)",
         state.hiresFinish && state.hiresUpscaler === "tiled" && "H3 Latent Upscale Tiled",
         ["larryvrh", "lightx2v"].includes(state.turboMode) && "Turbo",
         state.continuityMode === "onetake" && activePrompts(state).length > 1 && "One-Take (Continuity)",

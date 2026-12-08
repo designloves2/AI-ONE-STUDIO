@@ -14,7 +14,7 @@ const NODES = [
   'MinimaxH3LatentUpscaler3D', 'BlockSparseAttention', 'H3MemoryOptimization',  // the last one is taken out on the way
    'ModelPatchTorchSettings', 'PathchSageAttentionKJ', 'MiniMaxH3MemoryEfficientSageAttentionPatch',
   // post-processing; the TJ ones are swapped for RunningHub nodes (or refused with a reason) when the graph is sent
-  'FlashVSRInitPipe', 'FlashVSRNodeAdv', 'RelayVSRConditioning', 'VSRDecode', 'RIFEInterpolation', 'ResizeImageMaskNode',
+  'FlashVSRInitPipe', 'FlashVSRNodeAdv', 'RelayVSRConditioning', 'VSRDecode', 'RIFEInterpolation', 'ResizeImageMaskNode', 'RTXVideoSuperResolution',
   'TJ_RTXDeblur', 'TJ_NODE_RTXDenoise', 'TJ_NODE_RTXVSR', 'TJ_VideoResize', 'TJ_SkinRetouch', 'GLSLShader',
 ];
 

@@ -25,12 +25,12 @@ function lock(el: HTMLElement, off: boolean) {
 
 function lockLocalChoices(root: ParentNode) {
   const h3 = location.hash.startsWith("#minimax_h3");
-  // Postprocess runs the TJ RTX nodes (swapped on the way to RunningHub); the video modes keep Deblur and RTX VSR off
+  // Postprocess runs the TJ RTX nodes (swapped on the way to RunningHub); the video modes keep Deblur off
   const post = document.documentElement.dataset.h3Mode === "postprocess";
   root.querySelectorAll("option").forEach((o) => {
     const text = o.textContent || "";
     const deblur = h3 && !post && o.parentElement?.dataset.need === "TJ_RTXDeblur" && /^(Low|Medium|High|Ultra)$/.test(text);
-    if (!o.disabled && (LOCAL_ONLY.has(text) || (h3 && (H3_OPTIONS.test(text) || (!post && /^RTX VSR/.test(text)))) || text === "jkass_quality" || /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step_pruned_comfy/.test(text) || (/\.gguf$/i.test(text) && [...(o.parentElement?.children || [])].some((x) => /\.safetensors/i.test(x.textContent || ""))) || deblur)) {
+    if (!o.disabled && (LOCAL_ONLY.has(text) || (h3 && H3_OPTIONS.test(text)) || text === "jkass_quality" || /MiniMax-H3-(FL2VA|Ref2VA)-Acc-8Step_pruned_comfy/.test(text) || (/\.gguf$/i.test(text) && [...(o.parentElement?.children || [])].some((x) => /\.safetensors/i.test(x.textContent || ""))) || deblur)) {
       o.disabled = true;
       o.textContent = text + " — " + RH_NO;
     }

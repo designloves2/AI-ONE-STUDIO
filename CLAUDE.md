@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.44.3**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.44.4**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 v0.44.4 (행 157, 원노드 대조 진행 중): 모델 로컬/RunningHub 기억을 노드 `rh_models.js`와 같은 방식(`tj_rh_model_mem`, 칸 순번 키, 백엔드 바뀔 때 교체)으로. **웹만의 설계 금지 — 기능은 노드 코드를 먼저 읽고 그대로 이식.** 미완: runninghub_image.js·minimax/runninghub.js·백엔드 줄·runninghub_backend.py 줄 단위 대조, 다른 도구/LoRA 행 확인.
 - 2026-12-09 v0.44.3 (행 156): 상단바가 포인트·계정을 스스로 조회(홈·갤러리 등 스위치 없는 화면에서도 표시). 미검증: 실제 키로 서버 전용 모드, 설치 앱.
 - 2026-12-09 v0.44.2 (행 155): "☁ 파일" 모델 이름 직접 입력 창 제거(사용자 결정: 이름을 손으로 쓰게 하는 기능은 어디에도 두지 말 것). 이름은 🔎로만, 존재 확인은 자동. 미검증: 설치 앱.
 - 2026-12-09 v0.44.1 (행 154): SeedVR2 이름은 라이브러리 검색이 아니라 RunningHub 무료 검사로 받는 것만(`fillSeedvr2`, `cloud/models.mjs` seedvr2Names). 실제 RunningHub 3건(SeedVR2·VOSR·전용 LoRA) 성공. 미검증: 서버 전용 모드의 실제 검사, 나머지 도구 화면, 설치 앱.

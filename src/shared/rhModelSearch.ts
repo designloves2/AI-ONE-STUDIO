@@ -127,52 +127,72 @@ async function pickerModal(first: Type, known: string[], remember: (type: Type, 
   run(1);
 }
 
-/** The saved value of each model setting follows the backend: RunningHub shows its own pick, local its own. Applied once the
- *  backend is known and again when this screen's switch flips (a RunningHub pick never overwrites the local value).
- *  `save` runs after something changed. Returns whether anything changed the first time. */
-export function applyRhMemory(state: Record<string, any>, ids: Record<string, string>, save?: () => void): Promise<boolean> {
-  const apply = () => {
-    let changed = false;
-    for (const [key, id] of Object.entries(ids)) {
-      let m: { local?: string; rh?: string } = {};
-      try { m = JSON.parse(localStorage.getItem(`aos_rhmem_${id}`) || "{}"); } catch { /* none */ }
-      const want = rhActive() ? m.rh : m.local;
-      if (want && state[key] !== want) { state[key] = want; changed = true; }
-    }
-    return changed;
-  };
-  viewListener(window, "tj-rh-changed", () => { if (apply()) save?.(); });
-  return modeKnown.then(() => { const c = apply(); if (c) save?.(); return c; });
-}
+// Same method as the node (web/shared/rh_models.js): every model file box keeps {local, rh} under "<tool>:<index of the box>"
+// and the value is swapped the moment the backend changes. Nothing is applied at load (the setting already holds its value).
+const FILE = /\.(safetensors|pth|pt|ckpt|gguf)$/i;
+const MEM = "tj_rh_model_mem";
+const memGet = (): Record<string, { local?: string; rh?: string }> => { try { return JSON.parse(localStorage.getItem(MEM) || "{}"); } catch { return {}; } };
+const memSet = (m: Record<string, unknown>) => { try { localStorage.setItem(MEM, JSON.stringify(m)); } catch { /* full */ } };
+const memKey = (select: HTMLSelectElement) => {
+  const root = select.closest("[data-tj-node]") as HTMLElement | null;
+  const scope: ParentNode = root ?? document;
+  const all = [...scope.querySelectorAll("select")].filter((x) => [...x.options].some((o) => FILE.test(o.value)));
+  return (root?.dataset.tjNode || location.hash.replace(/^#/, "") || "app") + ":" + all.indexOf(select);
+};
+const memRemember = (select: HTMLSelectElement, mode: string, value: string) => { const m = memGet(), k = memKey(select); (m[k] = m[k] || {})[mode as "local"] = value; memSet(m); };
+
+/** applyRhMemory is kept for the screens that call it; the swap now happens in addRhSearch like the node */
+export function applyRhMemory(_state: Record<string, any>, _ids: Record<string, string>, _save?: () => void): Promise<boolean> { return Promise.resolve(false); }
 
 /** adds the 🔎 RunningHub button to a model picker; it shows while RunningHub is on (server mode or this screen's switch).
  *  `onPick` gets the chosen file name. */
-export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPickIn?: (name: string) => void, id = "", initial?: string) {
+export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPickIn?: (name: string) => void, _id = "", _initial?: string) {
   // no callback given: the picker's own change handler (the setting's onChange) runs, as if the name was chosen in the list
-  const onPick = onPickIn ?? (() => h.el.querySelector("select")?.dispatchEvent(new Event("change", { bubbles: true })));
-  // local and RunningHub each keep their own model for this setting: a RunningHub pick never overwrites the local one
-  const memKey = id ? `aos_rhmem_${id}` : "";
-  const mem = (): { local?: string; rh?: string } => { try { return JSON.parse(localStorage.getItem(memKey) || "{}"); } catch { return {}; } };
-  const put = (n: string) => { h.addOption(n); h.setValue(n); onPick(n); };
-  // LoRA rows have no fixed id: pairs {local, rh} are matched by value (a RunningHub name goes back to its local value, and the other way)
-  const pairs = (): { local: string; rh: string }[] => { try { return JSON.parse(localStorage.getItem("aos_rhlora") || "[]"); } catch { return []; } };
-  const byPairs = !memKey && kind === "LORA";
-  let lastValue = initial;   // the setting's value (the list may not hold it, then the box shows its first entry instead)
-  const swap = () => {
-    const v = lastValue ?? h.value, on = rhActive(), p = on ? pairs().find((x) => x.local === v && v && v !== "none") : pairs().find((x) => x.rh === v);
-    const want = p ? (on ? p.rh : p.local) : "";
-    if (want && want !== v) { lastValue = want; put(want); }
+  const sel = () => h.el.querySelector("select") as HTMLSelectElement | null;
+  const onPick = onPickIn ?? (() => sel()?.dispatchEvent(new Event("change", { bubbles: true })));
+  const put = (n: string, restoring: boolean) => {
+    const s = sel();
+    if (s && !restoring) { const m = memGet()[memKey(s)] || {}; if (!m.local) memRemember(s, "local", s.value); }
+    h.addOption(n); h.setValue(n); onPick(n);
   };
-  if (byPairs) { setTimeout(swap, 0); viewListener(window, "tj-rh-changed", () => { if (h.el.isConnected) swap(); }); }
-  const pickAndFill = (n: string) => {
-    if (byPairs) {
-      const all = pairs(), cur = lastValue ?? h.value, own = all.find((x) => x.rh === cur);
-      localStorage.setItem("aos_rhlora", JSON.stringify([...all.filter((x) => x !== own && x.rh !== n), { local: own ? own.local : cur, rh: n }].slice(-200)));
+  // node swapMode: the first call only starts listening; later calls remember the old mode's value and restore the new mode's
+  let prev = "";
+  const swapMode = () => {
+    const s = sel();
+    if (!s || !s.isConnected) return;
+    const cur = rhActive() ? "rh" : "local";
+    if (!prev) {
+      prev = cur;
+      s.addEventListener("change", () => memRemember(s, prev, s.value));
+      // after a reload the server's saved config can hold the other backend's value: restore this backend's remembered one
+      const want0 = (memGet()[memKey(s)] || {})[cur as "local"];
+      if (want0 && want0 !== s.value) put(want0, true);
+      return;
     }
-    if (memKey) { const m = mem(); localStorage.setItem(memKey, JSON.stringify({ local: m.local ?? h.value, rh: n })); }
-    lastValue = n;
-    put(n);
+    if (prev === cur) return;
+    const old = prev; prev = cur;
+    const m = memGet()[memKey(s)] || {};
+    const stale = m[old as "local"] !== undefined && m[old as "local"] !== s.value;   // the key no longer points at this setting (rows moved)
+    memRemember(s, old, s.value);
+    const want = (memGet()[memKey(s)] || {})[cur as "local"];
+    if ((!stale || cur === "local") && want && want !== s.value) put(want, true);
   };
+  // the box is attached a moment after it is built (the key counts the boxes on the screen): first call once it is
+  let tries = 0;
+  // (the other boxes of the screen are built a little later, so wait until their count stops changing)
+  let count = -1;
+  const start = () => {
+    const s = sel();
+    if (s?.isConnected) {
+      const n = [...((s.closest("[data-tj-node]") as ParentNode | null) ?? document).querySelectorAll("select")].filter((x) => [...x.options].some((o) => FILE.test(o.value))).length;
+      if (n === count) return swapMode();
+      count = n;
+    }
+    if (tries++ < 60) setTimeout(start, 300);
+  };
+  void modeKnown.then(start);
+  viewListener(window, "tj-rh-changed", () => setTimeout(swapMode, 0));
+  const pickAndFill = (n: string) => put(n, false);
   const first: Type = kind === "UNET" ? "UNET" : kind === "LORA" ? "LORA" : kind === "CKPT" ? "CHECKPOINT" : "LIST";
   const b = btn("🔎 RunningHub", () => pickerModal(first, [...h.options, "ae.safetensors", "qwen3vl_4b_bf16.safetensors", "qwen3.5_9b_bf16.safetensors"], (t, n, v) => remember(t === "LORA" ? "LORA" : t === "CHECKPOINT" ? "CKPT" : t === "LIST" ? kind : "UNET", n, v), pickAndFill));
   b.title = "RunningHub 모델 고르기";

@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.4] — 2026-12-09
+
+### Changed
+- Local / RunningHub model memory now works exactly like the node (rh_models.js): every model file box keeps {local, rh} under "<tool>:<box index>", and the value is swapped the moment the backend changes (stale-row check included). Replaces the web-only per-setting id memory and the LoRA value pairs.
+
 ## [0.44.3] — 2026-12-09
 
 ### Fixed

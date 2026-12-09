@@ -130,7 +130,11 @@ export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgres
         try {
           const e = (await (await comfyApi.fetchApi(`/history/${promptId}`)).json())[promptId as string];
           if (!e) return;
-          if (e.status?.status_str === "error") { cleanup(); reject(new Error("generation failed")); return; }
+          if (e.status?.status_str === "error") {
+            // Stop (interrupt) also lands in the history as an "error": that one is a cancel, not a failure
+            const stopped = ((e.status as any).messages || []).some((m: any) => m?.[0] === "execution_interrupted");
+            cleanup(); reject(new Error(stopped ? "cancelled" : "generation failed")); return;
+          }
           if (e.status?.completed && e.outputs && Object.keys(e.outputs).length) { cleanup(); resolve({ byNode: { ...e.outputs, ...outputs } }); }
         } catch { /* try again on the next tick */ }
       }, 2500);

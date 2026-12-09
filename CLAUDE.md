@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.44.7**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.44.8**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-10 v0.44.8 (행 161): Qwen 2.1 Stop이 "generation failed"로 보이던 것을 조용한 취소로(노드 v1.86.0). 미검증: 실제 Stop.
 - 2026-12-09 v0.44.7 (행 160): 제목에 버전 표시(`vite.config.ts` `__APP_VERSION__`, `src/main.ts`, Tauri `lib.rs` set_title), LTX 2.5의 🔎·RunningHub 기억 제거(노드에 없음). 미검증: 실제 데스크톱 창 제목.
 - 2026-12-09 v0.44.6 (행 159): SeedVR2 칸도 노드식 {local, rh} 기억(`trackMode`). 6개 이미지 도구·Krea2·SeedVR2 화면 확인. 새로고침 직후 복원은 노드에 없는 추가(웹은 로드 때 서버 설정이 상태를 덮어써서).
 - 2026-12-09 v0.44.5 (행 158): 실행 거절 때 이름 묻는 `askName` 제거(노드 v1.80.5), 노드와 같은 문구로 멈춤.

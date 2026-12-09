@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.44.8", date: "2026-12-10", title: "Qwen 2.1: Stop no longer shows a generation error" },
   { version: "0.44.7", date: "2026-12-09", title: "App name shows its version; LTX 2.5 has no RunningHub buttons (like the node)" },
   { version: "0.44.6", date: "2026-12-09", title: "SeedVR2 model boxes remember their local and RunningHub values" },
   { version: "0.44.5", date: "2026-12-09", title: "A refused RunningHub model no longer asks you to type a name" },

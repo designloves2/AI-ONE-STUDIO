@@ -94,7 +94,7 @@ export function modelProblem(graph) {
       if (!(MODEL_INPUT.test(key) || (node.class_type === 'ModelPatchLoader' && key === 'name')) || Array.isArray(value)) continue;
       const name = base(value);
       if (!name || name === 'none') return `설정에서 H3 모델을 선택하세요 (${node.class_type} · ${key})`;
-      if (!known.has(name)) return `RunningHub에 없는 모델입니다: ${name}. 모델 설정에서 RunningHub 목록으로 골라 주세요.`;
+      if (!known.has(name)) return `RunningHub에 없는 모델입니다: ${name}. 모델 설정에서 🔎 RunningHub로 골라 주세요.`;
     }
   }
   return '';

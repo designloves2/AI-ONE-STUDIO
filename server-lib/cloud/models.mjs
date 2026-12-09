@@ -92,7 +92,7 @@ export async function seedvr2Problem(graph) {
   const ok = await seedvr2Names(more);
   for (const kind of ['dit', 'vae']) for (const name of more[kind]) {
     if (name === 'none' || !name) return `설정에서 H3 모델을 선택하세요 (SeedVR2 ${kind === 'dit' ? 'DiT' : 'VAE'})`;
-    if (!ok[kind].includes(base(name))) return `RunningHub에 없는 모델입니다: ${base(name)}. 모델 설정에서 RunningHub 목록으로 골라 주세요.`;
+    if (!ok[kind].includes(base(name))) return `RunningHub에 없는 모델입니다: ${base(name)}. 모델 설정에서 🔎 RunningHub로 골라 주세요.`;
   }
   return '';
 }

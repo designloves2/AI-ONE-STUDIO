@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.44.5", date: "2026-12-09", title: "A refused RunningHub model no longer asks you to type a name" },
   { version: "0.44.4", date: "2026-12-09", title: "Local / RunningHub model memory now works exactly like the node" },
   { version: "0.44.3", date: "2026-12-09", title: "RunningHub points and account now show on every page" },
   { version: "0.44.2", date: "2026-12-09", title: "No more typing model names: the file-name window is gone, models are picked with 🔎" },

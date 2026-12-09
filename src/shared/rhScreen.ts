@@ -139,33 +139,10 @@ setInterval(offerOrphans, 30000);
 
 // same files under another name on RunningHub (the user's own renames); a name typed on the screen wins
 const KNOWN_NAMES: Record<string, string> = { "z-Image-Vae.safetensors": "ae.safetensors" };
-// local file name -> the name the same model has on RunningHub, typed by the user when a run is refused
+// local file name -> the name the same model has on RunningHub (read only; nothing asks for it any more)
 const ALIAS = "tj_rh_model_names";
 const aliases = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(ALIAS) || "{}"); } catch { return {}; } };
 const baseName = (v: string) => v.split("\\").join("/").split("/").pop() || v;
-
-/** window.prompt() does not exist in the desktop app, so the question is drawn here (node askName) */
-function askName(missing: string, off: () => boolean): Promise<string> {
-  return new Promise((resolve) => {
-    const box = document.createElement("div");
-    box.style.cssText = "position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.92);color:#fff;font-size:13px;text-align:center;white-space:pre-line";
-    const text = Object.assign(document.createElement("div"), { textContent: ["RunningHub에 이 파일이 없습니다:", missing, "", "RunningHub에 있는 같은 모델의 파일 이름을 적어 주세요 (기억해 둡니다)."].join("\n") });
-    const input = document.createElement("input");
-    input.style.cssText = "width:min(480px,90%);padding:6px;background:#222;color:#fff;border:1px solid #666;border-radius:4px";
-    input.addEventListener("keydown", (e) => e.stopPropagation());
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px";
-    const done = (v: string) => { clearInterval(stopped); box.remove(); resolve(v); };
-    const stopped = setInterval(() => { if (off()) done(""); }, 300);   // Stop closes the question too
-    for (const [label, fn] of [["저장하고 다시 실행", () => done(input.value.trim())], ["취소", () => done("")]] as const) {
-      const b = Object.assign(document.createElement("button"), { textContent: label, onclick: fn });
-      b.style.cssText = "padding:6px 14px;cursor:pointer;background:#2a2a2a;color:#fff;border:1px solid #666;border-radius:6px";
-      row.appendChild(b);
-    }
-    box.append(text, input, row);
-    document.body.appendChild(box);
-  });
-}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -191,10 +168,8 @@ async function run(graph: any, job: RhJob & { screen: string }, stopped: () => b
   if (!task.ok) {
     const missing = String(task.error).match(/_name\d?: '([^']+\.(?:safetensors|ckpt|gguf|pt|pth))' not in|Model not found in [^:]+: ([^"\\]+?\.(?:safetensors|ckpt|gguf|pt|pth))|with filename '([^']+)' not found/)?.slice(1).find(Boolean);
     if (!missing || off()) throw new Error(off() ? "cancelled" : task.error || "RunningHub submit failed");
-    const name = await askName(missing, off);
-    if (!name) throw new Error("cancelled");
-    localStorage.setItem(ALIAS, JSON.stringify({ ...aliases(), [baseName(missing!)]: name }));
-    return run(graph, job, stopped);
+    // the user never types a model name: pick it with the 🔎 RunningHub button in the model setting (same words as the node)
+    throw new Error(`RunningHub에 없는 모델입니다: ${missing}. 모델 설정에서 🔎 RunningHub로 골라 주세요.`);
   }
   const id: string = task.taskId;
   keep(id, { ids: task.ids, prefixes: task.prefixes, at: Date.now(), beat: Date.now() });
@@ -231,7 +206,7 @@ export async function rhMaybe(graph: any, screen: string, on = rhOn(screen), sto
     if (ok?.ok) for (const n of seed) {
       const name = String(n.inputs?.model ?? ""), list: string[] = n.class_type.includes("DiT") ? ok.dit : ok.vae;
       if (!name || name === "none") throw new Error(`설정에서 H3 모델을 선택하세요 (SeedVR2 ${n.class_type.includes("DiT") ? "DiT" : "VAE"})`);
-      if (!list.includes(name.split(/[\\/]/).pop()!)) throw new Error(`RunningHub에 없는 모델입니다: ${name}. 모델 설정에서 RunningHub 목록으로 골라 주세요.`);
+      if (!list.includes(name.split(/[\\/]/).pop()!)) throw new Error(`RunningHub에 없는 모델입니다: ${name}. 모델 설정에서 🔎 RunningHub로 골라 주세요.`);
     }
   }
   const check = await call("check", { graph }).catch(() => null);

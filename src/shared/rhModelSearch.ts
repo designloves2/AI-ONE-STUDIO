@@ -65,7 +65,7 @@ async function pickerModal(first: Type, known: string[], remember: (type: Type, 
   more.style.display = "none";
   box.append(bar, total, list, more);
   const missing = new Set<string>(((await (await fetch("/aos/cloud/files")).json().catch(() => ({}))).missing) || []);
-  let page = 1;
+  let page = 1, ticket = 0;   // a newer search wins; an older answer arriving late is dropped (never the other way round)
   const choose = async (n: string, t: Type, typed = false) => {
     if (typed) {
       total.style.color = "#ffb347"; total.textContent = "RunningHub에 있는지 확인한 뒤 사용합니다…";
@@ -85,9 +85,11 @@ async function pickerModal(first: Type, known: string[], remember: (type: Type, 
       if (q && !names.some((x) => x.toLowerCase() === q)) { const b = btn(`직접 입력: ${input.value.trim()}`, () => choose(input.value.trim(), "LIST", true)); b.style.textAlign = "left"; list.append(b); }
       return;
     }
-    go.disabled = more.disabled = true; go.textContent = "찾는 중…";
+    const mine = ++ticket;
+    go.textContent = "찾는 중…";
     try {
       const r = await (await fetch(`/aos/cloud/models/search?type=${type.value}&q=${encodeURIComponent(input.value)}&page=${n}`)).json();
+      if (mine !== ticket) return;
       if (!r.ok) { total.textContent = r.error; total.style.color = "#ffb347"; return; }
       total.style.color = ""; total.textContent = `${r.total}개`;
       if (n === 1) list.replaceChildren();
@@ -106,7 +108,7 @@ async function pickerModal(first: Type, known: string[], remember: (type: Type, 
       }
       more.style.display = r.hasNext ? "" : "none";
     } catch (e) { total.textContent = String(e); }
-    finally { go.disabled = more.disabled = false; go.textContent = "🔍 검색"; }
+    finally { if (mine === ticket) go.textContent = "🔍 검색"; }
   };
   type.onchange = () => { list.replaceChildren(); more.style.display = "none"; run(1); };
   input.onkeydown = (e) => { if (e.key === "Enter") { if (type.value === "LIST" && input.value.trim()) choose(input.value.trim(), "LIST", true); else run(1); } };

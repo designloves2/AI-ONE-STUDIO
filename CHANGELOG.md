@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.43.1] — 2026-12-09
+
+### Fixed
+- A model picked from RunningHub no longer turns into "none" when a box is rebuilt (reload, model refresh, adding or deleting a LoRA row): a saved name the list does not hold stays visible in every model box (`searchableSelect`). A search typed while an earlier one is loading now runs and the late old answer is dropped (node v1.80.3).
+
 ## [0.43.0] — 2026-12-09
 
 ### Added

@@ -177,7 +177,9 @@ export interface SearchableSelectHandle {
 }
 
 export function searchableSelect(initialOptions: string[], value: string, onChange: (v: string) => void): SearchableSelectHandle {
-  let options = initialOptions;
+  // a saved name the list does not hold (a RunningHub-only model, a file that moved) stays visible instead of turning into the first entry
+  const keep = (list: string[], v: string) => (v && v !== "none" && !list.includes(v) ? [...list, v] : list);
+  let options = keep(initialOptions, value);
   const wrap = el("div", { style: { position: "relative", width: "100%" } });
   const filterIn = el("input", {
     type: "text",
@@ -214,11 +216,12 @@ export function searchableSelect(initialOptions: string[], value: string, onChan
   return {
     el: wrap,
     setValue(v: string) {
+      currentValue = v;
       s.value = v;
       s.title = v || "";
     },
     setOptions(opts: string[]) {
-      options = opts;
+      options = keep(opts, currentValue);
       buildOptions(filterIn.value);
     },
     addOption(v: string) {

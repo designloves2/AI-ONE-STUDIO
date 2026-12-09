@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { load, save, dir } from './store.mjs';
 import { checkModels } from './models.mjs';
 import { llmRoute } from './llm.mjs';
+import { searchModels } from './search.mjs';
 export { setLocalComfy } from './local.mjs';
 import { localAlive } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
@@ -69,6 +70,12 @@ export async function handleCloud(req, res) {
   }
   const isMode = p === '/aos/cloud/mode';
   const isFiles = p === '/aos/cloud/files';
+  if (p === '/aos/cloud/models/search' && req.method === 'GET') {
+    const u = new URL(req.url, 'http://x').searchParams;
+    try { send(res, 200, { ok: true, ...await searchModels({ type: u.get('type'), q: u.get('q') ?? '', page: u.get('page') ?? 1 }) }); }
+    catch (e) { send(res, 200, { ok: false, error: e.message }); }
+    return true;
+  }
   if (!isMode && !isFiles && !cloudMode()) return false;
   if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) {
     send(res, 403, { ok: false, error: 'request refused' });
@@ -96,7 +103,7 @@ export async function handleCloud(req, res) {
         save('rh_names', Object.fromEntries(names.map(([k, v]) => [k, v.map((x) => String(x).trim()).filter(Boolean)])));
       }
       const check = body.check ? await checkModels(!!body.refresh) : undefined;
-      send(res, 200, { ok: true, names: load('rh_names'), kinds: Object.keys(modelLists()), folder: dir(), modelsDir: load('rh_models_dir').dir ?? '', check });
+      send(res, 200, { ok: true, names: load('rh_names'), missing: Object.values(load('rh_check').seen ?? {}).flatMap((v) => Object.keys(v).filter((n) => v[n] === false)), kinds: Object.keys(modelLists()), folder: dir(), modelsDir: load('rh_models_dir').dir ?? '', check });
     } else send(res, 200, await route(body, new URL(req.url, 'http://x').searchParams));
   } catch (e) {
     send(res, 200, { ok: false, error: e.message });

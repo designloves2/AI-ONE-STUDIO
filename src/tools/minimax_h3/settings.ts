@@ -6,6 +6,7 @@ import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { SUBFOLDER } from "./core";
+import { addRhSearch } from "../../shared/rhModelSearch";
 import { button, checkboxRow, clear, col, el, label, numberField, panel, row, searchableSelect } from "../../shared/ui";
 import { fetchOrModels, pushLlmConfig, fetchLlmKeyHint } from "../../shared/llmBackendPanel";
 import { customLLMControls } from "../../shared/customLlmControls";
@@ -156,9 +157,13 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     // comes from the normal loras list — not the pdd_acc folder the retired pack registered.
     const pdd = ["none", ...(modelData.loras || []).filter((x) => x !== "none")];
 
-    const uFL = searchableSelect(diff, state.unetFirstLast || "none", (v) => { state.unetFirstLast = v; ctx.persist(); ctx.refreshModes?.(); });
-    const uRF = searchableSelect(diff, state.unetReference || "none", (v) => { state.unetReference = v; ctx.persist(); ctx.refreshModes?.(); });
-    const uHR = searchableSelect(diff, state.hiresLastModel || "none", (v) => { state.hiresLastModel = v; ctx.persist(); });
+    const setFL = (v: string) => { state.unetFirstLast = v; ctx.persist(); ctx.refreshModes?.(); };
+    const setRF = (v: string) => { state.unetReference = v; ctx.persist(); ctx.refreshModes?.(); };
+    const setHR = (v: string) => { state.hiresLastModel = v; ctx.persist(); };
+    // RunningHub mode (no ComfyUI): a 🔍 next to each picker
+    const uFL = addRhSearch(searchableSelect(diff, state.unetFirstLast || "none", setFL), "UNET", setFL, "h3_unetFirstLast");
+    const uRF = addRhSearch(searchableSelect(diff, state.unetReference || "none", setRF), "UNET", setRF, "h3_unetReference");
+    const uHR = addRhSearch(searchableSelect(diff, state.hiresLastModel || "none", setHR), "UNET", setHR, "h3_hiresLastModel");
     wrap.appendChild(
       panel([
         label("Diffusion Models — the reference workflow keeps these separate on purpose"),
@@ -168,9 +173,12 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       ])
     );
 
-    const cl = searchableSelect(te, state.clipName || "none", (v) => { state.clipName = v; ctx.persist(); });
-    const vv = searchableSelect(vae, state.vaeVideo || "none", (v) => { state.vaeVideo = v; ctx.persist(); });
-    const va = searchableSelect(vae, state.vaeAudio || "none", (v) => { state.vaeAudio = v; ctx.persist(); });
+    const setCL = (v: string) => { state.clipName = v; ctx.persist(); };
+    const setVV = (v: string) => { state.vaeVideo = v; ctx.persist(); };
+    const setVA = (v: string) => { state.vaeAudio = v; ctx.persist(); };
+    const cl = addRhSearch(searchableSelect(te, state.clipName || "none", setCL), "TEXT", setCL, "h3_clipName");
+    const vv = addRhSearch(searchableSelect(vae, state.vaeVideo || "none", setVV), "VAE", setVV, "h3_vaeVideo");
+    const va = addRhSearch(searchableSelect(vae, state.vaeAudio || "none", setVA), "VAE", setVA, "h3_vaeAudio");
     wrap.appendChild(
       panel([
         label("Text Encoder & VAEs"),

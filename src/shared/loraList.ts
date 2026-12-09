@@ -5,6 +5,7 @@
 // for all pickers together, and only rebuilds the options when the list really changed.
 import { getComfyBase } from "./comfyBase";
 import { searchableSelect, type SearchableSelectHandle } from "./ui";
+import { addRhSearch } from "./rhModelSearch";
 
 const FRESH_MS = 3000;
 let cached: string[] | null = null;
@@ -36,7 +37,7 @@ export function refreshOnApproach(target: HTMLElement, refresh: () => void) {
 
 /** searchableSelect for LoRA names; re-reads the LoRA folder on approach. `onList` gets each new list. */
 export function loraSelect(options: string[], value: string, onChange: (v: string) => void, onList?: (names: string[]) => void): SearchableSelectHandle {
-  const h = searchableSelect(options, value, onChange);
+  const h = addRhSearch(searchableSelect(options, value, onChange), "LORA", onChange);
   const keepNone = options.includes("none");
   let shown = options.join("\n");
   refreshOnApproach(h.el, () => {

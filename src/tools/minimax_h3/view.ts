@@ -151,10 +151,13 @@ import { faceRefineReady, faceRefineMissing } from "./core";
 import { attachLeftResize } from "../../shared/leftResize";
 import { mountRhSwitch, rhOn, rhActive } from "../../shared/rhScreen";
 import { viewListener } from "../../shared/viewScope";
+import { applyRhMemory } from "../../shared/rhModelSearch";
 
 export function renderMinimaxH3(container: HTMLElement) {
   const state: MinimaxState = defaultState(loadState());
   const persist = () => saveState(state);
+  // each model setting keeps its own local / RunningHub value (see rhModelSearch.ts)
+  applyRhMemory(state, { unetFirstLast: "h3_unetFirstLast", unetReference: "h3_unetReference", hiresLastModel: "h3_hiresLastModel", clipName: "h3_clipName", vaeVideo: "h3_vaeVideo", vaeAudio: "h3_vaeAudio" }).then((c) => { if (c) persist(); });
 
   // Pipeline accordion — collapsible sections for the per-axis controls (SPEC_MINIMAX_H3_
   // PIPELINE_AXES.md Part 3). Expand state persists across reloads but isn't part of

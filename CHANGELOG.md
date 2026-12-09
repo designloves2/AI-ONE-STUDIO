@@ -3,6 +3,13 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.42.0] — 2026-12-09
+
+### Added
+- RunningHub model picker for a computer with no ComfyUI (node SPEC_RELAY_RH_MODEL_SEARCH.md, node v1.80.x): a `🔎 RunningHub` button beside the H3 model settings (UNet, text encoder, VAE) and every LoRA picker, only while RunningHub is the backend. One modal with a type select (UNet / LoRA / Checkpoint / GGUF / VAE-text encoder), search on button / Enter / type change, cards with thumbnail, base model and trigger words, "더 보기". The key stays on the server (`/aos/cloud/models/search`).
+- Typed text encoder / VAE names are checked on RunningHub (free) before they are used; known names `ae`, `qwen3vl_4b`, `qwen3.5_9b` are listed.
+- Each H3 model setting keeps its own local and RunningHub value: a RunningHub pick never overwrites the local one.
+
 ## [0.41.1] — 2026-12-09
 
 ### Fixed

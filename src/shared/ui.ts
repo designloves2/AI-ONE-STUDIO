@@ -171,6 +171,8 @@ export interface SearchableSelectHandle {
   el: HTMLElement;
   setValue(v: string): void;
   setOptions(opts: string[]): void;
+  addOption(v: string): void;
+  readonly options: string[];
   value: string;
 }
 
@@ -218,6 +220,13 @@ export function searchableSelect(initialOptions: string[], value: string, onChan
     setOptions(opts: string[]) {
       options = opts;
       buildOptions(filterIn.value);
+    },
+    addOption(v: string) {
+      if (!options.includes(v)) options = [...options, v];
+      buildOptions(filterIn.value);
+    },
+    get options() {
+      return options;
     },
     get value() {
       return s.value;

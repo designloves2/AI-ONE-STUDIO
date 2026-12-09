@@ -6,6 +6,8 @@ import { startInstallDetect } from "./installDetect";
 let mode: "local" | "cloud" = "local";
 // asked once when the app loads, so Generate knows the backend even before the top bar is drawn
 const asked = fetch("/aos/cloud/mode").then((r) => r.json()).then((d) => { if (d.mode === "cloud") mode = "cloud"; }).catch(() => {});
+/** resolves once the server has said which backend it uses */
+export const modeKnown = asked;
 export const isCloud = () => mode === "cloud";
 
 const LOCAL_ONLY = new Set(["Local GGUF", "ComfyUI Native", "Native (ComfyUI CLIP)", "Native CLIP (local)", "Llama GGUF (local llama.cpp)", "Local (TJ_NODE GGUF)", "ComfyUI TextGenerate"]);

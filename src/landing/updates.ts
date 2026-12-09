@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.44.2", date: "2026-12-09", title: "No more typing model names: the file-name window is gone, models are picked with 🔎" },
   { version: "0.44.1", date: "2026-12-09", title: "SeedVR2 on RunningHub offers only the model names it accepts" },
   { version: "0.44.0", date: "2026-12-09", title: "RunningHub model picker in LTX 2.5 and when only one screen uses RunningHub" },
   { version: "0.43.1", date: "2026-12-09", title: "RunningHub models you picked now stay put when the model boxes reload" },

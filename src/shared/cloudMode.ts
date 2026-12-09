@@ -75,61 +75,6 @@ function guardClicks() {
   }, true);
 }
 
-// the model file names RunningHub has: the tested ones are built in, others are typed here (nothing is renamed for you)
-async function editFileNames() {
-  const d = await (await fetch("/aos/cloud/files")).json();
-  const back = document.createElement("div");
-  back.style.cssText = "position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px";
-  const box = document.createElement("div");
-  box.style.cssText = "width:min(560px,100%);max-height:90vh;overflow:auto;background:#1a1a1a;border:1px solid #444;border-radius:10px;padding:14px;color:#ddd;font-size:12px;display:flex;flex-direction:column;gap:8px";
-  box.append(Object.assign(document.createElement("div"), { textContent: "RunningHub 파일 이름 추가 (한 줄에 하나). RunningHub에 있는 이름 그대로 입력하세요." }));
-  // only on the computer that runs the server: its folder is read there
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  const dirLabel = Object.assign(document.createElement("label"), { textContent: "이 PC의 ComfyUI models 폴더 (선택 사항, 한 줄에 하나: 이 안의 파일 중 RunningHub에도 있는 것을 목록에 넣습니다)" });
-  const dirInput = Object.assign(document.createElement("textarea"), { value: d.modelsDir || "", disabled: !local, rows: 3 });
-  dirInput.style.cssText = "display:block;width:100%;box-sizing:border-box;background:#111;color:#ddd;border:1px solid #444;border-radius:6px;padding:4px 6px;font-size:12px";
-  dirLabel.appendChild(dirInput);
-  box.appendChild(dirLabel);
-  const result = document.createElement("div");
-  result.style.cssText = "white-space:pre-wrap";
-  const areas = (d.kinds as string[]).map((kind) => {
-    const label = Object.assign(document.createElement("label"), { textContent: kind });
-    const area = document.createElement("textarea");
-    area.value = (d.names?.[kind] || []).join("\n");
-    area.rows = 2;
-    area.style.cssText = "display:block;width:100%;box-sizing:border-box;background:#111;color:#ddd;border:1px solid #444;border-radius:6px;padding:4px 6px;font-size:12px";
-    label.appendChild(area);
-    box.appendChild(label);
-    return [kind, area] as const;
-  });
-  const row = document.createElement("div");
-  row.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
-  const button = (text: string, onClick: () => void) => {
-    const b = Object.assign(document.createElement("button"), { textContent: text, onclick: onClick });
-    b.style.cssText = "background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:6px;padding:6px 14px;cursor:pointer";
-    row.appendChild(b);
-  };
-  button("Close", () => { back.remove(); if (changed) location.reload(); });
-  let changed = false;
-  button("Save & check", async () => {
-    const names = Object.fromEntries(areas.map(([k, a]) => [k, a.value.split("\n")]));
-    result.textContent = "저장하고 확인하는 중입니다… (무료)";
-    try {
-      const r = await (await fetch("/aos/cloud/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names, ...(local ? { modelsDir: dirInput.value } : {}), check: true }) })).json();
-      if (!r.ok) { result.textContent = r.error; return; }
-      changed = true;
-      const c = r.check;
-      const lines = [c.ok ? `확인한 파일 ${c.checked}개 중 RunningHub에 있는 것 ${c.found}개` : `확인 실패: ${c.error}`];
-      for (const t of c.typed || []) lines.push(`${t.found === true ? "✓ 있음" : t.found === false ? "✗ 없음" : "? 확인할 수 없는 종류"} — ${t.name}`);
-      result.textContent = lines.join("\n");
-    } catch (e) { result.textContent = String(e); }
-  });
-  box.appendChild(result);
-  box.appendChild(row);
-  back.appendChild(box);
-  document.body.appendChild(back);
-}
-
 // progress words for the cloud task (the node shows the same ones); there is no sampler progress to draw
 function watchTasks() {
   const line = document.createElement("div");
@@ -168,12 +113,6 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
     // !important: the phone layout forces the monitor visible with !important
     localWidgets.forEach((w) => w.style.setProperty("display", "none", "important"));
     watchTasks();
-    const files = document.createElement("button");
-    files.className = btn.className;
-    files.textContent = "☁ 파일";
-    files.title = "RunningHub model file names";
-    files.addEventListener("click", () => editFileNames());
-    queueMicrotask(() => btn.after(files));
     guardClicks();
     startInstallDetect(true);
     fetch("/object_info/TJ_H3Reference").then((r) => r.json()).then((d) => { hasAssets = !!d.TJ_H3Reference; lockLocalChoices(document); }).catch(() => {});

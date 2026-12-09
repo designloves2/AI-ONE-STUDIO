@@ -154,8 +154,9 @@ export function checkModels(refresh = false) {
   return running;
 }
 
-/** the once-a-day re-check, in the background, only after the user has run one */
+/** the once-a-day check, in the background and by itself (nobody types anything): names picked with 🔎 and files of a local models folder, if one is set */
 export function recheckIfStale() {
   const full = load('rh_check').full;
-  if (full && Date.now() - full > DAY) checkModels().catch(() => {});
+  const cfg = load('runninghub');
+  if (cfg.apiKey && cfg.workflowId && (!full || Date.now() - full > DAY)) checkModels().catch(() => {});
 }

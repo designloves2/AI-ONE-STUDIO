@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.2] — 2026-12-09
+
+### Removed
+- The top bar "☁ 파일" button and its window where model file names had to be typed by hand. Model names now come only from the 🔎 RunningHub picker (search, the known-name list for VAE / text encoder, and the picker's own free exists-check card).
+
+### Changed
+- The model existence check now runs by itself in the background (once, then once a day) instead of after the typing window.
+
 ## [0.44.1] — 2026-12-09
 
 ### Fixed

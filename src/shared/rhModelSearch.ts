@@ -144,12 +144,9 @@ const memRemember = (select: HTMLSelectElement, mode: string, value: string) => 
 /** applyRhMemory is kept for the screens that call it; the swap now happens in addRhSearch like the node */
 export function applyRhMemory(_state: Record<string, any>, _ids: Record<string, string>, _save?: () => void): Promise<boolean> { return Promise.resolve(false); }
 
-/** adds the 🔎 RunningHub button to a model picker; it shows while RunningHub is on (server mode or this screen's switch).
- *  `onPick` gets the chosen file name. */
-export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPickIn?: (name: string) => void, _id = "", _initial?: string) {
-  // no callback given: the picker's own change handler (the setting's onChange) runs, as if the name was chosen in the list
+/** node swapMode for one box: remembers {local, rh} per box and swaps them when the backend changes. Returns `put`. */
+function trackMode(h: SearchableSelectHandle, onPick: (name: string) => void) {
   const sel = () => h.el.querySelector("select") as HTMLSelectElement | null;
-  const onPick = onPickIn ?? (() => sel()?.dispatchEvent(new Event("change", { bubbles: true })));
   const put = (n: string, restoring: boolean) => {
     const s = sel();
     if (s && !restoring) { const m = memGet()[memKey(s)] || {}; if (!m.local) memRemember(s, "local", s.value); }
@@ -192,6 +189,15 @@ export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPick
   };
   void modeKnown.then(start);
   viewListener(window, "tj-rh-changed", () => setTimeout(swapMode, 0));
+  return put;
+}
+
+/** adds the 🔎 RunningHub button to a model picker; it shows while RunningHub is on (server mode or this screen's switch).
+ *  `onPick` gets the chosen file name. */
+export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPickIn?: (name: string) => void, _id = "", _initial?: string) {
+  // no callback given: the picker's own change handler (the setting's onChange) runs, as if the name was chosen in the list
+  const onPick = onPickIn ?? (() => (h.el.querySelector("select") as HTMLSelectElement | null)?.dispatchEvent(new Event("change", { bubbles: true })));
+  const put = trackMode(h, onPick);
   const pickAndFill = (n: string) => put(n, false);
   const first: Type = kind === "UNET" ? "UNET" : kind === "LORA" ? "LORA" : kind === "CKPT" ? "CHECKPOINT" : "LIST";
   const b = btn("🔎 RunningHub", () => pickerModal(first, [...h.options, "ae.safetensors", "qwen3vl_4b_bf16.safetensors", "qwen3.5_9b_bf16.safetensors"], (t, n, v) => remember(t === "LORA" ? "LORA" : t === "CHECKPOINT" ? "CKPT" : t === "LIST" ? kind : "UNET", n, v), pickAndFill));
@@ -224,6 +230,9 @@ export function fillSeedvr2(dit: SearchableSelectHandle, vae: SearchableSelectHa
     (h.el.querySelector("select") as HTMLSelectElement | null)?.replaceChildren(...list.map((o) => Object.assign(document.createElement("option"), { value: o, textContent: o })));
     h.setValue(cur);
   };
+  const noop = () => (dit.el.querySelector("select") as HTMLSelectElement | null)?.dispatchEvent(new Event("change", { bubbles: true }));
+  trackMode(dit, noop);
+  trackMode(vae, () => (vae.el.querySelector("select") as HTMLSelectElement | null)?.dispatchEvent(new Event("change", { bubbles: true })));
   const run = async () => {
     await modeKnown;
     if (!rhActive()) return;

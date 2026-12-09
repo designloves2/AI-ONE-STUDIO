@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.6] — 2026-12-09
+
+### Fixed
+- SeedVR2 DiT / VAE boxes now keep their own local and RunningHub value like every other model box (the node does this for every box that holds model files); before, switching the backend left the other backend's name in them.
+
 ## [0.44.5] — 2026-12-09
 
 ### Removed

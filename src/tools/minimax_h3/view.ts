@@ -486,7 +486,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     const issues = configIssues(state);
     const off = modes.filter((m) => !m.enabled).map((m) => m.label);
     const parts: string[] = [];
-    if (issues.length) parts.push(`Settings needs ${issues.join(", ")}`);
+    if (issues.length && isCloud()) parts.push("설정에서 H3 모델을 선택하세요");
+    else if (issues.length) parts.push(`Settings needs ${issues.join(", ")}`);
     else if (off.length) parts.push(`${off.join(" / ")} unavailable — UNET not set`);
     if (parts.length) {
       warnTag.innerHTML = `<span>⚠</span><span>${parts.join(" · ")}</span>`;
@@ -3326,7 +3327,10 @@ export function renderMinimaxH3(container: HTMLElement) {
     setLeftLocked(running);
     leftPanel.innerHTML = "";
 
-    if (!faceRefineReady(state)) {
+    if (!faceRefineReady(state) && isCloud()) {
+      // RunningHub: say what is missing but keep the tab usable (Generate stops it)
+      leftPanel.appendChild(panel([el("div", { text: "설정에서 H3 모델을 선택하세요 (⚙ Settings → Models). missing: " + faceRefineMissing(state).join(", "), style: { fontSize: "11px", color: C.warn } })]));
+    } else if (!faceRefineReady(state)) {
       leftPanel.appendChild(panel([
         el("div", { html: "⚙ <b>H3 Face Refine</b> needs a face detector set first.<br>Open <b>⚙ Settings → Models → H3 Face Refine</b> and pick one.", style: { fontSize: "12px", lineHeight: "1.6" } }),
         el("div", { text: "missing: " + faceRefineMissing(state).join(", "), style: { fontSize: "11px", color: C.warn, marginTop: "4px" } }),

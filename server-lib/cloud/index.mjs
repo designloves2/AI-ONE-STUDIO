@@ -23,7 +23,17 @@ function openInBrowser(url) {
 }
 // Keys are shared by the apps that use this folder, the backend switch is not: each app that copies this file sets its own name.
 const MODE_FILE = 'backend_web';
-export const cloudMode = () => load(MODE_FILE).mode === 'cloud';
+// A computer that has never had a ComfyUI (a first install, RunningHub only) cannot run locally: whatever is saved, it is RunningHub.
+// "Never" = no probe of this server's ComfyUI has ever answered; once one has, the saved choice is honoured again.
+let comfySeen = !!load('comfy_seen').seen, comfyDown = false;
+async function probeComfy() {
+  const alive = await localAlive();
+  comfyDown = !alive;
+  if (alive && !comfySeen) { comfySeen = true; save('comfy_seen', { seen: true }); }
+}
+setTimeout(() => { probeComfy(); setInterval(probeComfy, 5000).unref(); }, 1500).unref();
+const noLocal = () => !comfySeen && comfyDown;
+export const cloudMode = () => load(MODE_FILE).mode === 'cloud' || noLocal();
 
 function send(res, code, body) {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -76,6 +86,7 @@ export async function handleCloud(req, res) {
       return true;
     }
     if (isMode) {
+      if (req.method === 'POST' && body.mode !== 'cloud' && noLocal()) return send(res, 200, { ok: false, error: 'There is no ComfyUI on this computer, so only RunningHub can be used.' }), true;
       if (req.method === 'POST') save(MODE_FILE, { mode: body.mode === 'cloud' ? 'cloud' : 'local' });
       send(res, 200, { ok: true, mode: cloudMode() ? 'cloud' : 'local' });
     } else if (isFiles) {

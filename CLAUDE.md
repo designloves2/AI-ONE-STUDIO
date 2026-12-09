@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.41.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.41.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 v0.41.1 (행 149): ComfyUI가 한 번도 안 켜진 PC는 서버가 RunningHub로 고정(`comfy_seen`), 로컬 전환 거절, 설정 읽기 실패≠키 없음, RunningHub에서 Face Refine 경고 제거. 미검증: 설치 앱, 키 입력 후 재시작, 모델 미선택 안내 문구, Canvers에 같은 패턴(조언만).
 - 2026-12-09 (행 145, v0.41.0): RunningHub에서 로컬 ComfyUI가 죽으면 연두색 점 항목 비활성(점 유지, 5초마다 확인, `installDetect.ts`). 새 점 항목에는 `data-local-box`(또는 select option)를 쓸 것. 가짜 로컬 서버로만 확인.
 - 2026-12-09 (행 146, v0.41.0): Face Refine RunningHub 실행 + 로컬 없을 때 영상에서 얼굴 클릭. 실제 RunningHub 1회 성공(106초, 18.02포인트, 소리 유지, 고른 얼굴만 변경). 추가 실행은 지시 있을 때만.
 - 2026-12-09 (행 147, v0.41.0): Face Refine 구간(`frStart`/`frLength`) + 원본에 이어 붙이기 + 남은 포인트 표시.

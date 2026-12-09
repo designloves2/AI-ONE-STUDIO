@@ -18,7 +18,8 @@ const call = async (path: string, body?: unknown): Promise<any> => {
   const r = await fetch(BASE + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   return r.json();
 };
-export const rhConfig = () => call("config").catch(() => ({}));
+/** null = the settings could not be read at all (no ComfyUI behind this server), which is not the same as "no key" */
+export const rhConfig = (): Promise<any | null> => call("config").catch(() => null);
 
 // ── running tasks of this page ─────────────────────────────────────────────
 /** a job with its own Stop (the gallery's post-processing): the screen's Stop leaves it alone */
@@ -305,6 +306,12 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     }
     if (!rhOn()) {
       const c = await rhConfig();
+      if (!c) {
+        // the node pack's settings live in ComfyUI; without one only the server's own RunningHub mode (its own key store) can run
+        const d = await (await fetch("/aos/cloud/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "cloud" }) })).json().catch(() => ({}));
+        if (!d.ok) return alert("ComfyUI에 연결되지 않아 RunningHub 설정을 읽지 못했습니다. " + (d.error || ""));
+        return location.reload();
+      }
       if (!c.hasKey || !c.workflowId) return alert("RunningHub API Key와 Workflow ID를 먼저 입력하세요 (⚙ 설정의 RunningHub 칸).");
     }
     localStorage.setItem(store, rhOn() ? "0" : "1");
@@ -355,6 +362,6 @@ export function rhSettingsRow(style: { bg: string; border: string }): HTMLElemen
     links.append(a);
   }
   box.append(head, key, wf, note, links);
-  rhConfig().then(show);
+  rhConfig().then((c) => show(c || {}));
   return box;
 }

@@ -7,6 +7,7 @@ export const API = "/minimax_h3_one";
 export const SUBFOLDER = "one_minimax_h3";
 export const FPS = 24;
 
+import { isCloud } from "../../shared/cloudMode";
 import { bilingualSlots } from "../../shared/bilingual";
 import { normalizeRefMod } from "./refmod";
 /** The Korean view / newest mark / view that go with a bilingual field (shared/bilingual.ts). */
@@ -1731,6 +1732,8 @@ export function generationModesFor(state: MinimaxState) {
       return { ...m, enabled: true, reason: "" };
     }
     if (m.key === "facerefine") {
+      // on RunningHub the models are the RunningHub file names, not this computer's list: nothing to gate here (Generate checks)
+      if (isCloud()) return { ...m, enabled: true, reason: "" };
       // Uses MiniMaxH3ReferenceToVideo's conditioning shape either way; the Reference UNET
       // is only required when NOT running Face Refine's own separate model set.
       const needsMainRef = !state.frUseCustomModel;

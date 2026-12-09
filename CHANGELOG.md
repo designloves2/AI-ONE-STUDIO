@@ -3,6 +3,13 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.41.1] — 2026-12-09
+
+### Fixed
+- A computer that never had a ComfyUI (first install, RunningHub only) now always uses RunningHub: the saved "local" choice is ignored and switching to local is refused with a message (`server-lib/cloud/index.mjs`, `comfy_seen`).
+- Switching back to RunningHub from local no longer says "enter API Key" when the settings simply could not be read (no ComfyUI); it switches the server to RunningHub instead.
+- Face Refine and the other RunningHub-capable modes stay open on RunningHub: the orange "UNET not set" warning is replaced by a hint "설정에서 H3 모델을 선택하세요" and Generate does the blocking.
+
 ## [0.41.0] — 2026-12-09
 
 ### Added

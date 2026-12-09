@@ -8,7 +8,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { ZImageState } from "./core";
 import { C, el, SUBFOLDER } from "./core";
 import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
-import { rhSelect } from "../../shared/rhModelSearch";
+import { rhSelect, rhActive } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface AppConfig {
@@ -48,9 +48,9 @@ export function createSettingsOverlay(state: ZImageState, ctx: SettingsCtx) {
     const diff = ["none", ...(data.diffusion_models || [])];
     const te = ["none", ...(data.text_encoders || [])];
     const vaes = ["none", ...(data.vaes || [])];
-    if (data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
-    if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
-    if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
+    if (!rhActive() && data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
+    if (!rhActive() && data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
+    if (!rhActive() && data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
     modelSel = rhSelect("UNET", "zimage_model", diff, state.model, (v) => { state.model = v; ctx.persist(); });
     teSel = rhSelect("TEXT", "zimage_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
     vaeSel = rhSelect("VAE", "zimage_vae", vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });

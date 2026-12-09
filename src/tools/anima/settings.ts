@@ -7,7 +7,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { AnimaState } from "./core";
 import { C, el, SUBFOLDER, MANUAL_TEXT } from "./core";
 import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
-import { rhSelect } from "../../shared/rhModelSearch";
+import { rhSelect, rhActive } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface AppConfig {
@@ -48,11 +48,11 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
     const te = ["none", ...(data.text_encoders || [])];
     const vaes = ["none", ...(data.vaes || [])];
     const loras = ["none", ...(data.loras || [])];
-    if (data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
-    if (data.diffusion_models?.length && !diff.includes(state.previewModel)) state.previewModel = "none";
-    if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
-    if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
-    if (data.loras?.length && !loras.includes(state.turboLora)) state.turboLora = "none";
+    if (!rhActive() && data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
+    if (!rhActive() && data.diffusion_models?.length && !diff.includes(state.previewModel)) state.previewModel = "none";
+    if (!rhActive() && data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
+    if (!rhActive() && data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
+    if (!rhActive() && data.loras?.length && !loras.includes(state.turboLora)) state.turboLora = "none";
     modelSel = rhSelect("UNET", "anima_model", diff, state.model, (v) => { state.model = v; ctx.persist(); });
     previewSel = rhSelect("UNET", "anima_previewModel", diff, state.previewModel, (v) => { state.previewModel = v; ctx.persist(); });
     teSel = rhSelect("TEXT", "anima_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });

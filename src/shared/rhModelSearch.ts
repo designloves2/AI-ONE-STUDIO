@@ -2,6 +2,8 @@
 // on RunningHub (a modal, only on the button / Enter: about 20 searches a minute); text encoder and VAE cannot be searched there,
 // so they get a filter over the names this app knows plus free typing. Picking adds the name to the RunningHub file names.
 import { isCloud, modeKnown } from "./cloudMode";
+import { rhOn } from "./rhScreen";
+import { viewListener } from "./viewScope";
 import { searchableSelect, type SearchableSelectHandle } from "./ui";
 
 export type RhModelKind = "UNET" | "LORA" | "TEXT" | "VAE" | "CKPT";
@@ -18,7 +20,15 @@ const btn = (text: string, onClick: () => void): HTMLButtonElement => {
 
 /** the name becomes choosable for RunningHub runs (the server only sends names it knows). `verify`: ask RunningHub (free)
  *  whether a typed name exists; returns "" when it does, else why not. */
+export const rhActive = () => isCloud() || rhOn();
+/** with a local ComfyUI the node pack answers (its own key); without one this app's server does */
+const SEARCH = () => (isCloud() ? "/aos/cloud/models/search" : "/tj_studio_one/runninghub/search");
 async function remember(kind: RhModelKind, name: string, verify = false): Promise<string> {
+  if (!isCloud()) {
+    if (!verify) return "";
+    const r = await (await fetch(`/tj_studio_one/runninghub/exists?name=${encodeURIComponent(name)}`)).json().catch(() => ({}));
+    return r.ok === false ? `확인하지 못했습니다: ${r.error || ""}` : r.exists === false ? "RunningHub에 없는 이름입니다." : "";
+  }
   const d = await (await fetch("/aos/cloud/files")).json();
   const names: Record<string, string[]> = { ...(d.names || {}) };
   const key = LIST[kind];
@@ -88,7 +98,7 @@ async function pickerModal(first: Type, known: string[], remember: (type: Type, 
     const mine = ++ticket;
     go.textContent = "찾는 중…";
     try {
-      const r = await (await fetch(`/aos/cloud/models/search?type=${type.value}&q=${encodeURIComponent(input.value)}&page=${n}`)).json();
+      const r = await (await fetch(`${SEARCH()}?type=${type.value}&q=${encodeURIComponent(input.value)}&page=${n}`)).json();
       if (mine !== ticket) return;
       if (!r.ok) { total.textContent = r.error; total.style.color = "#ffb347"; return; }
       total.style.color = ""; total.textContent = `${r.total}개`;
@@ -117,22 +127,26 @@ async function pickerModal(first: Type, known: string[], remember: (type: Type, 
   run(1);
 }
 
-/** The saved value of each model setting follows the backend: RunningHub shows its own pick, local its own. Run once the
- *  backend is known (a RunningHub pick never overwrites the local value). Returns whether anything changed. */
-export function applyRhMemory(state: Record<string, any>, ids: Record<string, string>): Promise<boolean> {
-  return modeKnown.then(() => {
+/** The saved value of each model setting follows the backend: RunningHub shows its own pick, local its own. Applied once the
+ *  backend is known and again when this screen's switch flips (a RunningHub pick never overwrites the local value).
+ *  `save` runs after something changed. Returns whether anything changed the first time. */
+export function applyRhMemory(state: Record<string, any>, ids: Record<string, string>, save?: () => void): Promise<boolean> {
+  const apply = () => {
     let changed = false;
     for (const [key, id] of Object.entries(ids)) {
       let m: { local?: string; rh?: string } = {};
       try { m = JSON.parse(localStorage.getItem(`aos_rhmem_${id}`) || "{}"); } catch { /* none */ }
-      const want = isCloud() ? m.rh : m.local;
+      const want = rhActive() ? m.rh : m.local;
       if (want && state[key] !== want) { state[key] = want; changed = true; }
     }
     return changed;
-  });
+  };
+  viewListener(window, "tj-rh-changed", () => { if (apply()) save?.(); });
+  return modeKnown.then(() => { const c = apply(); if (c) save?.(); return c; });
 }
 
-/** adds a 🔍 button to a model picker; only where there is no ComfyUI (RunningHub mode). `onPick` gets the chosen file name. */
+/** adds the 🔎 RunningHub button to a model picker; it shows while RunningHub is on (server mode or this screen's switch).
+ *  `onPick` gets the chosen file name. */
 export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPickIn?: (name: string) => void, id = "", initial?: string) {
   // no callback given: the picker's own change handler (the setting's onChange) runs, as if the name was chosen in the list
   const onPick = onPickIn ?? (() => h.el.querySelector("select")?.dispatchEvent(new Event("change", { bubbles: true })));
@@ -144,12 +158,12 @@ export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPick
   const pairs = (): { local: string; rh: string }[] => { try { return JSON.parse(localStorage.getItem("aos_rhlora") || "[]"); } catch { return []; } };
   const byPairs = !memKey && kind === "LORA";
   let lastValue = initial;   // the setting's value (the list may not hold it, then the box shows its first entry instead)
-  if (byPairs) setTimeout(() => {
-    const v = initial ?? h.value, p = isCloud() ? pairs().find((x) => x.local === v && v && v !== "none") : pairs().find((x) => x.rh === v);
-    const want = p ? (isCloud() ? p.rh : p.local) : "";
-    if (want && want !== v) put(want);
-  }, 0);
-  if (!isCloud()) return h;
+  const swap = () => {
+    const v = lastValue ?? h.value, on = rhActive(), p = on ? pairs().find((x) => x.local === v && v && v !== "none") : pairs().find((x) => x.rh === v);
+    const want = p ? (on ? p.rh : p.local) : "";
+    if (want && want !== v) { lastValue = want; put(want); }
+  };
+  if (byPairs) { setTimeout(swap, 0); viewListener(window, "tj-rh-changed", () => { if (h.el.isConnected) swap(); }); }
   const pickAndFill = (n: string) => {
     if (byPairs) {
       const all = pairs(), cur = lastValue ?? h.value, own = all.find((x) => x.rh === cur);
@@ -167,6 +181,10 @@ export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPick
   h.el.style.flex = "1";
   h.el.style.minWidth = "0";
   row.append(h.el, b);
+  const show = () => { b.style.display = rhActive() ? "" : "none"; };
+  show();
+  modeKnown.then(show);
+  viewListener(window, "tj-rh-changed", show);
   (h as { el: HTMLElement }).el = row;
   return h;
 }

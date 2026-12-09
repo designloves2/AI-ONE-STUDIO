@@ -47,7 +47,7 @@ export function renderMoss(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: MossState = defaultState(loadState());
-  applyRhMemory(state, {"model": "moss_model", "textEncoder": "moss_textEncoder", "vae": "moss_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"model": "moss_model", "textEncoder": "moss_textEncoder", "vae": "moss_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

@@ -47,7 +47,7 @@ export function renderKlein(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: KleinState = defaultState(loadState());
-  applyRhMemory(state, {"model": "klein_model", "textEncoder": "klein_textEncoder", "vae": "klein_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"model": "klein_model", "textEncoder": "klein_textEncoder", "vae": "klein_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

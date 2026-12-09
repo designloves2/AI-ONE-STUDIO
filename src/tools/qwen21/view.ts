@@ -51,7 +51,7 @@ export function renderQwen21(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: Q21State = defaultState(loadState());
-  applyRhMemory(state, {"model": "qwen21_model", "textEncoder": "qwen21_textEncoder", "vae": "qwen21_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"model": "qwen21_model", "textEncoder": "qwen21_textEncoder", "vae": "qwen21_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

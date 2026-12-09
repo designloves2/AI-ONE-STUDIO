@@ -12,7 +12,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { Q21State } from "./core";
 import { C, el, SUBFOLDER, POSE_SAM3D_MODEL_DEFAULT, POSE_SYSTEM_PROMPT_DEFAULT } from "./core";
 import { panel, label, button, row, col, searchableSelect, numberField } from "../../shared/ui";
-import { rhSelect } from "../../shared/rhModelSearch";
+import { rhSelect, rhActive, applyRhMemory } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface SettingsCtx {
@@ -61,12 +61,15 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
     const loras = ["none", ...(data.loras || [])];
     // A saved name that is not (yet) in the loaded list stays selectable instead of silently showing "none".
     if (state.poseLoraModel && state.poseLoraModel !== "none" && !loras.includes(state.poseLoraModel)) loras.splice(1, 0, state.poseLoraModel);
-    if ((data.diffusion_models?.length || data.gguf?.length) && !diff.includes(state.model)) state.model = "none";
-    if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
-    if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
-    modelSel = rhSelect("UNET", "qwen21_model", diff, state.model, (v) => { state.model = v; changed({ selected_model: v }); });
-    teSel = rhSelect("TEXT", "qwen21_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; changed({ selected_text_encoder: v }); });
-    vaeSel = rhSelect("VAE", "qwen21_vae", vaes, state.vae, (v) => { state.vae = v; changed({ selected_vae: v }); });
+    // (a RunningHub name is not in the local list: with RunningHub on, nothing is reset)
+    if (!rhActive()) {
+      if ((data.diffusion_models?.length || data.gguf?.length) && !diff.includes(state.model)) state.model = "none";
+      if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
+      if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
+    }
+    modelSel = rhSelect("UNET", "qwen21_model", diff, state.model, (v) => { state.model = v; changed(rhActive() ? {} : { selected_model: v }); });
+    teSel = rhSelect("TEXT", "qwen21_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; changed(rhActive() ? {} : { selected_text_encoder: v }); });
+    vaeSel = rhSelect("VAE", "qwen21_vae", vaes, state.vae, (v) => { state.vae = v; changed(rhActive() ? {} : { selected_vae: v }); });
     poseLoraSel = loraSelect(loras, state.poseLoraModel || "none", (v) => { state.poseLoraModel = v; changed({ pose_lora_model: v }); });
     modelWrap.appendChild(col([label("Diffusion Model (UNETLoader)"), modelSel.el]));
     teWrap.appendChild(col([label("Text Encoder (Qwen3-VL)"), teSel.el]));
@@ -186,6 +189,11 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       if (cfg.selected_model) state.model = cfg.selected_model;
       if (cfg.selected_text_encoder) state.textEncoder = cfg.selected_text_encoder;
       if (cfg.selected_vae) state.vae = cfg.selected_vae;
+      // the server config holds the local choice: with RunningHub on, this screen's own RunningHub pick goes back on top
+      applyRhMemory(state, { model: "qwen21_model", textEncoder: "qwen21_textEncoder", vae: "qwen21_vae" }, () => {
+        ctx.persist();
+        for (const [h, v] of [[modelSel, state.model], [teSel, state.textEncoder], [vaeSel, state.vae]] as const) if (h && v) { h.addOption(v); h.setValue(v); }
+      });
       if (cfg.negative_prompt && !state.negativePrompt) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
       if (cfg.prompt_suffix && !state.promptSuffix) { state.promptSuffix = cfg.prompt_suffix; suffixIn.value = cfg.prompt_suffix; }
       if (cfg.save_subfolder && !state.saveSubfolder) { state.saveSubfolder = cfg.save_subfolder; pathIn.value = cfg.save_subfolder; }

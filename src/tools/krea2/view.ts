@@ -46,7 +46,7 @@ export function renderKrea2(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: Krea2State = defaultState(loadState());
-  applyRhMemory(state, {"model": "krea2_model", "textEncoder": "krea2_textEncoder", "vae": "krea2_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"model": "krea2_model", "textEncoder": "krea2_textEncoder", "vae": "krea2_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

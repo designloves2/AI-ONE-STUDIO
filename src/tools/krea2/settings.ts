@@ -8,7 +8,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { Krea2State } from "./core";
 import { C, el, SUBFOLDER, safeDepthCkpt } from "./core";
 import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
-import { rhSelect } from "../../shared/rhModelSearch";
+import { rhSelect, rhActive } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface AppConfig {
@@ -48,9 +48,9 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
     const diff = ["none", ...(data.diffusion_models || [])];
     const te = ["none", ...(data.text_encoders || [])];
     const vaes = ["none", ...(data.vaes || [])];
-    if (data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
-    if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
-    if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
+    if (!rhActive() && data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
+    if (!rhActive() && data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
+    if (!rhActive() && data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
     modelSel = rhSelect("UNET", "krea2_model", diff, state.model, (v) => { state.model = v; ctx.persist(); });
     teSel = rhSelect("TEXT", "krea2_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
     vaeSel = rhSelect("VAE", "krea2_vae", vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });
@@ -83,8 +83,8 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
   function rebuildControlNet(loras: string[]) {
     [cnDepthWrap, cnCannyWrap].forEach((w) => (w.innerHTML = ""));
     const opts = ["none", ...(loras || []).filter((n) => n !== "none")];
-    if (loras?.length && !opts.includes(state.controlLoraDepth)) state.controlLoraDepth = "none";
-    if (loras?.length && !opts.includes(state.controlLoraCanny)) state.controlLoraCanny = "none";
+    if (!rhActive() && loras?.length && !opts.includes(state.controlLoraDepth)) state.controlLoraDepth = "none";
+    if (!rhActive() && loras?.length && !opts.includes(state.controlLoraCanny)) state.controlLoraCanny = "none";
     const depthSel = loraSelect(opts, state.controlLoraDepth, (v) => { state.controlLoraDepth = v; ctx.persist(); });
     const cannySel = loraSelect(opts, state.controlLoraCanny, (v) => { state.controlLoraCanny = v; ctx.persist(); });
     cnDepthWrap.appendChild(col([label("Depth Control LoRA"), depthSel.el]));
@@ -104,7 +104,7 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
   function rebuildIdentity(loras: string[]) {
     idLoraWrap.innerHTML = "";
     const opts = ["none", ...(loras || []).filter((n) => n !== "none")];
-    if (loras?.length && !opts.includes(state.identityLora)) state.identityLora = "none";
+    if (!rhActive() && loras?.length && !opts.includes(state.identityLora)) state.identityLora = "none";
     const sel = loraSelect(opts, state.identityLora, (v) => { state.identityLora = v; ctx.persist(); });
     idLoraWrap.appendChild(col([label("Identity Edit LoRA"), sel.el]));
   }

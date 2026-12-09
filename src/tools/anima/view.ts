@@ -46,7 +46,7 @@ export function renderAnima(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: AnimaState = defaultState(loadState());
-  applyRhMemory(state, {"model": "anima_model", "previewModel": "anima_previewModel", "textEncoder": "anima_textEncoder", "vae": "anima_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"model": "anima_model", "previewModel": "anima_previewModel", "textEncoder": "anima_textEncoder", "vae": "anima_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.0] — 2026-12-09
+
+### Added
+- RunningHub model picker (`🔎 RunningHub`) in LTX 2.5 settings (model, text encoder, video / audio VAE) with separate local / RunningHub values.
+- The picker also works when a local ComfyUI is running and RunningHub is only switched on for that screen (search goes through the node pack's key); flipping the screen switch brings back the matching model, text encoder, VAE and LoRA values.
+
+### Fixed
+- A RunningHub model name is no longer reset to "none" when an image tool's settings load (Anima, Klein, Krea2, Moss, Qwen 2511, Z-Image, Qwen 2.1).
+- Qwen 2.1: RunningHub picks are not written to the shared server config; the screen's own pick is restored over the server value.
+
 ## [0.43.1] — 2026-12-09
 
 ### Fixed

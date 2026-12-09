@@ -5,6 +5,7 @@
 // by every clip; per-run choices live in the node's left panel instead.
 import { autoRefreshModels, pulseModels } from "../../shared/modelRefresh";
 import { loraSelect } from "../../shared/loraList";
+import { addRhSearch, applyRhMemory } from "../../shared/rhModelSearch";
 import { C, BRAND, el, clear, SUBFOLDER } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { panel, label, button, numberField, row, col } from "./uiCommon";
@@ -46,7 +47,9 @@ function searchableSelect(options, value, onChange) {
     if (cur) cur.hidden = false;
   });
   wrap.appendChild(search); wrap.appendChild(sel);
-  return { el: wrap, getValue: () => sel.value, setValue: v => { sel.value = v; sel.title = v || ""; } };
+  return { el: wrap, getValue: () => sel.value, get value() { return sel.value; }, get options() { return Array.from(sel.options).map(o => o.value); },
+    addOption: v => { if (!Array.from(sel.options).some(o => o.value === v)) sel.appendChild(el("option", { value: v, text: v, title: v })); },
+    setValue: v => { sel.value = v; sel.title = v || ""; } };
 }
 
 function numField(value, onChange, { step = "0.01", min = null, max = null } = {}) {
@@ -154,11 +157,11 @@ export function createSettingsOverlay(state, ctx) {
     // ── LTX 2.5 Upscale mode — its own model set (generationMode "ltxupscale") ──
     const lup  = ["none", ...(modelData.latent_upscale_models || []).filter(x => x !== "none")];
     const lte  = ["none", ...(modelData.text_encoders_all || modelData.text_encoders || []).filter(x => x !== "none")];
-    const lxU  = searchableSelect(diff, state.ltxUnet           || "none", v => { state.ltxUnet = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); });
+    const lxU  = addRhSearch(searchableSelect(diff, state.ltxUnet           || "none", v => { state.ltxUnet = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); }), "UNET", undefined, "ltx25_ltxUnet", state.ltxUnet || "none");
     const lxLU = searchableSelect(lup,  state.ltxLatentUpscaler || "none", v => { state.ltxLatentUpscaler = v === "none" ? "" : v; ctx.persist(); ctx.refreshModes?.(); });
-    const lxC  = searchableSelect(lte,  state.ltxClip           || "none", v => { state.ltxClip = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); });
-    const lxVV = searchableSelect(vae,  state.ltxVaeVideo       || "none", v => { state.ltxVaeVideo = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); });
-    const lxVA = searchableSelect(vae,  state.ltxVaeAudio       || "none", v => { state.ltxVaeAudio = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); });
+    const lxC  = addRhSearch(searchableSelect(lte,  state.ltxClip           || "none", v => { state.ltxClip = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); }), "TEXT", undefined, "ltx25_ltxClip", state.ltxClip || "none");
+    const lxVV = addRhSearch(searchableSelect(vae,  state.ltxVaeVideo       || "none", v => { state.ltxVaeVideo = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); }), "VAE", undefined, "ltx25_ltxVaeVideo", state.ltxVaeVideo || "none");
+    const lxVA = addRhSearch(searchableSelect(vae,  state.ltxVaeAudio       || "none", v => { state.ltxVaeAudio = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); }), "VAE", undefined, "ltx25_ltxVaeAudio", state.ltxVaeAudio || "none");
     wrap.appendChild(panel([
       label("LTX 2.5 Model"),
       col([label("LTX model (.gguf or .safetensors)"), lxU.el]),

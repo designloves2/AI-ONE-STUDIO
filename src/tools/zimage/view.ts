@@ -50,7 +50,7 @@ export function renderZImage(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: ZImageState = defaultState(loadState());
-  applyRhMemory(state, {"model": "zimage_model", "textEncoder": "zimage_textEncoder", "vae": "zimage_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"model": "zimage_model", "textEncoder": "zimage_textEncoder", "vae": "zimage_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

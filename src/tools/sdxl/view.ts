@@ -48,7 +48,7 @@ export function renderSDXL(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: SDXLState = defaultState(loadState());
-  applyRhMemory(state, {"checkpoint": "sdxl_checkpoint", "refinerCheckpoint": "sdxl_refinerCheckpoint", "unet": "sdxl_unet", "clipL": "sdxl_clipL", "clipG": "sdxl_clipG", "vae": "sdxl_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
+  applyRhMemory(state, {"checkpoint": "sdxl_checkpoint", "refinerCheckpoint": "sdxl_refinerCheckpoint", "unet": "sdxl_unet", "clipL": "sdxl_clipL", "clipG": "sdxl_clipG", "vae": "sdxl_vae"}, () => saveState(state)); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

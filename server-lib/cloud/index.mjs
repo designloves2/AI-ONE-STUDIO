@@ -5,7 +5,7 @@
 // In "cloud" mode the ComfyUI routes are answered here (llm.mjs, comfy.mjs) instead of being forwarded.
 import { spawn } from 'node:child_process';
 import { load, save, dir } from './store.mjs';
-import { checkModels } from './models.mjs';
+import { checkModels, seedvr2Names } from './models.mjs';
 import { llmRoute } from './llm.mjs';
 import { searchModels } from './search.mjs';
 export { setLocalComfy } from './local.mjs';
@@ -70,6 +70,11 @@ export async function handleCloud(req, res) {
   }
   const isMode = p === '/aos/cloud/mode';
   const isFiles = p === '/aos/cloud/files';
+  if (p === '/aos/cloud/seedvr2' && req.method === 'GET') {
+    try { send(res, 200, { ok: true, ...await seedvr2Names() }); }
+    catch (e) { send(res, 200, { ok: false, error: e.message }); }
+    return true;
+  }
   if (p === '/aos/cloud/models/search' && req.method === 'GET') {
     const u = new URL(req.url, 'http://x').searchParams;
     try { send(res, 200, { ok: true, ...await searchModels({ type: u.get('type'), q: u.get('q') ?? '', page: u.get('page') ?? 1 }) }); }

@@ -4,6 +4,7 @@
 // UPSCALE — Faceswap/Angle 없음. Ref to Image와 Edit의 Images 2–10은 MiniMax H3의 압축 그리드
 // (imageSlot)를 그대로 재사용하고, Edit/Inpaint는 마스크 파일 대신 새 드로잉 도구(maskDraw.ts)로
 // 주석을 그려 추가 레퍼런스 이미지로 넣는다.
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { mountFolderSequence } from "../../shared/folderSequence";
 import { mountPreviewBg } from "../../shared/previewBg";
@@ -1091,7 +1092,7 @@ export function renderQwen21(root: HTMLElement) {
           ditSel.setValue(state.upscaleDitModel);
           vaeSel.setValue(state.upscaleVaeModel);
         }
-      });
+      }).then(() => fillSeedvr2(ditSel, vaeSel));
       seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
       seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
       seedBody.appendChild(panel([

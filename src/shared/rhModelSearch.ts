@@ -193,3 +193,26 @@ export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPick
 export function rhSelect(kind: RhModelKind, id: string, options: string[], value: string, onChange: (v: string) => void): SearchableSelectHandle {
   return addRhSearch(searchableSelect(options, value, onChange), kind, undefined, id);
 }
+
+/** SeedVR2 DiT / VAE boxes: RunningHub's loaders take a fixed list (not the library search); only names RunningHub accepts
+ *  are offered. Without RunningHub the boxes are left as the local folder filled them. */
+export function fillSeedvr2(dit: SearchableSelectHandle, vae: SearchableSelectHandle, ids?: { dit: string; vae: string }) {
+  const url = () => (isCloud() ? "/aos/cloud/seedvr2" : "/tj_studio_one/runninghub/seedvr2");
+  const put = (h: SearchableSelectHandle, names: string[]) => {
+    const cur = h.value, list = ["none", ...names];
+    if (cur && cur !== "none" && !list.includes(cur)) list.push(cur);   // a saved name stays visible (the submit check refuses it)
+    (h.el.querySelector("select") as HTMLSelectElement | null)?.replaceChildren(...list.map((o) => Object.assign(document.createElement("option"), { value: o, textContent: o })));
+    h.setValue(cur);
+  };
+  const run = async () => {
+    await modeKnown;
+    if (!rhActive()) return;
+    const r = await fetch(url()).then((x) => x.json()).catch(() => null);
+    if (!r?.ok || !h_ok(r)) return;
+    put(dit, r.dit); put(vae, r.vae);
+  };
+  const h_ok = (r: any) => Array.isArray(r.dit) && Array.isArray(r.vae);
+  void ids;
+  void run();
+  viewListener(window, "tj-rh-changed", () => { void run(); });
+}

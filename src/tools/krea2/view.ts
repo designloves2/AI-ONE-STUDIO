@@ -2,6 +2,7 @@
 // MiniMax H3(view.ts)의 레이아웃 패턴(subBar/leftPanel/rightPanel/promptWrap/statusWrap +
 // 외부 큐 배너)을 따르되, Krea2는 단발성(single-shot) 생성이라 릴레이 루프가 없다.
 // 상태 필드/그래프는 원본 web/krea2/*.js 와 1:1로 맞춘다 (core.ts/graphBuilder.ts 주석 참고).
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { Krea2State } from "./core";
@@ -800,7 +801,7 @@ export function renderKrea2(root: HTMLElement) {
           ditSel.setValue(state.upscaleDitModel);
           vaeSel.setValue(state.upscaleVaeModel);
         }
-      });
+      }).then(() => fillSeedvr2(ditSel, vaeSel));
       seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
       seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
       seedBody.appendChild(panel([

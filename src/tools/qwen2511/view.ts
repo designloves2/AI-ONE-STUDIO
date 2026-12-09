@@ -1,6 +1,7 @@
 // view.ts — Qwen Image Edit 2511 메인 화면 조립. Klein의 레이아웃(450px 좌측 패널, 180px 프롬프트,
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 그대로 따르되, KV Cache 버튼은 없고
 // 대신 7개 모드(T2I/I2I/EDIT/PAINT/FACESWAP/ANGLE/UPSCALE)와 ANGLE 모드의 3D 카메라 컨트롤을 추가한다.
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { QEState, QEMode, PaintSubMode } from "./core";
@@ -824,7 +825,7 @@ export function renderQwen2511(root: HTMLElement) {
           ditSel.setValue(state.upscaleDitModel);
           vaeSel.setValue(state.upscaleVaeModel);
         }
-      });
+      }).then(() => fillSeedvr2(ditSel, vaeSel));
       seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
       seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
       seedBody.appendChild(panel([

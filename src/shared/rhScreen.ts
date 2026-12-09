@@ -224,6 +224,16 @@ async function run(graph: any, job: RhJob & { screen: string }, stopped: () => b
  *  Call rhDone(screen) when a local job that came back as null has finished. */
 export async function rhMaybe(graph: any, screen: string, on = rhOn(screen), stopped: () => boolean = () => false, own?: RhJob): Promise<{ byNode: Record<string, any> } | null> {
   if (!graph || !on || Object.values<any>(graph).some((n) => n.class_type === "TextGenerate")) return null;
+  // SeedVR2 names: RunningHub's loaders take a fixed list; a name outside it stops here, before anything is sent
+  const seed = Object.values<any>(graph).filter((n) => /^SeedVR2Load(DiT|VAE)Model$/.test(n.class_type));
+  if (seed.length) {
+    const ok = await call("seedvr2").catch(() => null);
+    if (ok?.ok) for (const n of seed) {
+      const name = String(n.inputs?.model ?? ""), list: string[] = n.class_type.includes("DiT") ? ok.dit : ok.vae;
+      if (!name || name === "none") throw new Error(`설정에서 H3 모델을 선택하세요 (SeedVR2 ${n.class_type.includes("DiT") ? "DiT" : "VAE"})`);
+      if (!list.includes(name.split(/[\\/]/).pop()!)) throw new Error(`RunningHub에 없는 모델입니다: ${name}. 모델 설정에서 RunningHub 목록으로 골라 주세요.`);
+    }
+  }
   const check = await call("check", { graph }).catch(() => null);
   if (!check) throw new Error("RunningHub를 쓰려면 원노드 팩 v1.76 이상이 필요합니다.");
   setWhy(screen, check.local || "");

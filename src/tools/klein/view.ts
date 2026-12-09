@@ -1,6 +1,7 @@
 // view.ts — Flux2 Klein 메인 화면 조립. Krea2/Z-Image와 완전히 동일한 레이아웃/상호작용
 // 패턴(450px 좌측 패널, 180px 프롬프트, Generate/Stop 동일 위치)을 재사용하되, Klein 고유
 // 기능(KV Cache 토글, Inpaint↔Outpaint 서브모드, Edit 다중 레퍼런스, Faceswap 전용 LoRA)을 추가한다.
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { KleinState, KleinMode, PaintSubMode } from "./core";
@@ -775,7 +776,7 @@ export function renderKlein(root: HTMLElement) {
           ditSel.setValue(state.upscaleDitModel);
           vaeSel.setValue(state.upscaleVaeModel);
         }
-      });
+      }).then(() => fillSeedvr2(ditSel, vaeSel));
       seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
       seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
       seedBody.appendChild(panel([

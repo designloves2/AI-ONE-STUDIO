@@ -3,6 +3,7 @@
 // DifferentialDiffusion 기반 Inpaint/Outpaint)을 반영한다. Klein/Qwen2511과 달리 Faceswap/Angle는
 // 원본에 없으므로 이식하지 않는다. Templates/Prompt-Expand는 원본에도 있고(pool="sdxl") 이 사이트
 // 초기 포팅 때 빠졌던 것 — SPEC_PROMPT_TEMPLATE_SYNC.md 계기로 추가.
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { SDXLState, SDXLMode, UpscaleMode } from "./core";
@@ -669,7 +670,7 @@ export function renderSDXL(root: HTMLElement) {
             ditSel.setValue(state.upscaleDitModel);
             vaeSel.setValue(state.upscaleVaeModel);
           }
-        });
+        }).then(() => fillSeedvr2(ditSel, vaeSel));
         leftScroll.appendChild(panel([label("DiT Model"), ditSel.el]));
         leftScroll.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
         leftScroll.appendChild(panel([

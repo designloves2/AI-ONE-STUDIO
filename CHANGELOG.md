@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.1] — 2026-12-09
+
+### Fixed
+- SeedVR2 on RunningHub: the DiT / VAE boxes in the image tools' Upscale panels now offer only names RunningHub's loaders accept (asked with a free check, not the library search, which shows names the loader refuses). A SeedVR2 name outside that list stops before sending with "RunningHub에 없는 모델입니다 …" (node v1.80.4).
+
 ## [0.44.0] — 2026-12-09
 
 ### Added

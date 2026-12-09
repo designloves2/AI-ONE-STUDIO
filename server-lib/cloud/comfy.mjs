@@ -8,7 +8,7 @@ import { createRunningHub, KNOWN_NAMES } from './runninghub.mjs';
 import { h3Route } from './h3.mjs';
 import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward, scanFaces } from './local.mjs';
 import { musicRoute } from './music.mjs';
-import { foundNames, typedNames, recheckIfStale } from './models.mjs';
+import { foundNames, typedNames, recheckIfStale, seedvr2Problem } from './models.mjs';
 
 const catalog = JSON.parse(fs.readFileSync(new URL('./data/rh_models.json', import.meta.url), 'utf8'));
 const paths = JSON.parse(fs.readFileSync(new URL('../../comfy_paths.json', import.meta.url), 'utf8'));
@@ -89,6 +89,7 @@ const base = (v) => path.posix.basename(String(v ?? '').split(path.win32.sep).jo
 export function modelProblem(graph) {
   const known = new Set([...Object.values(catalog.lists).flat(), ...Object.values(typedNames()).flat(), ...Object.values(foundNames()).flat(), ...Object.keys(KNOWN_NAMES)].map(base));
   for (const node of Object.values(graph)) {
+    if (/^SeedVR2Load(DiT|VAE)Model$/.test(node?.class_type)) continue;   // asked of RunningHub itself (seedvr2Problem)
     for (const [key, value] of Object.entries(node?.inputs ?? {})) {
       if (!(MODEL_INPUT.test(key) || (node.class_type === 'ModelPatchLoader' && key === 'name')) || Array.isArray(value)) continue;
       const name = base(value);
@@ -363,7 +364,7 @@ export async function comfyRoute(req, res) {
       const why = localReason(b.prompt);
       if (why && !(await localAlive())) return send(400, { error: { message: why } }), true;
       if (!why) {
-        const problem = modelProblem(b.prompt);
+        const problem = modelProblem(b.prompt) || await seedvr2Problem(b.prompt).catch(() => '');
         if (problem) return send(400, { error: { message: problem } }), true;
         const c = load('runninghub');
         if (!c.apiKey || !c.workflowId) return send(400, { error: { message: 'Set the RunningHub API key and workflow ID first.' } }), true;

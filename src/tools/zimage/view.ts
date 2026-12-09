@@ -4,6 +4,7 @@
 // "왼쪽 메뉴 넓이와 프롬포트의 높이도 KREA2와 같은 사이즈"(450px / 180px 그대로 유지).
 // 7개 모드 버튼 전부 노출(원본 one_node_z_image_turbo.js MODES 그대로) — 미구현 모드(Phase 2:
 // Inpaint/Re-BG/ControlNet/Face Redraw)는 좌측에 "Coming soon" 안내만 표시하고 Generate는 막는다.
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { ZImageState, ZImageMode } from "./core";
@@ -672,7 +673,7 @@ export function renderZImage(root: HTMLElement) {
           ditSel.setValue(state.upscaleDitModel);
           vaeSel.setValue(state.upscaleVaeModel);
         }
-      });
+      }).then(() => fillSeedvr2(ditSel, vaeSel));
       seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
       seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
       seedBody.appendChild(panel([

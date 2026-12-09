@@ -1,6 +1,7 @@
 // view.ts — Anima 메인 화면 조립. Z-Image의 레이아웃(450px 좌측 패널, 180px 프롬프트,
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 그대로 따르되, Anima 고유의 4모드
 // (T2I/Inpainting/Any Control/Depth Control)와 TURBO 토글(Steps/CFG 자동 전환)을 반영한다.
+import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { AnimaState, AnimaMode } from "./core";
@@ -675,7 +676,7 @@ export function renderAnima(root: HTMLElement) {
           ditSel.setValue(state.upscaleDitModel);
           vaeSel.setValue(state.upscaleVaeModel);
         }
-      });
+      }).then(() => fillSeedvr2(ditSel, vaeSel));
       seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
       seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
       seedBody.appendChild(panel([

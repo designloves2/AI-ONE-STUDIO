@@ -7,7 +7,8 @@ import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
 import type { SDXLState, ModelLoaderMode } from "./core";
 import { C, el, SUBFOLDER, BRAND } from "./core";
-import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
+import { panel, label, button, row, col } from "../../shared/ui";
+import { rhSelect } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface AppConfig {
@@ -72,8 +73,8 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
   function buildCheckpointSection() {
     const ckpts = ["none", ...(_modelData.checkpoints || [])];
     const refiners = ["none", ...(_modelData.checkpoints || [])];
-    const ckptSel = searchableSelect(ckpts, state.checkpoint || "none", (v) => { state.checkpoint = v; ctx.persist(); });
-    const refinerSel = searchableSelect(refiners, state.refinerCheckpoint || "none", (v) => { state.refinerCheckpoint = v; ctx.persist(); });
+    const ckptSel = rhSelect("CKPT", "sdxl_checkpoint", ckpts, state.checkpoint || "none", (v) => { state.checkpoint = v; ctx.persist(); });
+    const refinerSel = rhSelect("CKPT", "sdxl_refinerCheckpoint", refiners, state.refinerCheckpoint || "none", (v) => { state.refinerCheckpoint = v; ctx.persist(); });
     const refTog = el("input", { type: "checkbox" }) as HTMLInputElement;
     refTog.checked = !!state.useRefiner;
     refTog.addEventListener("change", () => { state.useRefiner = refTog.checked; ctx.persist(); });
@@ -91,11 +92,11 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
     const te = ["none", ...(_modelData.text_encoders || [])];
     const vaes = ["none", ...(_modelData.vaes || [])];
     const refiners = ["none", ...(_modelData.checkpoints || [])];
-    const unetSel = searchableSelect(diff, state.unet || "none", (v) => { state.unet = v; ctx.persist(); });
-    const clipLSel = searchableSelect(te, state.clipL || "none", (v) => { state.clipL = v; ctx.persist(); });
-    const clipGSel = searchableSelect(te, state.clipG || "none", (v) => { state.clipG = v; ctx.persist(); });
-    const vaeSel = searchableSelect(vaes, state.vae || "none", (v) => { state.vae = v; ctx.persist(); });
-    const refinerSel = searchableSelect(refiners, state.refinerCheckpoint || "none", (v) => { state.refinerCheckpoint = v; ctx.persist(); });
+    const unetSel = rhSelect("UNET", "sdxl_unet", diff, state.unet || "none", (v) => { state.unet = v; ctx.persist(); });
+    const clipLSel = rhSelect("TEXT", "sdxl_clipL", te, state.clipL || "none", (v) => { state.clipL = v; ctx.persist(); });
+    const clipGSel = rhSelect("TEXT", "sdxl_clipG", te, state.clipG || "none", (v) => { state.clipG = v; ctx.persist(); });
+    const vaeSel = rhSelect("VAE", "sdxl_vae", vaes, state.vae || "none", (v) => { state.vae = v; ctx.persist(); });
+    const refinerSel = rhSelect("CKPT", "sdxl_refinerCheckpoint", refiners, state.refinerCheckpoint || "none", (v) => { state.refinerCheckpoint = v; ctx.persist(); });
     const refTog = el("input", { type: "checkbox" }) as HTMLInputElement;
     refTog.checked = !!state.useRefiner;
     refTog.addEventListener("change", () => { state.useRefiner = refTog.checked; ctx.persist(); });

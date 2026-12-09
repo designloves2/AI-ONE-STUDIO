@@ -4,6 +4,7 @@
 // UPSCALE — Faceswap/Angle 없음. Ref to Image와 Edit의 Images 2–10은 MiniMax H3의 압축 그리드
 // (imageSlot)를 그대로 재사용하고, Edit/Inpaint는 마스크 파일 대신 새 드로잉 도구(maskDraw.ts)로
 // 주석을 그려 추가 레퍼런스 이미지로 넣는다.
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { mountFolderSequence } from "../../shared/folderSequence";
 import { mountPreviewBg } from "../../shared/previewBg";
 import { loraSelect } from "../../shared/loraList";
@@ -50,6 +51,7 @@ export function renderQwen21(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: Q21State = defaultState(loadState());
+  applyRhMemory(state, {"model": "qwen21_model", "textEncoder": "qwen21_textEncoder", "vae": "qwen21_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

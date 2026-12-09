@@ -4,6 +4,7 @@
 // "왼쪽 메뉴 넓이와 프롬포트의 높이도 KREA2와 같은 사이즈"(450px / 180px 그대로 유지).
 // 7개 모드 버튼 전부 노출(원본 one_node_z_image_turbo.js MODES 그대로) — 미구현 모드(Phase 2:
 // Inpaint/Re-BG/ControlNet/Face Redraw)는 좌측에 "Coming soon" 안내만 표시하고 Generate는 막는다.
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { ZImageState, ZImageMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -49,6 +50,7 @@ export function renderZImage(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: ZImageState = defaultState(loadState());
+  applyRhMemory(state, {"model": "zimage_model", "textEncoder": "zimage_textEncoder", "vae": "zimage_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.42.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.43.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 v0.43.0 (행 151): 모델 고르기를 8개 이미지 도구+LoRA로 확대, 칸별 {local, rh} 기억(`applyRhMemory`), "RunningHub에 없는 모델" 사전 차단, 알림창→`toast`. 미완: LTX 2.5, ComfyUI+화면별 RunningHub 경로의 고르기(노드 `runninghub/search` 연결), Qwen 2.1 서버 설정 기억, 설치 앱.
 - 2026-12-09 v0.42.0 (행 150): RunningHub 모델 고르기(`src/shared/rhModelSearch.ts`, 서버 `cloud/search.mjs`) + 설정 칸별 {local, rh} 기억. 새 모델 선택 칸에는 `addRhSearch`(+id). 미검증: 실제 RunningHub 검색·존재 확인, H3 외 도구 UNet 칸, 화면별 스위치 경로, LoRA 기억.
 - 2026-12-09 v0.41.1 (행 149): ComfyUI가 한 번도 안 켜진 PC는 서버가 RunningHub로 고정(`comfy_seen`), 로컬 전환 거절, 설정 읽기 실패≠키 없음, RunningHub에서 Face Refine 경고 제거. 미검증: 설치 앱, 키 입력 후 재시작, 모델 미선택 안내 문구, Canvers에 같은 패턴(조언만).
 - 2026-12-09 (행 145, v0.41.0): RunningHub에서 로컬 ComfyUI가 죽으면 연두색 점 항목 비활성(점 유지, 5초마다 확인, `installDetect.ts`). 새 점 항목에는 `data-local-box`(또는 select option)를 쓸 것. 가짜 로컬 서버로만 확인.

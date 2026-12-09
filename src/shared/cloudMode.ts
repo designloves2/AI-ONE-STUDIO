@@ -1,7 +1,7 @@
 // cloudMode.ts — which backend this server uses: the local ComfyUI or RunningHub (node SPEC_RELAY_RUNNINGHUB_WEB.md).
 // The switch is stored on the server (/aos/cloud/mode) and is only ever changed by the button: running in the cloud
 // costs points. In RunningHub mode the choices that need a local model are locked and ComfyUI-only widgets are hidden.
-import { payError, pointsLabel } from "./rhMoney";
+import { payError, pointsLabel, toast } from "./rhMoney";
 import { startInstallDetect } from "./installDetect";
 let mode: "local" | "cloud" = "local";
 // asked once when the app loads, so Generate knows the backend even before the top bar is drawn
@@ -71,7 +71,7 @@ function guardClicks() {
     if (!message) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    alert(message);
+    toast(message);
   }, true);
 }
 
@@ -184,12 +184,12 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
   asked.then(paint);
   btn.addEventListener("click", async () => {
     const next = isCloud() ? "local" : "cloud";
-    if (next === "cloud" && !confirm("RunningHub 백엔드로 전환할까요? 생성할 때 RunningHub 포인트가 차감됩니다.")) return;
+    // switching costs nothing: points are only charged when something is generated (the button says so)
     try {
       const d = await (await fetch("/aos/cloud/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: next }) })).json();
-      if (!d.ok) return alert(d.error);
+      if (!d.ok) return toast(d.error);
       location.reload();
-    } catch (e) { alert(String(e)); }
+    } catch (e) { toast(String(e)); }
   });
   return btn;
 }

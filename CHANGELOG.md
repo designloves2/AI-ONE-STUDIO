@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.43.0] — 2026-12-09
+
+### Added
+- The RunningHub model picker (`🔎 RunningHub`) is now in the model settings of Anima, Klein, Krea2, Moss, Qwen 2.1, Qwen 2511, SDXL and Z-Image too (UNet / text encoder / VAE / checkpoint), not only H3 and LoRA.
+- Local and RunningHub values are kept separately for those settings and for LoRA rows; switching the backend brings back the right one.
+- A model that RunningHub does not have is stopped before sending: "RunningHub에 없는 모델입니다: … 모델 설정에서 RunningHub 목록으로 골라 주세요."; an empty model says "설정에서 H3 모델을 선택하세요".
+
+### Changed
+- Backend switch problems (no ComfyUI, missing key, links that cannot open) and the "turn this off first" messages now show on the page (`toast`) instead of a browser alert box; switching to RunningHub no longer asks for confirmation.
+
 ## [0.42.0] — 2026-12-09
 
 ### Added

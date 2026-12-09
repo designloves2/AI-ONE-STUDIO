@@ -2,6 +2,7 @@
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 따르되, Moss 고유의 5모드(T2I / R2I (bboxes) / I2I [Basic·Depth] / EDIT / INPAINT)를
 // 반영한다. 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/moss/one_node_moss.js (node f730ee9, ca925eb, 680f142).
 // 노드 전용(Prompt/pipe Override, prompt/settings 출력, ModelPreviewOverrideKJ 라이브 프리뷰, 1310x1034 크기)은 옮기지 않는다.
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { MossState, MossMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -46,6 +47,7 @@ export function renderMoss(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: MossState = defaultState(loadState());
+  applyRhMemory(state, {"model": "moss_model", "textEncoder": "moss_textEncoder", "vae": "moss_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

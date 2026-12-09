@@ -3,6 +3,7 @@
 // DifferentialDiffusion 기반 Inpaint/Outpaint)을 반영한다. Klein/Qwen2511과 달리 Faceswap/Angle는
 // 원본에 없으므로 이식하지 않는다. Templates/Prompt-Expand는 원본에도 있고(pool="sdxl") 이 사이트
 // 초기 포팅 때 빠졌던 것 — SPEC_PROMPT_TEMPLATE_SYNC.md 계기로 추가.
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { SDXLState, SDXLMode, UpscaleMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -47,6 +48,7 @@ export function renderSDXL(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: SDXLState = defaultState(loadState());
+  applyRhMemory(state, {"checkpoint": "sdxl_checkpoint", "refinerCheckpoint": "sdxl_refinerCheckpoint", "unet": "sdxl_unet", "clipL": "sdxl_clipL", "clipG": "sdxl_clipG", "vae": "sdxl_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

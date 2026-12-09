@@ -1,6 +1,7 @@
 // view.ts — Flux2 Klein 메인 화면 조립. Krea2/Z-Image와 완전히 동일한 레이아웃/상호작용
 // 패턴(450px 좌측 패널, 180px 프롬프트, Generate/Stop 동일 위치)을 재사용하되, Klein 고유
 // 기능(KV Cache 토글, Inpaint↔Outpaint 서브모드, Edit 다중 레퍼런스, Faceswap 전용 LoRA)을 추가한다.
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { KleinState, KleinMode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -46,6 +47,7 @@ export function renderKlein(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: KleinState = defaultState(loadState());
+  applyRhMemory(state, {"model": "klein_model", "textEncoder": "klein_textEncoder", "vae": "klein_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

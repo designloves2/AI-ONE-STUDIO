@@ -6,6 +6,7 @@
 //
 // LLM: local / openrouter 는 POST /music_one/llm/run (서버측), comfy 는 원본대로
 // TextGenerate 그래프를 큐에 넣어 처리 — 웹은 API 키를 들지 않는다.
+import { toast } from "../../shared/rhMoney";
 import { fetchAllPages } from "../../shared/pagedList";
 import { openGalleryTools } from "../../shared/galleryTools";
 import { customLLMControls } from "../../shared/customLlmControls";
@@ -1198,7 +1199,7 @@ export function renderMusic(container: HTMLElement) {
         state.engine === "acestep" && state.aceSamplerName === "jkass_quality" && "jkass_quality 샘플러 (Settings > Models에서 euler 등으로 변경)",
         state.engine === "yue2" && state.yue2Mode === "cover" && "Cover Music",
       ].filter(Boolean);
-      if (on.length) { alert(`${RH_NO}: ${on.join(", ")}`); return; }
+      if (on.length) { toast(`${RH_NO}: ${on.join(", ")}`); return; }
     }
     persist();
     const snap = JSON.parse(JSON.stringify(state));
@@ -1669,7 +1670,7 @@ export function renderMusic(container: HTMLElement) {
   async function coverImage(meta: any, opts: any) {
     const kb: any = await import("../krea2/graphBuilder");
     const kcfg = await comfyApi.fetchApi("/krea2_one/config").then((r) => r.json());
-    if (isCloud() && !(kcfg.selected_model && kcfg.selected_text_encoder && kcfg.selected_vae)) { alert("커버를 만들려면 모델을 선택하세요 (Krea2 > Settings)"); return null; }
+    if (isCloud() && !(kcfg.selected_model && kcfg.selected_text_encoder && kcfg.selected_vae)) { toast("커버를 만들려면 모델을 선택하세요 (Krea2 > Settings)"); return null; }
     const briefSrc = (opts && "brief" in opts) ? opts.brief : state.coverBrief;
     const brief = (briefSrc || "").trim();
     const llmInput = brief || [meta.title && `Title: ${meta.title}`, meta.lyrics && `Lyrics:\n${meta.lyrics}`].filter(Boolean).join("\n\n");

@@ -37,7 +37,7 @@ export function refreshOnApproach(target: HTMLElement, refresh: () => void) {
 
 /** searchableSelect for LoRA names; re-reads the LoRA folder on approach. `onList` gets each new list. */
 export function loraSelect(options: string[], value: string, onChange: (v: string) => void, onList?: (names: string[]) => void): SearchableSelectHandle {
-  const h = addRhSearch(searchableSelect(options, value, onChange), "LORA", onChange);
+  const h = addRhSearch(searchableSelect(options, value, onChange), "LORA", onChange, "", value);
   const keepNone = options.includes("none");
   let shown = options.join("\n");
   refreshOnApproach(h.el, () => {

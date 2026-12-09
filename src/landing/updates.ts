@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.43.0", date: "2026-12-09", title: "RunningHub model picker in every image tool, with separate local and RunningHub choices" },
   { version: "0.42.0", date: "2026-12-09", title: "Pick models straight from RunningHub, no local ComfyUI needed" },
   { version: "0.41.1", date: "2026-12-09", title: "RunningHub-only computers no longer get stuck on Local, and Face Refine stays open" },
   { version: "0.41.0", date: "2026-12-09", title: "Face Refine on RunningHub, refine just a range, live points and low-balance notices" },

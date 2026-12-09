@@ -1,6 +1,7 @@
 // view.ts — Anima 메인 화면 조립. Z-Image의 레이아웃(450px 좌측 패널, 180px 프롬프트,
 // Send-to/Compare/Reset/Unload/Settings/Gallery/Help 패턴)을 그대로 따르되, Anima 고유의 4모드
 // (T2I/Inpainting/Any Control/Depth Control)와 TURBO 토글(Steps/CFG 자동 전환)을 반영한다.
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { AnimaState, AnimaMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -45,6 +46,7 @@ export function renderAnima(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: AnimaState = defaultState(loadState());
+  applyRhMemory(state, {"model": "anima_model", "previewModel": "anima_previewModel", "textEncoder": "anima_textEncoder", "vae": "anima_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

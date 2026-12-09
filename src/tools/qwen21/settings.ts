@@ -12,6 +12,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { Q21State } from "./core";
 import { C, el, SUBFOLDER, POSE_SAM3D_MODEL_DEFAULT, POSE_SYSTEM_PROMPT_DEFAULT } from "./core";
 import { panel, label, button, row, col, searchableSelect, numberField } from "../../shared/ui";
+import { rhSelect } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface SettingsCtx {
@@ -63,9 +64,9 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
     if ((data.diffusion_models?.length || data.gguf?.length) && !diff.includes(state.model)) state.model = "none";
     if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
     if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
-    modelSel = searchableSelect(diff, state.model, (v) => { state.model = v; changed({ selected_model: v }); });
-    teSel = searchableSelect(te, state.textEncoder, (v) => { state.textEncoder = v; changed({ selected_text_encoder: v }); });
-    vaeSel = searchableSelect(vaes, state.vae, (v) => { state.vae = v; changed({ selected_vae: v }); });
+    modelSel = rhSelect("UNET", "qwen21_model", diff, state.model, (v) => { state.model = v; changed({ selected_model: v }); });
+    teSel = rhSelect("TEXT", "qwen21_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; changed({ selected_text_encoder: v }); });
+    vaeSel = rhSelect("VAE", "qwen21_vae", vaes, state.vae, (v) => { state.vae = v; changed({ selected_vae: v }); });
     poseLoraSel = loraSelect(loras, state.poseLoraModel || "none", (v) => { state.poseLoraModel = v; changed({ pose_lora_model: v }); });
     modelWrap.appendChild(col([label("Diffusion Model (UNETLoader)"), modelSel.el]));
     teWrap.appendChild(col([label("Text Encoder (Qwen3-VL)"), teSel.el]));

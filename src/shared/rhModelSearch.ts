@@ -2,10 +2,10 @@
 // on RunningHub (a modal, only on the button / Enter: about 20 searches a minute); text encoder and VAE cannot be searched there,
 // so they get a filter over the names this app knows plus free typing. Picking adds the name to the RunningHub file names.
 import { isCloud, modeKnown } from "./cloudMode";
-import type { SearchableSelectHandle } from "./ui";
+import { searchableSelect, type SearchableSelectHandle } from "./ui";
 
-export type RhModelKind = "UNET" | "LORA" | "TEXT" | "VAE";
-const LIST: Record<RhModelKind, string> = { UNET: "diffusion_models", LORA: "loras", TEXT: "text_encoders", VAE: "vaes" };
+export type RhModelKind = "UNET" | "LORA" | "TEXT" | "VAE" | "CKPT";
+const LIST: Record<RhModelKind, string> = { UNET: "diffusion_models", LORA: "loras", TEXT: "text_encoders", VAE: "vaes", CKPT: "checkpoints" };
 
 const css = (e: HTMLElement, s: string) => { e.style.cssText = s; return e; };
 const div = (s: string, text = "") => { const d = document.createElement("div"); d.textContent = text; return css(d, s); };
@@ -131,18 +131,34 @@ export function applyRhMemory(state: Record<string, any>, ids: Record<string, st
 }
 
 /** adds a 🔍 button to a model picker; only where there is no ComfyUI (RunningHub mode). `onPick` gets the chosen file name. */
-export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPick: (name: string) => void, id = "") {
+export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPickIn?: (name: string) => void, id = "", initial?: string) {
+  // no callback given: the picker's own change handler (the setting's onChange) runs, as if the name was chosen in the list
+  const onPick = onPickIn ?? (() => h.el.querySelector("select")?.dispatchEvent(new Event("change", { bubbles: true })));
   // local and RunningHub each keep their own model for this setting: a RunningHub pick never overwrites the local one
   const memKey = id ? `aos_rhmem_${id}` : "";
   const mem = (): { local?: string; rh?: string } => { try { return JSON.parse(localStorage.getItem(memKey) || "{}"); } catch { return {}; } };
   const put = (n: string) => { h.addOption(n); h.setValue(n); onPick(n); };
+  // LoRA rows have no fixed id: pairs {local, rh} are matched by value (a RunningHub name goes back to its local value, and the other way)
+  const pairs = (): { local: string; rh: string }[] => { try { return JSON.parse(localStorage.getItem("aos_rhlora") || "[]"); } catch { return []; } };
+  const byPairs = !memKey && kind === "LORA";
+  let lastValue = initial;   // the setting's value (the list may not hold it, then the box shows its first entry instead)
+  if (byPairs) setTimeout(() => {
+    const v = initial ?? h.value, p = isCloud() ? pairs().find((x) => x.local === v && v && v !== "none") : pairs().find((x) => x.rh === v);
+    const want = p ? (isCloud() ? p.rh : p.local) : "";
+    if (want && want !== v) put(want);
+  }, 0);
   if (!isCloud()) return h;
   const pickAndFill = (n: string) => {
+    if (byPairs) {
+      const all = pairs(), cur = lastValue ?? h.value, own = all.find((x) => x.rh === cur);
+      localStorage.setItem("aos_rhlora", JSON.stringify([...all.filter((x) => x !== own && x.rh !== n), { local: own ? own.local : cur, rh: n }].slice(-200)));
+    }
     if (memKey) { const m = mem(); localStorage.setItem(memKey, JSON.stringify({ local: m.local ?? h.value, rh: n })); }
+    lastValue = n;
     put(n);
   };
-  const first: Type = kind === "UNET" ? "UNET" : kind === "LORA" ? "LORA" : "LIST";
-  const b = btn("🔎 RunningHub", () => pickerModal(first, [...h.options, "ae.safetensors", "qwen3vl_4b_bf16.safetensors", "qwen3.5_9b_bf16.safetensors"], (t, n, v) => remember(t === "LORA" ? "LORA" : t === "LIST" ? kind : "UNET", n, v), pickAndFill));
+  const first: Type = kind === "UNET" ? "UNET" : kind === "LORA" ? "LORA" : kind === "CKPT" ? "CHECKPOINT" : "LIST";
+  const b = btn("🔎 RunningHub", () => pickerModal(first, [...h.options, "ae.safetensors", "qwen3vl_4b_bf16.safetensors", "qwen3.5_9b_bf16.safetensors"], (t, n, v) => remember(t === "LORA" ? "LORA" : t === "CHECKPOINT" ? "CKPT" : t === "LIST" ? kind : "UNET", n, v), pickAndFill));
   b.title = "RunningHub 모델 고르기";
   css(b, "background:#2a2a2a;color:#ffb347;border:1px solid #ffb347;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;flex-shrink:0;white-space:nowrap");
   const row = div("display:flex;gap:6px;align-items:flex-start;width:100%");
@@ -151,4 +167,9 @@ export function addRhSearch(h: SearchableSelectHandle, kind: RhModelKind, onPick
   row.append(h.el, b);
   (h as { el: HTMLElement }).el = row;
   return h;
+}
+
+/** searchableSelect + the RunningHub button: `id` = the setting's key for the {local, rh} memory */
+export function rhSelect(kind: RhModelKind, id: string, options: string[], value: string, onChange: (v: string) => void): SearchableSelectHandle {
+  return addRhSearch(searchableSelect(options, value, onChange), kind, undefined, id);
 }

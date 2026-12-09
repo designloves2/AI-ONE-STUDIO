@@ -2,7 +2,7 @@
 // runninghub_image.js and web/minimax/runninghub.js). With the local ComfyUI on, the screen stays the local one
 // (models, settings, gallery); the switch only decides where Generate runs, through the node pack's own routes, so the
 // result lands in the local output folder. Without a ComfyUI the server's RunningHub mode (cloudMode.ts) is used.
-import { checkAccount, openPage, payError, pointsLabel, RECHARGE_URL, SUBSCRIBE_URL } from "./rhMoney";
+import { checkAccount, openPage, payError, pointsLabel, toast, RECHARGE_URL, SUBSCRIBE_URL } from "./rhMoney";
 import { isCloud } from "./cloudMode";
 
 declare global { interface WindowEventMap { "tj-rh-changed": Event } }
@@ -298,9 +298,9 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
   line.onclick = async () => {
     const store = "tj_rh_" + screenKey();
     if (isCloud()) {
-      if (!comfy) return alert("이 PC의 ComfyUI가 없어서 RunningHub만 쓸 수 있습니다.");
+      if (!comfy) return toast("이 PC의 ComfyUI가 없어서 RunningHub만 쓸 수 있습니다.");
       const d = await (await fetch("/aos/cloud/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "local" }) })).json();
-      if (!d.ok) return alert(d.error);
+      if (!d.ok) return toast(d.error);
       localStorage.setItem(store, "0");
       return location.reload();
     }
@@ -309,10 +309,10 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
       if (!c) {
         // the node pack's settings live in ComfyUI; without one only the server's own RunningHub mode (its own key store) can run
         const d = await (await fetch("/aos/cloud/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "cloud" }) })).json().catch(() => ({}));
-        if (!d.ok) return alert("ComfyUI에 연결되지 않아 RunningHub 설정을 읽지 못했습니다. " + (d.error || ""));
+        if (!d.ok) return toast("ComfyUI에 연결되지 않아 RunningHub 설정을 읽지 못했습니다. " + (d.error || ""));
         return location.reload();
       }
-      if (!c.hasKey || !c.workflowId) return alert("RunningHub API Key와 Workflow ID를 먼저 입력하세요 (⚙ 설정의 RunningHub 칸).");
+      if (!c.hasKey || !c.workflowId) return toast("RunningHub API Key와 Workflow ID를 먼저 입력하세요 (⚙ 설정의 RunningHub 칸).");
     }
     localStorage.setItem(store, rhOn() ? "0" : "1");
     paintAll();
@@ -344,7 +344,7 @@ export function rhSettingsRow(style: { bg: string; border: string }): HTMLElemen
   const show = (c: any) => { wf.value = c.workflowId || ""; key.value = ""; key.placeholder = c.hasKey ? "API Key 저장됨 (바꿀 때만 입력)" : "API Key"; };
   const save = async (patch: any) => {
     const c = await call("config", patch).catch((e) => ({ error: String(e) }));
-    if (c.error) return alert(c.error);
+    if (c.error) return toast(c.error);
     show(c);
   };
   key.onchange = () => save({ apiKey: key.value });

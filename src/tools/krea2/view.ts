@@ -2,6 +2,7 @@
 // MiniMax H3(view.ts)의 레이아웃 패턴(subBar/leftPanel/rightPanel/promptWrap/statusWrap +
 // 외부 큐 배너)을 따르되, Krea2는 단발성(single-shot) 생성이라 릴레이 루프가 없다.
 // 상태 필드/그래프는 원본 web/krea2/*.js 와 1:1로 맞춘다 (core.ts/graphBuilder.ts 주석 참고).
+import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { Krea2State } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
@@ -45,6 +46,7 @@ export function renderKrea2(root: HTMLElement) {
   root.style.background = C.bg0;
 
   const state: Krea2State = defaultState(loadState());
+  applyRhMemory(state, {"model": "krea2_model", "textEncoder": "krea2_textEncoder", "vae": "krea2_vae"}).then((c) => { if (c) saveState(state); }); // each model setting keeps its own local / RunningHub value
   let availableLoras: string[] = [];
   let samplingActive = false;
   let queuedPromptId: string | null = null;

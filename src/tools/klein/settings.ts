@@ -7,6 +7,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { KleinState } from "./core";
 import { C, el, SUBFOLDER } from "./core";
 import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
+import { rhSelect } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface AppConfig {
@@ -49,9 +50,9 @@ export function createSettingsOverlay(state: KleinState, ctx: SettingsCtx) {
     if (data.diffusion_models?.length && !diff.includes(state.model)) state.model = "none";
     if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
     if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
-    modelSel = searchableSelect(diff, state.model, (v) => { state.model = v; ctx.persist(); });
-    teSel = searchableSelect(te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
-    vaeSel = searchableSelect(vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });
+    modelSel = rhSelect("UNET", "klein_model", diff, state.model, (v) => { state.model = v; ctx.persist(); });
+    teSel = rhSelect("TEXT", "klein_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
+    vaeSel = rhSelect("VAE", "klein_vae", vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });
     modelWrap.appendChild(col([label("Diffusion Model (UNet)"), modelSel.el]));
     teWrap.appendChild(col([label("Text Encoder (CLIP)"), teSel.el]));
     vaeWrap.appendChild(col([label("VAE"), vaeSel.el]));

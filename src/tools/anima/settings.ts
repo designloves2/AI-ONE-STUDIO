@@ -7,6 +7,7 @@ import { BRAND as TAB_BRAND } from "../../identity";
 import type { AnimaState } from "./core";
 import { C, el, SUBFOLDER, MANUAL_TEXT } from "./core";
 import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
+import { rhSelect } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
 
 export interface AppConfig {
@@ -52,10 +53,10 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
     if (data.text_encoders?.length && !te.includes(state.textEncoder)) state.textEncoder = "none";
     if (data.vaes?.length && !vaes.includes(state.vae)) state.vae = "none";
     if (data.loras?.length && !loras.includes(state.turboLora)) state.turboLora = "none";
-    modelSel = searchableSelect(diff, state.model, (v) => { state.model = v; ctx.persist(); });
-    previewSel = searchableSelect(diff, state.previewModel, (v) => { state.previewModel = v; ctx.persist(); });
-    teSel = searchableSelect(te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
-    vaeSel = searchableSelect(vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });
+    modelSel = rhSelect("UNET", "anima_model", diff, state.model, (v) => { state.model = v; ctx.persist(); });
+    previewSel = rhSelect("UNET", "anima_previewModel", diff, state.previewModel, (v) => { state.previewModel = v; ctx.persist(); });
+    teSel = rhSelect("TEXT", "anima_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; ctx.persist(); });
+    vaeSel = rhSelect("VAE", "anima_vae", vaes, state.vae, (v) => { state.vae = v; ctx.persist(); });
     turboSel = loraSelect(loras, state.turboLora, (v) => { state.turboLora = v; if (!v || v === "none") state.turboMode = false; ctx.persist(); (ctx as any).refreshTurbo?.(); });
     modelWrap.appendChild(col([label("Diffusion Model — Base 1.0 (anima-base-v1.0.safetensors)"), modelSel.el]));
     previewWrap.appendChild(col([label("Diffusion Model — Preview3 (T2I only)"), previewSel.el]));

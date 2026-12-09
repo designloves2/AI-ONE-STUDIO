@@ -17,7 +17,8 @@ export function openPage(url: string, page: "recharge" | "subscribe") {
   if (!(window as any).__aosApp) { window.open(url, "_blank", "noopener"); return; }
   fetch("/aos/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page }) })
     .then((r) => r.json()).then((d) => { if (!d.ok) throw new Error(); })
-    .catch(() => prompt("이 주소를 브라우저에서 여세요", url));
+    .catch(() => toast(`이 주소를 브라우저에서 여세요:
+${url}`));
 }
 
 let notice: HTMLElement | null = null;
@@ -64,3 +65,16 @@ export function checkAccount(r: { ok?: boolean; coins?: number | string | null; 
 // the account's key type as RunningHub reports it (not the subscription state)
 let accountType = "";
 export const pointsLabel = (coins: number | string) => `☁ 백엔드: RunningHub · ${accountType ? `계정 ${accountType} · ` : ""}남은 ${coins}P${Number(coins) < LOW_POINTS ? " ⚠ 충전 필요" : ""}  ⇄`;
+
+/** a message on the page itself (a browser alert box can be hidden or blocked, e.g. in the desktop app) */
+let toastEl: HTMLElement | null = null;
+export function toast(text: string) {
+  toastEl?.remove();
+  const d = document.createElement("div");
+  d.textContent = text;
+  d.style.cssText = "position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:100300;max-width:min(520px,92vw);background:#1a1a1a;border:1px solid #ffb347;border-radius:8px;padding:8px 14px;color:#ddd;font-size:12px;line-height:1.5;white-space:pre-line;box-shadow:0 6px 20px rgba(0,0,0,.6);cursor:pointer";
+  d.onclick = () => d.remove();
+  document.body.append(d);
+  toastEl = d;
+  window.setTimeout(() => d.remove(), 9000);
+}

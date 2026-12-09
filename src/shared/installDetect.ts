@@ -36,13 +36,17 @@ const h3Options = (): [string, string][] =>
 export function needs<T extends HTMLElement>(names: string, el: T): T { el.dataset.need = names; return el; }
 
 const known = new Map<string, boolean | null>(); // class -> installed; null = asking or unknown
+// RunningHub with this computer's ComfyUI gone: the green-dot items keep the dot and cannot be picked
+let dead = false;
 function missing(names: string[]): string[] {
   for (const n of names) {
-    if (known.has(n)) continue;
+    if (known.has(n) || (dead && RH_LOCAL.test(n))) continue;
     known.set(n, null);
     fetch(`/object_info/${n}`).then(async (r) => {
       if (!r.ok) return;
-      known.set(n, !!(await r.json())[n]);
+      const there = !!(await r.json())[n];
+      if (dead && RH_LOCAL.test(n)) { known.delete(n); return; } // the answer of a dead backend says nothing
+      known.set(n, there);
       later();
     }).catch(() => {});
   }
@@ -73,9 +77,11 @@ function mark() {
     const reason = names.length ? why(names) : "";
     // Resize "Ratio" and the H3 latent upscale of Postprocess run as a whole job on this computer
     const byName = route === "minimax_h3" && ((/^Ratio( \(centre crop\))?$/.test(text) && !(cloud && missing(["TJ_H3Reference"]).length)) || (!cloud && text === "Latent Upscale (Use H3)"));
-    if ((cloud || rhOn()) && !reason && !o.disabled && (byName || names.some((n) => RH_LOCAL.test(n) && known.get(n)))) {
+    if ((cloud || rhOn()) && !reason && (!o.disabled || o.dataset.localOff) && (byName || names.some((n) => RH_LOCAL.test(n) && (dead || known.get(n))))) {
       if (o.title !== LOCAL) { o.dataset.ownTitle = o.title; o.title = LOCAL; }
     } else if (o.title === LOCAL) o.title = o.dataset.ownTitle || "";
+    if (dead && o.title === LOCAL) { o.disabled = true; o.dataset.localOff = "1"; }
+    else if (o.dataset.localOff) { o.disabled = false; delete o.dataset.localOff; }
     if (!reason) return;
     o.dataset.needText = o.textContent || "";
     o.disabled = true;
@@ -120,6 +126,30 @@ function openDotList(select: HTMLSelectElement) {
 let timer = 0;
 function later() { clearTimeout(timer); timer = window.setTimeout(mark, 150); }
 
+/** RunningHub with this computer's ComfyUI not answering; "tj-local-changed" says it flipped */
+export const localDead = () => dead;
+declare global { interface WindowEventMap { "tj-local-changed": Event } }
+function setDead(next: boolean) {
+  if (next === dead) return;
+  dead = next;
+  document.documentElement.toggleAttribute("data-local-dead", dead);
+  for (const n of [...known.keys()]) if (RH_LOCAL.test(n)) known.delete(n); // ask again
+  document.querySelectorAll("option").forEach((o) => {
+    if (!o.dataset.needText) return;
+    o.textContent = o.dataset.needText; o.disabled = false; delete o.dataset.needText;
+  });
+  later();
+  window.dispatchEvent(new Event("tj-local-changed"));
+}
+async function probe() {
+  if (!cloud && !rhOn()) return setDead(false);
+  try {
+    // in the server's RunningHub mode /system_stats is answered by the web server itself
+    const r = await fetch(cloud ? "/aos/cloud/local" : "/system_stats", { signal: AbortSignal.timeout(6000) });
+    setDead(!(r.ok && (!cloud || (await r.json()).alive)));
+  } catch { setDead(true); }
+}
+
 export function startInstallDetect(rh = false) {
   cloud = rh;
   document.addEventListener("mousedown", (e) => {
@@ -129,14 +159,20 @@ export function startInstallDetect(rh = false) {
     openDotList(select);
   }, true);
   const style = document.createElement("style");
-  style.textContent = "[data-need-install]{opacity:.4!important;cursor:not-allowed!important}";
+  // a box that is already switched on stays clickable, so it can be switched off
+  style.textContent = "[data-need-install]{opacity:.4!important;cursor:not-allowed!important}" +
+    "html[data-local-dead] [data-local-box]{opacity:.4!important}" +
+    "html[data-local-dead] [data-local-box]:not(details),html[data-local-dead] [data-local-box] :is(input,select,textarea,button):not(:checked)," +
+    "html[data-local-dead] [data-local-box] label:not(:has(:checked)){pointer-events:none}";
   document.head.appendChild(style);
   document.addEventListener("click", (e) => {
     const locked = (e.target as HTMLElement).closest?.<HTMLElement>("[data-need-install]");
     if (!locked) return;
     e.preventDefault(); e.stopImmediatePropagation(); alert(locked.dataset.needInstall);
   }, true);
-  window.addEventListener("tj-rh-changed", later);
+  window.addEventListener("tj-rh-changed", () => { void probe(); later(); });
+  window.setInterval(() => void probe(), 5000);
+  void probe();
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
   later();
 }

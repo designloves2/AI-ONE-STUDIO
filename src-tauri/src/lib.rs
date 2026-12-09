@@ -59,6 +59,7 @@ fn start_server(app: &tauri::AppHandle) -> Result<Option<Child>, String> {
 
 /// a small corner button on every page (remote or local) that goes back to the local / remote choice screen
 const SWITCH_JS: &str = r#"(function(){try{
+  window.__aosApp=true;
   var h=location.hostname;if(location.pathname==="/aos/connect"||h==="tauri.localhost"||location.protocol==="tauri:"||location.protocol==="about:")return;
   if(document.getElementById("aos-switch"))return;
   var b=document.createElement("a");b.id="aos-switch";b.href="http://127.0.0.1:8778/aos/connect";

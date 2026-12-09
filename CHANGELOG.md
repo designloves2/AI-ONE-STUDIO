@@ -3,6 +3,18 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.41.0] — 2026-12-09
+
+### Added
+- RunningHub notices for low points (under 1000P), empty balance and missing subscription, with the recharge / subscribe pages (also linked in the RunningHub settings).
+- Face Refine: Start / Length range; the refined range is joined back into the whole clip (`_full.mp4`), both files stay in the gallery.
+- The RunningHub backend line shows the remaining points, live while a task runs.
+- Face Refine runs on RunningHub (one pass, and one charge, per picked person).
+- Without the local ComfyUI, Manual face selection becomes "Click a face in the video".
+
+### Changed
+- RunningHub: when this computer's ComfyUI is not answering, the green-dot (Local Backend) items are greyed out and cannot be picked; they come back by themselves when it answers again.
+
 ## [0.40.0] — 2026-12-09
 
 ### Changed

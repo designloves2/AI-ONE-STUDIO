@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { load, save, dir } from './store.mjs';
 import { createRunningHub, KNOWN_NAMES } from './runninghub.mjs';
 import { h3Route } from './h3.mjs';
-import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward } from './local.mjs';
+import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward, scanFaces } from './local.mjs';
 import { musicRoute } from './music.mjs';
 import { foundNames, typedNames, recheckIfStale } from './models.mjs';
 
@@ -211,6 +211,8 @@ async function runJob(job) {
   } catch (e) {
     job.error = e.message;
     console.log('[runninghub]', e.message);
+    // no money / no membership: the page shows where to fix it
+    if (/\b(416|801|436)\b|NOT_ENOUGH_WALLET|APIKEY_UNSUPPORTED_FREE_USER|TASK_USER_EXCLAPI_REQUIRED/.test(e.message)) lastPay = { at: Date.now(), error: e.message };
     done('execution_error', { exception_message: e.message });
   }
 }
@@ -221,6 +223,7 @@ const history = (job) => ({
   status: { status_str: job.error ? 'error' : 'success', completed: !job.error, messages: job.error ? [['execution_error', { exception_message: job.error }]] : [] },
 });
 const active = () => [...jobs.values()].filter((j) => !j.finished);
+let lastPay;
 
 // ── routes ──────────────────────────────────────────────────────────────────
 async function body(req, limit = 64 * 1024 * 1024) {
@@ -372,7 +375,7 @@ export async function comfyRoute(req, res) {
       runJob(job);
       return true;
     }
-    if (p === '/queue') return send(200, { queue_running: active().map((j) => [j.number, j.id, {}, { rh_state: j.state, rh_seconds: j.started ? Math.floor((Date.now() - j.started) / 1000) : 0 }, []]), queue_pending: [] }), true;
+    if (p === '/queue') return send(200, { rh_pay: lastPay, queue_running: active().map((j) => [j.number, j.id, {}, { rh_state: j.state, rh_seconds: j.started ? Math.floor((Date.now() - j.started) / 1000) : 0 }, []]), queue_pending: [] }), true;
     if (p === '/interrupt' && post) {
       const b = await jsonBody(req);
       const job = b.prompt_id ? jobs.get(b.prompt_id) : active().at(-1);   // only the one task the user stopped
@@ -407,9 +410,23 @@ export async function comfyRoute(req, res) {
       const node = decodeURIComponent(p.split('/')[2] ?? '');
       return send(200, RH_LOCAL.test(node) ? await objectInfo(node) : {}), true;
     }
+    if (p === '/h3_facerefine/scan') {
+      if (!(await localAlive())) return send(200, { error: 'Pick Faces needs the ComfyUI on this computer.' }), true;
+      return send(200, await scanFaces(await jsonBody(req), readCloudInput)), true;
+    }
     // the asset library and the RefMod files live in the local ComfyUI
     if (/^\/(tj_node|refmods)(\/|$)/.test(p)) return forward(req, res), true;
     // the same settings block as with a ComfyUI, kept in this server's own file; the key is never sent back
+    if (p === '/tj_studio_one/runninghub/account') {
+      const key = load('runninghub').apiKey;
+      if (!key) return send(200, { ok: false, error: 'no API key' }), true;
+      try {
+        const r = await fetch((process.env.AOS_RUNNINGHUB_URL || 'https://www.runninghub.ai') + '/uc/openapi/accountStatus', {
+          method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ apikey: key }), signal: AbortSignal.timeout(30_000) });
+        const d = await r.json();
+        return send(200, { ok: d.code === 0, coins: d.data?.remainPoint ?? d.data?.remainCoins, type: d.data?.apiType ?? '', error: d.code === 0 ? '' : `${d.code} ${d.msg}` }), true;
+      } catch (e) { return send(200, { ok: false, error: e.cause?.code ?? e.message }), true; }
+    }
     if (p === '/tj_studio_one/runninghub/config') {
       if (post) {
         if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')) return send(403, { error: 'Only on the computer that runs the server (open it as localhost).' }), true;

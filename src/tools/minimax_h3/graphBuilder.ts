@@ -1467,14 +1467,17 @@ export interface FaceRefineOpts {
   // Multi-person chain (§12): each chain step calls this with its own single pick instead
   // of reading state.frConfirmedPick, so the step never touches the shared state.
   confirmedPickOverride?: string;
+  // no local backend to scan with: the face clicked in the video, in source pixels (Manual only)
+  click?: { x: number; y: number; frame: number } | null;
 }
 
 export function buildFaceRefineGraph(state: MinimaxState, avail: Avail | undefined, opts: FaceRefineOpts) {
-  const { nodeId = null, sourceFile, promptText, seed, refImages, confirmedPickOverride } = opts;
+  const { nodeId = null, sourceFile, promptText, seed, refImages, confirmedPickOverride, click } = opts;
   if (!sourceFile) throw new Error("Face Refine: pick a source clip (gallery or upload).");
   if (!state.faceDetector || state.faceDetector === "none")
     throw new Error("Face Refine: set a face detector in ⚙ Settings — FaceRefine Model.");
-  const isManual = state.frSelect === "manual";
+  const clicked = state.frSelect === "manual" ? click || null : null;
+  const isManual = state.frSelect === "manual" && !clicked;
   const confirmedPick = confirmedPickOverride ?? state.frConfirmedPick;
   if (isManual && !String(confirmedPick || "").trim())
     throw new Error("Face Refine: pick a face for every shot first (Pick Faces button) — Select is set to Manual.");
@@ -1483,6 +1486,8 @@ export function buildFaceRefineGraph(state: MinimaxState, avail: Avail | undefin
   const folder = (state.saveSubfolder || SUBFOLDER).replace(/\\/g, "/");
   const stem = state.filenamePrefix || "MMH3";
   const cutMode = state.frCutDetection ? "auto (pyscenedetect)" : "none";
+  // the range to refine, in 24 fps frames
+  const skip = Math.round((state.frStart || 0) * FPS), cap = Math.round((state.frLength || 0) * FPS);
 
   // ── source + (optional) manual face pick ──────────────────────────────────
   // H3FaceSelect replaces the plain video loader when Manual Select is on: it detects once,
@@ -1494,13 +1499,13 @@ export function buildFaceRefineGraph(state: MinimaxState, avail: Avail | undefin
       video: sourceFile, detector: state.faceDetector, confidence: state.frConfidence ?? 0.35,
       select: "manual", select_index: 0, confirmed_pick: confirmedPick || "",
       cut_detection: cutMode, cut_threshold: state.frCutThreshold ?? 3.0,
-      skip_first_frames: 0, frame_load_cap: 0, select_every_nth: 1,
+      skip_first_frames: skip, frame_load_cap: cap, select_every_nth: 1,
     } };
     imagesLink = [FR.select, 0]; audioLink = [FR.select, 1]; facePickLink = [FR.select, 2];
   } else {
     g[FR.load] = { class_type: "VHS_LoadVideo", inputs: {
-      video: sourceFile, force_rate: 0, custom_width: 0, custom_height: 0,
-      frame_load_cap: 0, skip_first_frames: 0, select_every_nth: 1, format: "AnimateDiff",
+      video: sourceFile, force_rate: skip || cap ? FPS : 0, custom_width: 0, custom_height: 0,
+      frame_load_cap: cap, skip_first_frames: skip, select_every_nth: 1, format: "AnimateDiff",
     } };
     imagesLink = [FR.load, 0]; audioLink = [FR.load, 2];
   }
@@ -1526,6 +1531,7 @@ export function buildFaceRefineGraph(state: MinimaxState, avail: Avail | undefin
     trackInputs.cut_detection = cutMode;
     trackInputs.cut_threshold = state.frCutThreshold ?? 3.0;
   }
+  if (clicked) Object.assign(trackInputs, { select: "closest_to_xy", X: clicked.x, Y: clicked.y, frame_index: clicked.frame });
   if (state.frIdentityModel) trackInputs.identity_model = state.frIdentityModel;
   g[FR.track] = { class_type: "H3FaceTrackCrop", inputs: trackInputs };
   // RETURN_NAMES = (crops, transform, preview, report, canvas_w, canvas_h, frame_count)

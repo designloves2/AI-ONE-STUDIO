@@ -2,6 +2,7 @@
 // runninghub_image.js and web/minimax/runninghub.js). With the local ComfyUI on, the screen stays the local one
 // (models, settings, gallery); the switch only decides where Generate runs, through the node pack's own routes, so the
 // result lands in the local output folder. Without a ComfyUI the server's RunningHub mode (cloudMode.ts) is used.
+import { checkAccount, openPage, payError, pointsLabel, RECHARGE_URL, SUBSCRIBE_URL } from "./rhMoney";
 import { isCloud } from "./cloudMode";
 
 declare global { interface WindowEventMap { "tj-rh-changed": Event } }
@@ -111,12 +112,13 @@ async function collect(taskId: string, info: any, label: HTMLElement) {
     const r = await call("poll", { taskId, ids: info.ids, prefixes: info.prefixes }).catch((e) => ({ ok: false, error: e.message }));
     if (!r.ok) { if (++errors > 5) { label.textContent = `확인 실패: ${r.error}`; keep(taskId, { beat: 0 }); break; } }
     else if (r.state === "SUCCESS") { label.textContent = "받았습니다. 갤러리에서 확인하세요."; keep(taskId, null); break; }
-    else if (r.state === "FAILED") { label.textContent = `실패한 작업입니다: ${r.error || ""}`; keep(taskId, null); break; }
+    else if (r.state === "FAILED") { label.textContent = `실패한 작업입니다: ${payError(String(r.error || ""))}`; keep(taskId, null); break; }
     else if (r.code === 807 && ++gone > 2) { label.textContent = "취소됐거나 만료된 작업입니다."; keep(taskId, null); break; }
     else label.textContent = `기다리는 중… ${r.state || ""}`;
     await wait(5000);
   }
   mine.delete(taskId);
+  taskEnded();
 }
 
 const offered = new Set<string>();
@@ -230,7 +232,8 @@ export async function rhMaybe(graph: any, screen: string, on = rhOn(screen), sto
   job.onStart?.();
   running.add(job);
   try { return await run(graph, job, stopped); }
-  finally { running.delete(job); if (!running.size) say(""); }
+  catch (e: any) { const said = payError(String(e?.message || e)); throw said === e?.message ? e : new Error(said); }
+  finally { running.delete(job); if (!running.size) say(""); taskEnded(); }
 }
 
 // ── the switch ──────────────────────────────────────────────────────────────
@@ -239,6 +242,30 @@ const localWhy: Record<string, string> = {};   // per screen: why the running jo
 const paintAll = () => lines.forEach((p) => p());
 function setWhy(screen: string, why: string) { localWhy[screen] = why; paintAll(); }
 export const rhDone = (screen: string) => { if (localWhy[screen]) setWhy(screen, ""); };
+
+// remaining points: every 5 s while a task runs, when it ends and 8 s later, otherwise at most every 20 s.
+// A failed call keeps what was shown.
+let coins: number | string | null = null, coinsAt = 0;
+function askCoins(every = 20_000) {
+  if (Date.now() - coinsAt < every) return;
+  coinsAt = Date.now();
+  fetch("/tj_studio_one/runninghub/account").then((r) => r.json())
+    .then((d) => {
+      checkAccount(d);
+      if (!d.ok || d.coins == null) return;
+      coins = d.coins; paintAll();
+      window.dispatchEvent(new CustomEvent("tj-rh-points", { detail: coins })); // the top bar's line
+    }).catch(() => {});
+}
+function taskEnded() { askCoins(0); setTimeout(() => askCoins(0), 8000); }
+setInterval(() => { if (running.size || mine.size) askCoins(4_000); }, 5_000);
+// the server's RunningHub mode: cloudMode reports how many of its tasks run
+let cloudTasks = 0;
+window.addEventListener("tj-rh-cloud", (e) => {
+  const n = (e as CustomEvent<number>).detail;
+  if (n < cloudTasks) taskEnded(); else askCoins(n ? 4_000 : 20_000);
+  cloudTasks = n;
+});
 
 /** puts the switch right above the element that holds Generate */
 export function mountRhSwitch(buttonRow: HTMLElement) {
@@ -259,8 +286,9 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     if (!line.isConnected && lines.has(paint) && line.dataset.mounted) { lines.delete(paint); return; }
     const on = isCloud() || rhOn();
     const why = localWhy[screenKey()] || "";
-    line.textContent = on && why && !isCloud() ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) ⇄" : on ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
+    line.textContent = on && why && !isCloud() ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) ⇄" : on ? (coins == null ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : pointsLabel(coins)) : "🖥 백엔드: 로컬 GPU ⇄";
     line.title = on && !isCloud() ? why : "";
+    if (on && !why) askCoins();
     gpu.style.display = screenKey() === "minimax_h3" && on && !why ? "" : "none";
     gpu.value = rhGpu();
     line.style.color = on ? "#ffb347" : "#9aa0a6";
@@ -290,6 +318,7 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     line.dataset.mounted = "1";
     lines.add(paint);
     paint();
+    const tick = window.setInterval(() => { if (!line.isConnected) { window.clearInterval(tick); lines.delete(paint); } else if (!document.hidden) paint(); }, 20_000);
     fetch("/aos/cloud/mode").then(() => {
       paint();
       if (isCloud()) fetch("/object_info/TJ_H3Reference").then((r) => r.json()).then((d) => { comfy = !!d.TJ_H3Reference; paint(); }).catch(() => {});
@@ -317,7 +346,15 @@ export function rhSettingsRow(style: { bg: string; border: string }): HTMLElemen
   head.style.fontWeight = "700";
   const note = Object.assign(document.createElement("div"), { textContent: "로컬 ⇄ RunningHub 전환은 생성 버튼 위 줄을 누르세요." });
   note.style.opacity = ".8";
-  box.append(head, key, wf, note);
+  const links = document.createElement("div");
+  links.style.cssText = "display:flex;gap:12px";
+  for (const [text, url, page] of [["포인트 충전", RECHARGE_URL, "recharge"], ["구독", SUBSCRIBE_URL, "subscribe"]] as const) {
+    const a = Object.assign(document.createElement("a"), { textContent: text, href: url, target: "_blank", rel: "noopener" });
+    a.style.cssText = "color:#ffb347;text-decoration:underline;cursor:pointer";
+    a.onclick = (e) => { e.preventDefault(); openPage(url, page); };
+    links.append(a);
+  }
+  box.append(head, key, wf, note, links);
   rhConfig().then(show);
   return box;
 }

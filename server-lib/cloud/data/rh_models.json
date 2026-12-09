@@ -77,7 +77,8 @@
    "moge_3_vitg_fp16.safetensors"
   ],
   "face_detectors": [
-   "bbox/face_yolov8m.pt"
+   "bbox/face_yolov8m.pt",
+   "bbox/face_yolov9c.pt"
   ]
  }
 }

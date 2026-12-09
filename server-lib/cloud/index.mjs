@@ -3,13 +3,24 @@
 //   GET/POST /aos/cloud/files   {names: {kind: [..]}}      - model file names the user added for RunningHub
 //                               {modelsDir, check}        - the local model folder, and which names RunningHub has (free)
 // In "cloud" mode the ComfyUI routes are answered here (llm.mjs, comfy.mjs) instead of being forwarded.
+import { spawn } from 'node:child_process';
 import { load, save, dir } from './store.mjs';
 import { checkModels } from './models.mjs';
 import { llmRoute } from './llm.mjs';
 export { setLocalComfy } from './local.mjs';
+import { localAlive } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
 
 const MAX_BODY = 64 * 1024 * 1024;
+const RH_PAGES = {
+  recharge: 'https://www.runninghub.ai/ko/vip-rights/9',
+  subscribe: 'https://www.runninghub.ai/ko/vip-rights/2?defaultPlan=year_top&trackSource=nav_pricing',
+};
+/** only ever called with one of the fixed addresses above; no shell */
+function openInBrowser(url) {
+  const [exe, args] = process.platform === 'win32' ? ['rundll32.exe', ['url.dll,FileProtocolHandler', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+  spawn(exe, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+}
 // Keys are shared by the apps that use this folder, the backend switch is not: each app that copies this file sets its own name.
 const MODE_FILE = 'backend_web';
 export const cloudMode = () => load(MODE_FILE).mode === 'cloud';
@@ -40,6 +51,12 @@ const onThisPc = (req) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.h
 /** true when the request was answered here */
 export async function handleCloud(req, res) {
   const p = new URL(req.url, 'http://x').pathname;
+  // the desktop app has no browser window of its own: open one of the two RunningHub pages on this computer
+  if (p === '/aos/open' && req.method === 'POST') {
+    const url = sameOrigin(req) && onThisPc(req) && String(req.headers['content-type'] ?? '').includes('application/json') && RH_PAGES[(await readJson(req).catch(() => ({}))).page];
+    if (url) openInBrowser(url);
+    return send(res, url ? 200 : 403, { ok: !!url }), true;
+  }
   const isMode = p === '/aos/cloud/mode';
   const isFiles = p === '/aos/cloud/files';
   if (!isMode && !isFiles && !cloudMode()) return false;
@@ -47,6 +64,8 @@ export async function handleCloud(req, res) {
     send(res, 403, { ok: false, error: 'request refused' });
     return true;
   }
+  // is this computer's ComfyUI there? (the green-dot items are locked without it)
+  if (p === '/aos/cloud/local') return send(res, 200, { alive: await localAlive() }), true;
   const route = !isMode && !isFiles ? llmRoute(req.method, p) : null;
   if (!isMode && !isFiles && !route) return comfyRoute(req, res);
   try {

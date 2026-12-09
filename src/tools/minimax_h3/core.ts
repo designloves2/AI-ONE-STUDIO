@@ -162,6 +162,9 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   // H3FaceTrackCrop / H3FaceSelect params
   frSelect: string;          // 9 ranking modes, or "manual"
   frSelectIndex: number;
+  frStart: number;   // range to refine, seconds
+  frLength: number;  // 0 = to the end
+  frClick: { x: number; y: number; frame: number } | null; // face clicked in the video (no local backend)
   frConfidence: number;      // face detector score floor
   frConfirmedPick: string;   // "0,1,1" — one face index per shot, from Pick Faces
   // Multi-person chain (§12): an ORDERED list of face indices to refine one at a time, each
@@ -2197,6 +2200,9 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     frPrompt: saved.frPrompt || "",
     frSelect: saved.frSelect || "largest_face",
     frSelectIndex: saved.frSelectIndex ?? 0,
+    frStart: saved.frStart || 0,
+    frLength: saved.frLength || 0,
+    frClick: saved.frClick || null,
     frConfidence: saved.frConfidence ?? 0.35,
     frConfirmedPick: saved.frConfirmedPick || "",
     frChainPicks: Array.isArray(saved.frChainPicks) ? saved.frChainPicks.slice() : [],

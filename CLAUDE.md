@@ -79,9 +79,13 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.40.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.41.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 (행 145, v0.41.0): RunningHub에서 로컬 ComfyUI가 죽으면 연두색 점 항목 비활성(점 유지, 5초마다 확인, `installDetect.ts`). 새 점 항목에는 `data-local-box`(또는 select option)를 쓸 것. 가짜 로컬 서버로만 확인.
+- 2026-12-09 (행 146, v0.41.0): Face Refine RunningHub 실행 + 로컬 없을 때 영상에서 얼굴 클릭. 실제 RunningHub 1회 성공(106초, 18.02포인트, 소리 유지, 고른 얼굴만 변경). 추가 실행은 지시 있을 때만.
+- 2026-12-09 (행 147, v0.41.0): Face Refine 구간(`frStart`/`frLength`) + 원본에 이어 붙이기 + 남은 포인트 표시.
+- 2026-12-09 (행 148, v0.41.0): RunningHub 포인트 부족·구독 안내창(`src/shared/rhMoney.ts`). 커밋할 때 맥 문서에 `__aosApp` 미설정 알릴 것.
 - 2026-12-09 v0.40.0 (행 144): 노드 v1.78.0 이식. 이미지 도구의 에셋은 갤러리 선택 창 왼쪽 위(별도 버튼·팝업 없음), 모드 탭 맨 앞 `Asset`(`src/shared/assetTab.ts`). 미검증: 이미지 전용 탭의 Add/From Gallery, Prompt Edit 선택 창, 설치된 앱, 실기기.
 - 2026-12-09 v0.39.1 (행 143): 에셋 업로드 답에 `duplicate: true`면 `update`를 하지 말 것(기존 에셋 이름이 바뀜). 가로챈 응답으로만 확인.
 - 2026-12-09 v0.39.0 (행 142): 이미지 도구 8개 갤러리 선택 창 `📦 Asset Library`, 결과 `📦 To Asset`(+H3 Image 최종 결과, `src/shared/assetRegister.ts`). 새 이미지 도구/선택 지점에는 `openImageGalleryPicker(..., { assets: true })`. 미검증: 실제 등록, 렌더 후 등록, Prompt Edit 선택 창, 설치된 앱, 실기기.

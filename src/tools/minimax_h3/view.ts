@@ -129,7 +129,7 @@ import {
 } from "./api";
 import { comfyApi, queuePrompt } from "./comfyClient";
 import { isCloud, RH_NO } from "../../shared/cloudMode";
-import { needs } from "../../shared/installDetect";
+import { needs, localDead } from "../../shared/installDetect";
 import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
 import { createCameraControl, type CameraControl } from "../../shared/cameraControl";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -180,7 +180,10 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (det.open && !bodyWrap.childNodes.length) bodyWrap.append(...bodyThunk().filter((b): b is Node => !!b));
     });
     // only this computer has these nodes: with them on, the job runs locally even when RunningHub is selected
-    if ((isCloud() || rhOn()) && (key === "ppGrain" || key === "ppSkinRetouch")) sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
+    if ((isCloud() || rhOn()) && (key === "ppGrain" || key === "ppSkinRetouch")) {
+      det.dataset.localBox = "1";
+      sum.append(el("span", { title: "Local Backend", style: { float: "right", width: "8px", height: "8px", marginTop: "3px", borderRadius: "50%", background: "#9be15d" } }));
+    }
     det.append(sum, bodyWrap);
     return panel([det]);
   }
@@ -3294,11 +3297,13 @@ export function renderMinimaxH3(container: HTMLElement) {
   function invalidateFacePicks() {
     state.frConfirmedPick = "";
     state.frChainPicks = [];
+    state.frClick = null;
   }
   function setFrSource(inputFilename: string, kind: string, item?: any) {
     state.frSource = inputFilename;
     state.frSourceKind = kind;
     state.frSourceMeta = null;
+    state.frStart = 0; state.frLength = 0; // a new clip starts with the whole range
     invalidateFacePicks();
     // A gallery pick means "refine THIS clip" — load its saved prompt from the sidecar meta,
     // same as LTX Upscale's setLtxSource. An upload carries no prompt, so leave the box alone
@@ -3370,6 +3375,12 @@ export function renderMinimaxH3(container: HTMLElement) {
     galBtn.style.flex = "1"; upBtn.style.flex = "1";
     srcKids.push(el("div", { style: { display: "flex", gap: "8px" } }, [galBtn, upBtn]));
     srcKids.push(fileInp);
+    // range to refine; a new range invalidates faces picked on the old one
+    const setRange = (key: "frStart" | "frLength", v: number) => { state[key] = Math.max(0, v || 0); invalidateFacePicks(); persist(); renderLeft(); };
+    srcKids.push(row([
+      col([label("Start (sec)"), numberField(state.frStart || 0, (v) => setRange("frStart", v), 0.5)]),
+      col([label("Length (sec, 0 = all)"), numberField(state.frLength || 0, (v) => setRange("frLength", v), 0.5)]),
+    ]));
     srcKids.push(el("div", {
       text: "Tracks the face per frame, crops it to fill a canvas, re-renders it through H3, then stitches it back onto the original frames.",
       style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" },
@@ -3390,7 +3401,10 @@ export function renderMinimaxH3(container: HTMLElement) {
         ]),
       ];
       if (isManualSelect) {
-        const pickBtn = button("🎯 Pick Faces", () => openFacePickModal());
+        const noLocal = localDead();
+        const pickBtn = noLocal
+          ? button("🎯 Click a face in the video", () => void openFaceClickModal())
+          : button("🎯 Pick Faces", () => openFacePickModal());
         pickBtn.style.width = "100%";
         // The scan endpoint decodes the whole clip up front — never call it while anything
         // else is queued/running on this screen (SPEC_MINIMAX_H3_FACE_REFINE.md §21: scanning
@@ -3402,11 +3416,14 @@ export function renderMinimaxH3(container: HTMLElement) {
           pickBtn.title = "A render is already running — wait for it to finish first.";
         }
         kids.push(pickBtn);
+        if (noLocal && state.frClick) kids.push(el("div", { text: `Selected: x ${state.frClick.x}, y ${state.frClick.y}, frame ${state.frClick.frame}`, style: { fontSize: "11px", color: C.text } }));
         if (running) kids.push(el("div", { text: "⏳ A render is running — Pick Faces is disabled until it finishes.", style: { fontSize: "10px", color: C.warn } }));
       }
       kids.push(el("div", {
         text: isManualSelect
-          ? "Manual: you choose the subject per shot in Pick Faces."
+          ? (localDead()
+            ? "Manual without the local backend: pause on a frame and click one face. Other shots may not follow it."
+            : "Manual: you choose the subject per shot in Pick Faces.")
           : "Which face is the subject, chosen once per shot (or per clip if Cut detection is off). "
             + "Identity reference holds one person through a crowd once a face is locked on.",
         style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" },
@@ -3566,6 +3583,71 @@ export function renderMinimaxH3(container: HTMLElement) {
     leftOuter.appendChild(seedGenWrap);
   }
 
+  // No local backend, so no scan: stop the source on a frame and click the face (node SPEC_RELAY_FACEREFINE_RH).
+  async function openFaceClickModal() {
+    if (!state.frSource) { showPopup("Pick a source clip first.", true); return; }
+    const source = state.frSource;
+    let info: any;
+    try { info = await getVideoInfo(source, "", "input"); } catch (e: any) { showPopup(e.message, true); return; }
+    const skip = Math.round((state.frStart || 0) * FPS), cap = Math.round((state.frLength || 0) * FPS);
+    const fps = skip || cap ? FPS : info.fps || 24; // a range is loaded at 24 fps; frames count from its start
+    const total = skip || cap ? Math.round(((info.frames || 0) / (info.fps || 24)) * FPS) : info.frames || 0;
+    let pick = state.frClick ? { ...state.frClick } : null;
+
+    const video = el("video", {
+      src: `${comfyApi.base}/view?filename=${encodeURIComponent(source)}&type=input`, muted: true, preload: "auto", playsInline: true,
+      style: { width: "100%", maxHeight: "60vh", objectFit: "contain", background: "#000", display: "block", cursor: "crosshair" },
+    }) as HTMLVideoElement;
+    const marker = el("div", { style: { position: "absolute", width: "26px", height: "26px", margin: "-13px 0 0 -13px", border: `3px solid ${BRAND}`, borderRadius: "50%", boxShadow: "0 0 0 2px #000", pointerEvents: "none", display: "none" } });
+    const seek = el("input", { type: "range", min: "0", max: "0", step: String(1 / fps), value: "0", style: { flex: "1" } }) as HTMLInputElement;
+    const note = el("div", { style: { fontSize: "11px", color: C.muted } });
+    const frameNow = () => Math.max(0, Math.min(Math.round(video.currentTime * fps), (total || Infinity) - 1)) - skip;
+    const inRange = () => frameNow() >= 0 && (!cap || frameNow() < cap);
+    // where the picture sits inside the element (letterbox left out)
+    const picture = () => {
+      const w = video.videoWidth || 1, h = video.videoHeight || 1;
+      const k = Math.min(video.clientWidth / w, video.clientHeight / h) || 1;
+      return { k, left: (video.clientWidth - w * k) / 2, top: (video.clientHeight - h * k) / 2, w, h };
+    };
+    const draw = () => {
+      const show = !!pick && pick.frame === frameNow();
+      marker.style.display = show ? "block" : "none";
+      if (show) { const p = picture(); marker.style.left = `${p.left + pick!.x * p.k}px`; marker.style.top = `${p.top + pick!.y * p.k}px`; }
+      note.textContent = (inRange() ? `frame ${frameNow()}` : "outside the range to refine") + (pick ? ` · selected: x ${pick.x}, y ${pick.y} on frame ${pick.frame}` : " · pause where the face is clear, then click it");
+    };
+    const playBtn = button("▶", () => { if (video.paused) void video.play(); else video.pause(); });
+    video.addEventListener("play", () => { playBtn.textContent = "⏸"; });
+    video.addEventListener("pause", () => { playBtn.textContent = "▶"; draw(); });
+    video.addEventListener("loadedmetadata", () => { seek.max = String(video.duration || 0); video.currentTime = (skip + (pick?.frame || 0)) / fps; draw(); });
+    video.addEventListener("timeupdate", () => { seek.value = String(video.currentTime); draw(); });
+    video.addEventListener("seeked", draw);
+    seek.addEventListener("input", () => { video.pause(); video.currentTime = Number(seek.value); });
+    video.addEventListener("click", (e: MouseEvent) => {
+      video.pause();
+      const p = picture(), r = video.getBoundingClientRect();
+      const k = r.width / video.clientWidth || 1; // the page may be zoomed
+      const x = ((e.clientX - r.left) / k - p.left) / p.k, y = ((e.clientY - r.top) / k - p.top) / p.k;
+      if (x < 0 || y < 0 || x > p.w || y > p.h) return;
+      if (!inRange()) { showPopup("Click inside the range set by Start / Length.", true); return; }
+      pick = { x: Math.round(x), y: Math.round(y), frame: frameNow() };
+      draw();
+    });
+
+    const overlay = el("div", { style: { position: "fixed", inset: "0", background: "rgba(0,0,0,0.75)", zIndex: "100060", display: "flex", alignItems: "center", justifyContent: "center", padding: "12px" } });
+    const use = button("Use this face", () => {
+      if (!pick) { showPopup("Click a face first.", true); return; }
+      state.frClick = pick; persist(); video.pause(); overlay.remove(); renderLeft();
+    });
+    overlay.append(el("div", { style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", width: "min(900px, 100%)", maxHeight: "92vh", overflowY: "auto", padding: "12px", display: "flex", flexDirection: "column", gap: "8px", boxSizing: "border-box" } }, [
+      el("div", { text: "Click a face", style: { fontSize: "14px", fontWeight: "700", color: C.text } }),
+      el("div", { style: { position: "relative" } }, [video, marker]),
+      el("div", { style: { display: "flex", gap: "8px", alignItems: "center" } }, [playBtn, seek]),
+      note,
+      el("div", { style: { display: "flex", gap: "8px", justifyContent: "flex-end" } }, [button("Cancel", () => { video.pause(); overlay.remove(); }), use]),
+    ]));
+    document.body.appendChild(overlay);
+  }
+
   // Pick Faces modal — mirrors one_node_minimax_h3.js openFacePickModal (node 1978-2234).
   // Scans the source clip once via /h3_facerefine/scan, then lets the user pick the subject
   // face(s): a single-shot clip gets an ORDERED multi-click chain (each click chains another
@@ -3632,7 +3714,9 @@ export function renderMinimaxH3(container: HTMLElement) {
         video: state.frSource, detector: state.faceDetector, confidence: state.frConfidence ?? 0.35,
         cut_detection: state.frCutDetection ? "auto (pyscenedetect)" : "none",
         cut_threshold: state.frCutThreshold ?? 3.0,
-        frame_load_cap: scanFrameCap,
+        skip_first_frames: Math.round((state.frStart || 0) * FPS),
+        // the smaller non-zero of the memory cap and the range
+        frame_load_cap: Math.min(...[scanFrameCap, Math.round((state.frLength || 0) * FPS)].filter(Boolean), 100000) % 100000,
       });
       scanningStyle();
       if (scanFrameCap) {
@@ -3837,7 +3921,9 @@ export function renderMinimaxH3(container: HTMLElement) {
     if (running) return;
     if (!faceRefineReady(state)) { showPopup("Set a face detector in ⚙ Settings → Models first — missing: " + faceRefineMissing(state).join(", "), true); return; }
     if (!state.frSource) { showPopup("Pick a source clip (gallery) or upload a video.", true); return; }
-    if (state.frSelect === "manual" && !String(state.frConfirmedPick || "").trim() && !(state.frChainPicks || []).length) {
+    const noLocal = localDead();
+    if (state.frSelect === "manual" && noLocal && !state.frClick) { showPopup("Click a face in the video first.", true); return; }
+    if (state.frSelect === "manual" && !noLocal && !String(state.frConfirmedPick || "").trim() && !(state.frChainPicks || []).length) {
       showPopup("Select is Manual but no face has been picked yet.", true); return;
     }
     try { await ensureEnglishPrompts("face"); } catch (e: any) { showPopup(e.message, true); return; }
@@ -3847,7 +3933,10 @@ export function renderMinimaxH3(container: HTMLElement) {
     else if (state.seedMode === "decrement") { state.seed = Math.max(0, (state.seed || 0) - 1); seedInput.value = String(state.seed); }
     persist();
     const rs: MinimaxState = JSON.parse(JSON.stringify(state));
-    const chain = rs.frSelect === "manual" && Array.isArray(rs.frChainPicks) && rs.frChainPicks.length > 1
+    const click = noLocal && rs.frSelect === "manual" ? rs.frClick : null;
+    const rh = rhOn("minimax_h3"); // the switch as it is now, for every pass
+    cloudIds.clear();
+    const chain = !click && rs.frSelect === "manual" && Array.isArray(rs.frChainPicks) && rs.frChainPicks.length > 1
       ? rs.frChainPicks : null;
 
     running = true; stopRequested = false;
@@ -3880,16 +3969,18 @@ export function renderMinimaxH3(container: HTMLElement) {
         samplingActive = true;
         applyPreviewOffState();
 
-        const built = buildFaceRefineGraph(rs, ctx.availability, {
+        const built = buildFaceRefineGraph(i ? { ...rs, frStart: 0, frLength: 0 } : rs, ctx.availability, { // pass 2+ reads the cut result
           nodeId: instanceId, sourceFile, promptText: rs.frPrompt, seed: rs.seed,
           refImages: rs.refImages,
           confirmedPickOverride: chain ? String(chain[i]) : undefined,
+          click,
         });
         lastMeta = built.meta;
         let r;
         try {
           r = await queuePrompt(built.graph, {
-            local: true,
+            rh,
+            onQueued: (id) => { cloudIds.add(id); if (stopRequested) interrupt(id); },
             onProgress: (v, m) => {
               setStepProgress(chain ? (i + (v || 0) / (m || 1)) : v, chain ? chain.length : m);
               setStatus(`Face Refine${passLabel} · step ${v}/${m}`);
@@ -3932,6 +4023,22 @@ export function renderMinimaxH3(container: HTMLElement) {
       };
       await reconcileGeometry(clipMeta, out);
       saveMeta(out.filename, out.subfolder || "", clipMeta);
+
+      // a refined range goes back into the whole clip; both files stay in the gallery
+      if (rs.frStart || rs.frLength) {
+        setStatus("Face Refine · putting the range back into the clip…");
+        let res: any;
+        try {
+          res = await (await comfyApi.fetchApi("/minimax_h3_one/splice", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ source: rs.frSource, clip: out, fps: FPS,
+              start_frame: Math.round((rs.frStart || 0) * FPS), frames: Math.round((rs.frLength || 0) * FPS) }) })).json();
+        } catch (e: any) { res = { ok: false, error: e.message }; }
+        if (!res.ok) showPopup(`The refined range is saved, but joining it back failed: ${res.error}`, true);
+        else if (!res.skipped) {
+          out = { filename: res.filename, subfolder: res.subfolder, type: "output" };
+          saveMeta(out.filename, out.subfolder, { ...clipMeta, range: { start: rs.frStart || 0, length: rs.frLength || 0 } });
+        }
+      }
 
       const url = outputViewUrl(out.filename, out.subfolder || "", out.type || "output");
       showResultVideo(url);
@@ -5490,8 +5597,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       { value: "model", label: "Model" },
     ];
     const localDot = (node: HTMLElement) => {
-      if (rhOn("minimax_h3")) {
+      if (isCloud() || rhOn("minimax_h3")) {
         node.title = "Local Backend";
+        node.dataset.localBox = "1";
         node.appendChild(el("span", { style: { display: "inline-block", width: "0.6em", height: "0.6em", marginLeft: "8px", borderRadius: "50%", background: "#9be15d" } }));
       }
       return node;
@@ -6299,6 +6407,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   seedGenWrap.appendChild(genRow);
   mountRhSwitch(genRow);
   viewListener(window, "tj-rh-changed", () => renderLeft());
+  viewListener(window, "tj-local-changed", () => { if (state.generationMode === "facerefine") renderLeft(); });
 
   // ── Next Gen queue popup ──────────────────────────────────────────
   const queueListOv = el("div", {
@@ -6677,16 +6786,17 @@ export function renderMinimaxH3(container: HTMLElement) {
   genBtn.addEventListener("click", () => dispatchGenerate());
   const cloudIds = new Set<string>(); // RunningHub tasks of this run, so Stop cancels exactly these
   function dispatchGenerate() {
-    if (isCloud() && ["ltxupscale", "facerefine"].includes(state.generationMode)) {
+    if (isCloud() && state.generationMode === "ltxupscale") {
       showPopup(RH_NO, true);
       return;
     }
-    if (isCloud() && !["imagegen", "postprocess"].includes(state.generationMode)) {
+    if (isCloud() && !["imagegen", "postprocess", "facerefine"].includes(state.generationMode)) {
       const on = [
         ["larryvrh", "lightx2v"].includes(state.turboMode) && "Turbo",
       ].filter(Boolean);
       if (on.length) { showPopup(`${RH_NO}. 먼저 꺼 주세요: ${on.join(", ")}`, true); return; }
     }
+    if (isCloud() && state.generationMode === "facerefine" && ["larryvrh", "lightx2v"].includes(state.frTurboMode)) { showPopup(`${RH_NO}. 먼저 꺼 주세요: Turbo`, true); return; }
     if (state.generationMode === "ltxupscale") { runLtxUpscale(); return; }
     if (state.generationMode === "facerefine") { runFaceRefine(); return; }
     if (state.generationMode === "imagegen") {

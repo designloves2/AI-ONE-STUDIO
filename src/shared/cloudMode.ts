@@ -1,6 +1,7 @@
 // cloudMode.ts — which backend this server uses: the local ComfyUI or RunningHub (node SPEC_RELAY_RUNNINGHUB_WEB.md).
 // The switch is stored on the server (/aos/cloud/mode) and is only ever changed by the button: running in the cloud
 // costs points. In RunningHub mode the choices that need a local model are locked and ComfyUI-only widgets are hidden.
+import { payError, pointsLabel } from "./rhMoney";
 import { startInstallDetect } from "./installDetect";
 let mode: "local" | "cloud" = "local";
 // asked once when the app loads, so Generate knows the backend even before the top bar is drawn
@@ -14,7 +15,7 @@ const LOCAL_ONLY = new Set(["Local GGUF", "ComfyUI Native", "Native (ComfyUI CLI
 export const RH_NO = "RunningHub에서는 사용할 수 없습니다";
 const NO_TOOLS = /^#?(ltx25|itda)/;
 const H3_OPTIONS = /^(SLA Turbo|Turbo LoRA \(larryvrh\)|CK-Attention|SolAttn|H3 SLA|H3 Memory Opt(?! \+ Sparse))/;
-const H3_BUTTONS = /^(Face Refine MMH3|Character Sheet)$/;
+const H3_BUTTONS = /^Character Sheet$/;
 // the asset library is the local ComfyUI's: usable only when that is here
 const H3_ASSETS = /^(Asset|Asset Library)$/;
 let hasAssets = false;
@@ -132,10 +133,17 @@ function watchTasks() {
   const line = document.createElement("div");
   line.style.cssText = "position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:3500;background:#1a1a1a;border:1px solid #444;border-radius:8px;padding:6px 14px;color:#ddd;font-size:12px;pointer-events:none;display:none;white-space:nowrap";
   document.body.appendChild(line);
+  let paid: number | null = null; // what was refused before this page opened is not shown again
   setInterval(async () => {
     try {
-      const jobs: any[] = (await (await fetch("/queue")).json()).queue_running || [];
+      const q = await (await fetch("/queue")).json();
+      const jobs: any[] = q.queue_running || [];
+      // a job refused for money or membership: say so once for each refusal
+      const at = q.rh_pay?.at ?? 0;
+      if (paid !== null && at !== paid) payError(q.rh_pay.error);
+      paid = at;
       line.style.display = jobs.length ? "block" : "none";
+      window.dispatchEvent(new CustomEvent("tj-rh-cloud", { detail: jobs.filter((j) => j?.[3]?.rh_state !== "LOCAL").length }));
       const s = jobs[0]?.[3] || {};
       const time = Math.floor((s.rh_seconds || 0) / 60) + ":" + String((s.rh_seconds || 0) % 60).padStart(2, "0");
       line.textContent = s.rh_state === "LOCAL" ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) " + time : "☁ " + (s.rh_state === "RUNNING" ? "생성 중입니다 " + time : s.rh_state === "SLOTS" ? "자리 기다리는 중" : "대기 중입니다") + (jobs.length > 1 ? " (" + jobs.length + ")" : "");
@@ -149,6 +157,7 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
   btn.className = "aos-backend-btn shrink-0 h-8 px-3 rounded-md text-xs font-bold text-muted hover:text-text hover:bg-bg2 border border-border transition-colors whitespace-nowrap";
   const paint = () => {
     btn.textContent = isCloud() ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
+    window.addEventListener("tj-rh-points", (e) => { if (isCloud()) btn.textContent = pointsLabel((e as CustomEvent).detail); });
     if (!isCloud()) {
       // with a ComfyUI here the switch above each Generate is the only one; this button is for a computer without it
       fetch("/system_stats").then((r) => { if (r.ok) btn.style.setProperty("display", "none", "important"); }).catch(() => {});

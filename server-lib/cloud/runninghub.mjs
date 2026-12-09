@@ -17,7 +17,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const MODEL_EXT = /\.(safetensors|pth|pt|gguf|ckpt)$/i;
-const FILE_INPUTS = { LoadImage: 'image', LoadAudio: 'audio', VHS_LoadVideo: 'video' };
+const FILE_INPUTS = { LoadImage: 'image', LoadAudio: 'audio', VHS_LoadVideo: 'video', H3FaceSelect: 'video' };
 // helper nodes that can be taken out of the graph: class -> the input that passes straight through
 const PASS_THROUGH = { TJ_FreeTextEncoderVRAM: 'trigger', ModelPreviewOverrideKJ: 'model', H3MemoryOptimization: 'model' };
 // files RunningHub keeps under another name: ours -> theirs
@@ -98,6 +98,17 @@ export function adaptGraph(source) {
     }
   }
   postNodes(g);
+  // Face Refine: RunningHub has no audio lock. The latent passes straight through and the source's own audio is saved.
+  if (Object.values(g).some((n) => n.class_type === 'H3FaceStitch')) {
+    for (const [id, node] of Object.entries(g)) {
+      if (node.class_type !== 'TJ_H3_AudioLock') continue;
+      const sources = [node.inputs.av_latent, node.inputs.audio];   // outputs 0 and 1
+      delete g[id];
+      for (const other of Object.values(g)) {
+        for (const [k, v] of Object.entries(other.inputs)) if (isLink(v) && v[0] === id) other.inputs[k] = sources[v[1]];
+      }
+    }
+  }
   // Enhanced KSampler (TJ) for Krea 2 = the original enhancer it was ported from + a plain KSampler
   for (const [id, node] of Object.entries(g)) {
     const inputs = node.inputs;

@@ -105,6 +105,24 @@ async function prepare(source, readInput) {
   return graph;
 }
 
+/** Pick Faces: the clip sits in the cloud input folder, so hand the local ComfyUI a copy and let it scan that */
+export async function scanFaces(body, readInput) {
+  let file;
+  try { file = await readInput(body.video); } catch { /* already in the local input folder */ }
+  if (file) {
+    const form = new FormData();
+    form.set('image', new Blob([file.data]), file.filename);
+    form.set('type', 'input');
+    form.set('overwrite', 'true');
+    const r = await call('/upload/image', { method: 'POST', body: form }, 900_000);
+    if (!r.ok) return { error: `could not copy the clip to the local ComfyUI (HTTP ${r.status})` };
+    const d = await r.json();
+    body = { ...body, video: d.subfolder ? `${d.subfolder}/${d.name}` : d.name };
+  }
+  const r = await postJson('/h3_facerefine/scan', body, 900_000);
+  return (await r.json().catch(() => null)) ?? { error: `face scan failed (HTTP ${r.status})` };
+}
+
 /** copy one result into the cloud folders, never overwriting a different file -> the entry the page gets */
 async function keep(item, rootOf) {
   const data = await localFile(item.filename, item.subfolder ?? '', item.type ?? 'output');

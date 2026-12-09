@@ -257,7 +257,8 @@ export const rhDone = (screen: string) => { if (localWhy[screen]) setWhy(screen,
 // remaining points: every 5 s while a task runs, when it ends and 8 s later, otherwise at most every 20 s.
 // A failed call keeps what was shown.
 let coins: number | string | null = null, coinsAt = 0;
-function askCoins(every = 20_000) {
+export const rhCoins = () => coins;
+export function askCoins(every = 20_000) {
   if (Date.now() - coinsAt < every) return;
   coinsAt = Date.now();
   fetch("/tj_studio_one/runninghub/account").then((r) => r.json())

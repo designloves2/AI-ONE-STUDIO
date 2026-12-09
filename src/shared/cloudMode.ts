@@ -102,9 +102,13 @@ function watchTasks() {
 export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
   const btn = document.createElement("button");
   btn.className = "aos-backend-btn shrink-0 h-8 px-3 rounded-md text-xs font-bold text-muted hover:text-text hover:bg-bg2 border border-border transition-colors whitespace-nowrap";
+  // points and account type: asked here too, so every page shows them (not only screens with the switch above Generate);
+  // the account route is answered by this server in RunningHub-only mode and by the node pack otherwise
+  window.addEventListener("tj-rh-points", (e) => { if (isCloud()) btn.textContent = pointsLabel((e as CustomEvent).detail); });
+  const ask = () => { if (isCloud()) import("./rhScreen").then((m) => { m.askCoins(0); const c = m.rhCoins(); if (c != null) btn.textContent = pointsLabel(c); }); };
+  window.setInterval(ask, 20_000);
   const paint = () => {
     btn.textContent = isCloud() ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
-    window.addEventListener("tj-rh-points", (e) => { if (isCloud()) btn.textContent = pointsLabel((e as CustomEvent).detail); });
     if (!isCloud()) {
       // with a ComfyUI here the switch above each Generate is the only one; this button is for a computer without it
       fetch("/system_stats").then((r) => { if (r.ok) btn.style.setProperty("display", "none", "important"); }).catch(() => {});
@@ -113,6 +117,7 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
     // !important: the phone layout forces the monitor visible with !important
     localWidgets.forEach((w) => w.style.setProperty("display", "none", "important"));
     watchTasks();
+    ask();
     guardClicks();
     startInstallDetect(true);
     fetch("/object_info/TJ_H3Reference").then((r) => r.json()).then((d) => { hasAssets = !!d.TJ_H3Reference; lockLocalChoices(document); }).catch(() => {});

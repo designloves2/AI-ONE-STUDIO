@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.3] — 2026-12-09
+
+### Fixed
+- RunningHub points and account type did not show on pages without the switch above Generate (home, gallery, and others): the top bar asked nobody. It now asks the account route itself (this server in RunningHub-only mode, the node pack otherwise) on load and every 20 s, and shows the "충전 필요" notice below 1000P.
+
 ## [0.44.2] — 2026-12-09
 
 ### Removed

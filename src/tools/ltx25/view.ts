@@ -3,7 +3,6 @@
 // the node's whole `_buildUI` body, kept as it is (relay loop, Postprocess, Asset tab, gallery, prompt editor, queue
 // handling, resume). Only the ComfyUI-node plumbing is replaced: no LiteGraph widget, the persisted state is the
 // browser copy, the preview events come from comfyClient, the layout is fluid (stacked on small screens).
-import { applyRhMemory } from "../../shared/rhModelSearch";
 import {
   C, BRAND, NODE_W, PREVIEW_SIZE, LEFT_W, PAD, SUBFOLDER, TEMP_PREVIEW_SUBFOLDER, el, clear, loadState, saveState, lastUsedAt, defaultState,
   randomSeed, CLIP_LENGTHS, ASPECTS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, attnBlockedReason, attnForwardBlockedReason,
@@ -68,7 +67,6 @@ export function renderLtx25(container: HTMLElement) {
       // A node saved before the pipeline was split into separate axes still carries the
       // old single `accelMode`; fold it into the new fields before anything renders.
       migrateLegacyAccel(state);
-      applyRhMemory(state, { ltxUnet: "ltx25_ltxUnet", ltxClip: "ltx25_ltxClip", ltxVaeVideo: "ltx25_ltxVaeVideo", ltxVaeAudio: "ltx25_ltxVaeAudio" }, () => saveState(state));
 
       // The settings ride along in the workflow — see web/shared/node_state.js.
       const persist = () => saveState(state);

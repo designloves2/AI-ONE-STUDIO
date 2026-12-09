@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.44.6**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.44.7**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-09 v0.44.7 (행 160): 제목에 버전 표시(`vite.config.ts` `__APP_VERSION__`, `src/main.ts`, Tauri `lib.rs` set_title), LTX 2.5의 🔎·RunningHub 기억 제거(노드에 없음). 미검증: 실제 데스크톱 창 제목.
 - 2026-12-09 v0.44.6 (행 159): SeedVR2 칸도 노드식 {local, rh} 기억(`trackMode`). 6개 이미지 도구·Krea2·SeedVR2 화면 확인. 새로고침 직후 복원은 노드에 없는 추가(웹은 로드 때 서버 설정이 상태를 덮어써서).
 - 2026-12-09 v0.44.5 (행 158): 실행 거절 때 이름 묻는 `askName` 제거(노드 v1.80.5), 노드와 같은 문구로 멈춤.
 - 2026-12-09 v0.44.4 (행 157, 원노드 대조 진행 중): 모델 로컬/RunningHub 기억을 노드 `rh_models.js`와 같은 방식(`tj_rh_model_mem`, 칸 순번 키, 백엔드 바뀔 때 교체)으로. **웹만의 설계 금지 — 기능은 노드 코드를 먼저 읽고 그대로 이식.** 미완: runninghub_image.js·minimax/runninghub.js·백엔드 줄·runninghub_backend.py 줄 단위 대조, 다른 도구/LoRA 행 확인.

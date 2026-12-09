@@ -5,7 +5,6 @@
 // by every clip; per-run choices live in the node's left panel instead.
 import { autoRefreshModels, pulseModels } from "../../shared/modelRefresh";
 import { loraSelect } from "../../shared/loraList";
-import { addRhSearch, applyRhMemory } from "../../shared/rhModelSearch";
 import { C, BRAND, el, clear, SUBFOLDER } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { panel, label, button, numberField, row, col } from "./uiCommon";
@@ -157,11 +156,11 @@ export function createSettingsOverlay(state, ctx) {
     // ── LTX 2.5 Upscale mode — its own model set (generationMode "ltxupscale") ──
     const lup  = ["none", ...(modelData.latent_upscale_models || []).filter(x => x !== "none")];
     const lte  = ["none", ...(modelData.text_encoders_all || modelData.text_encoders || []).filter(x => x !== "none")];
-    const lxU  = addRhSearch(searchableSelect(diff, state.ltxUnet           || "none", v => { state.ltxUnet = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); }), "UNET", undefined, "ltx25_ltxUnet", state.ltxUnet || "none");
+    const lxU  = searchableSelect(diff, state.ltxUnet           || "none", v => { state.ltxUnet = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); });
     const lxLU = searchableSelect(lup,  state.ltxLatentUpscaler || "none", v => { state.ltxLatentUpscaler = v === "none" ? "" : v; ctx.persist(); ctx.refreshModes?.(); });
-    const lxC  = addRhSearch(searchableSelect(lte,  state.ltxClip           || "none", v => { state.ltxClip = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); }), "TEXT", undefined, "ltx25_ltxClip", state.ltxClip || "none");
-    const lxVV = addRhSearch(searchableSelect(vae,  state.ltxVaeVideo       || "none", v => { state.ltxVaeVideo = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); }), "VAE", undefined, "ltx25_ltxVaeVideo", state.ltxVaeVideo || "none");
-    const lxVA = addRhSearch(searchableSelect(vae,  state.ltxVaeAudio       || "none", v => { state.ltxVaeAudio = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); }), "VAE", undefined, "ltx25_ltxVaeAudio", state.ltxVaeAudio || "none");
+    const lxC  = searchableSelect(lte,  state.ltxClip           || "none", v => { state.ltxClip = v === "none" ? "" : v;           ctx.persist(); ctx.refreshModes?.(); });
+    const lxVV = searchableSelect(vae,  state.ltxVaeVideo       || "none", v => { state.ltxVaeVideo = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); });
+    const lxVA = searchableSelect(vae,  state.ltxVaeAudio       || "none", v => { state.ltxVaeAudio = v === "none" ? "" : v;       ctx.persist(); ctx.refreshModes?.(); });
     wrap.appendChild(panel([
       label("LTX 2.5 Model"),
       col([label("LTX model (.gguf or .safetensors)"), lxU.el]),
@@ -178,7 +177,7 @@ export function createSettingsOverlay(state, ctx) {
     // The distilled LoRA is only needed on a non-distilled model; the usual setup runs a distilled
     // UNET, so it stays off until switched on here.
     const loraNames = ["none", ...(modelData.loras || []).filter(x => x !== "none")];
-    const dlLora = loraSelect(loraNames, state.distilledLora || "none", v => { state.distilledLora = v === "none" ? "" : v; ctx.persist(); });
+    const dlLora = loraSelect(loraNames, state.distilledLora || "none", v => { state.distilledLora = v === "none" ? "" : v; ctx.persist(); }, undefined, false);
     wrap.appendChild(panel([
       label("Distilled LoRA — only for a non-distilled model"),
       checkbox("Apply the distilled LoRA", state.distilledLoraOn, v => { state.distilledLoraOn = v; ctx.persist(); }),

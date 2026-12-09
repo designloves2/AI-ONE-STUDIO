@@ -36,8 +36,10 @@ export function refreshOnApproach(target: HTMLElement, refresh: () => void) {
 }
 
 /** searchableSelect for LoRA names; re-reads the LoRA folder on approach. `onList` gets each new list. */
-export function loraSelect(options: string[], value: string, onChange: (v: string) => void, onList?: (names: string[]) => void): SearchableSelectHandle {
-  const h = addRhSearch(searchableSelect(options, value, onChange), "LORA", onChange, "", value);
+export function loraSelect(options: string[], value: string, onChange: (v: string) => void, onList?: (names: string[]) => void, runningHub = true): SearchableSelectHandle {
+  // runningHub false: a tool the node does not connect to RunningHub (LTX 2.5) gets no 🔎 button
+  const base = searchableSelect(options, value, onChange);
+  const h = runningHub ? addRhSearch(base, "LORA", onChange, "", value) : base;
   const keepNone = options.includes("none");
   let shown = options.join("\n");
   refreshOnApproach(h.el, () => {

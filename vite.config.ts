@@ -55,7 +55,11 @@ const longProxy = (extra: Record<string, unknown> = {}) => ({
 // (/h3_facerefine is ComfyUI-H3-FaceRefine's own unprefixed picker route; without it a request falls through to the SPA fallback.)
 const comfyPaths: string[] = JSON.parse(readFileSync(resolve(root, "comfy_paths.json"), "utf8")).paths;
 
+const appVersion: string = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version;
+
 export default defineConfig({
+  // the one place the version comes from: package.json (shown in the window / tab title)
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   plugins: [
     tailwindcss(),
     // RunningHub mode: same handler as serve.mjs, in front of the ComfyUI proxy

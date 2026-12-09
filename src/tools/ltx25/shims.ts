@@ -4,7 +4,7 @@ import { loraSelect as liveLoraSelect } from "../../shared/loraList";
 
 /** The node's loraSelect(options, value, onChange): a searchable dropdown element. */
 export function loraSelect(options: string[], value: string, onChange: (v: string) => void): HTMLElement {
-  return liveLoraSelect(options, value, onChange).el;   // re-reads the LoRA folder on approach
+  return liveLoraSelect(options, value, onChange, undefined, false).el;   // re-reads the LoRA folder on approach
 }
 
 /** Full-screen video player overlay (the web's own). */

@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.7] — 2026-12-09
+
+### Added
+- The version is shown next to the app name: browser tab and desktop window title read "AI ONE STUDIO v0.44.7". The tab title comes from `package.json` (Vite `__APP_VERSION__`); the desktop window title is set from the app's own version (`src-tauri/src/lib.rs`), which the release sync keeps equal to `package.json`.
+
+### Removed
+- LTX 2.5 no longer has the 🔎 RunningHub buttons (model boxes and LoRA rows) or RunningHub memory: the node does not connect LTX 2.5 to RunningHub.
+
 ## [0.44.6] — 2026-12-09
 
 ### Fixed

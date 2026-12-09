@@ -150,6 +150,8 @@ pub fn run() {
             });
             // no phone layout in the app window (see MIN_PAGE_WIDTH)
             if let Some(w) = app.get_webview_window("main") {
+                // the app name with its version (Cargo.toml version, synced from package.json at each release)
+                let _ = w.set_title(&format!("AI ONE STUDIO v{}", app.package_info().version));
                 fit_zoom(&w);
                 let w2 = w.clone();
                 w.on_window_event(move |e| {

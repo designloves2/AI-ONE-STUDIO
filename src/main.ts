@@ -1,3 +1,6 @@
+declare const __APP_VERSION__: string;
+// window title (the desktop app shows the page title) and browser tab: "AI ONE STUDIO v0.x.y"
+document.title = `AI ONE STUDIO v${__APP_VERSION__}`;
 import "./style.css";
 import { createTopbar } from "./shared/topbar";
 import { startLlmLive } from "./shared/llmLive";

@@ -107,6 +107,10 @@ export function createBackendSwitch(localWidgets: HTMLElement[]): HTMLElement {
   window.addEventListener("tj-rh-points", (e) => { if (isCloud()) btn.textContent = pointsLabel((e as CustomEvent).detail); });
   const ask = () => { if (isCloud()) import("./rhScreen").then((m) => { m.askCoins(0); const c = m.rhCoins(); if (c != null) btn.textContent = pointsLabel(c); }); };
   window.setInterval(ask, 20_000);
+  let missing = "";
+  window.addEventListener("tj-rh-missing", (e) => { missing = (e as CustomEvent<string>).detail; if (isCloud() && missing) btn.textContent = missing; });
+  // without a key the button opens the input box instead of switching
+  btn.addEventListener("click", (e) => { if (isCloud() && missing) { e.stopImmediatePropagation(); import("./rhScreen").then((m) => m.openKeyBox()); } });
   const paint = () => {
     btn.textContent = isCloud() ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : "🖥 백엔드: 로컬 GPU ⇄";
     if (!isCloud()) {

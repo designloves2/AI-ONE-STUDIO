@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.44.9] — 2026-12-10
+
+### Fixed
+- RunningHub without an API key or workflow ID now says so: a box to enter them opens, and the backend line (top bar and above Generate) reads "⚠ RunningHub ... 미입력" instead of the plain backend name (PORT_LEDGER 162).
+
 ## [0.44.8] — 2026-12-10
 
 ### Fixed

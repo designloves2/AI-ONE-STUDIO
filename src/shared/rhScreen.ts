@@ -233,12 +233,53 @@ export const rhDone = (screen: string) => { if (localWhy[screen]) setWhy(screen,
 // A failed call keeps what was shown.
 let coins: number | string | null = null, coinsAt = 0;
 export const rhCoins = () => coins;
+
+// no API key / workflow ID: nothing can run, so say it instead of the plain backend line
+let missing = "";
+let keyBox: HTMLElement | null = null;
+export const rhMissing = () => missing;
+const missingLabel = () => `⚠ RunningHub ${missing} 미입력 — 눌러서 입력`;
+async function checkKey() {
+  const c = await rhConfig();
+  if (!c) return; // settings could not be read: not the same as "no key"
+  const now = [!c.hasKey && "API 키", !c.workflowId && "Workflow ID"].filter(Boolean).join("와 ");
+  if (now === missing) return;
+  const first = !missing;
+  missing = now;
+  paintAll();
+  window.dispatchEvent(new CustomEvent("tj-rh-missing", { detail: now ? missingLabel() : "" }));
+  if (now && first) openKeyBox();
+}
+export function openKeyBox() {
+  if (keyBox?.isConnected) return;
+  const back = document.createElement("div");
+  back.style.cssText = "position:fixed;inset:0;z-index:100100;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+  const box = document.createElement("div");
+  box.style.cssText = "background:#1a1a1a;border:1px solid #ffb347;border-radius:10px;padding:18px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px;color:#ddd;font-size:12px";
+  const title = Object.assign(document.createElement("div"), { textContent: `⚠ RunningHub ${missing || "API 키"}가 입력되지 않았습니다` });
+  title.style.cssText = "font-weight:700;font-size:14px";
+  const text = Object.assign(document.createElement("div"), { textContent: "입력하기 전에는 RunningHub로 생성할 수 없습니다. 아래에 입력하고 닫기를 누르세요." });
+  const close = Object.assign(document.createElement("button"), { textContent: "닫기" });
+  close.style.cssText = "cursor:pointer;align-self:flex-end;border-radius:6px;padding:7px 14px;font-size:12px;background:#7612DA;color:#fff;border:none";
+  // after a blur the field saves itself; the page is loaded again so that every screen sees the new key
+  close.onclick = () => window.setTimeout(async () => {
+    const c = await rhConfig();
+    if (c?.hasKey && c.workflowId) return location.reload();
+    back.remove();
+  }, 600);
+  box.append(title, text, rhSettingsRow({ bg: "#111", border: "#444" }), close);
+  back.append(box);
+  document.body.append(back);
+  keyBox = back;
+}
 export function askCoins(every = 20_000) {
   if (Date.now() - coinsAt < every) return;
   coinsAt = Date.now();
   fetch("/tj_studio_one/runninghub/account").then((r) => r.json())
     .then((d) => {
       checkAccount(d);
+      if (!d.ok) checkKey();
+      else if (missing) { missing = ""; paintAll(); }
       if (!d.ok || d.coins == null) return;
       coins = d.coins; paintAll();
       window.dispatchEvent(new CustomEvent("tj-rh-points", { detail: coins })); // the top bar's line
@@ -274,15 +315,17 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     const on = isCloud() || rhOn();
     const why = localWhy[screenKey()] || "";
     line.textContent = on && why && !isCloud() ? "🖥 이번 생성은 로컬 GPU (RunningHub 불가 항목 포함) ⇄" : on ? (coins == null ? "☁ 백엔드: RunningHub (포인트 차감) ⇄" : pointsLabel(coins)) : "🖥 백엔드: 로컬 GPU ⇄";
+    if (on && missing) line.textContent = missingLabel();
     line.title = on && !isCloud() ? why : "";
     if (on && !why) askCoins();
     gpu.style.display = screenKey() === "minimax_h3" && on && !why ? "" : "none";
     gpu.value = rhGpu();
     line.style.color = on ? "#ffb347" : "#9aa0a6";
-    line.style.cursor = isCloud() && !comfy ? "default" : "pointer";
+    line.style.cursor = isCloud() && !comfy && !missing ? "default" : "pointer";
   };
   line.onclick = async () => {
     const store = "tj_rh_" + screenKey();
+    if (isCloud() && missing) return openKeyBox();
     if (isCloud()) {
       if (!comfy) return toast("이 PC의 ComfyUI가 없어서 RunningHub만 쓸 수 있습니다.");
       const d = await (await fetch("/aos/cloud/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "local" }) })).json();

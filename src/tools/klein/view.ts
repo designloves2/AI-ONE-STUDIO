@@ -8,7 +8,7 @@ import type { KleinState, KleinMode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS,
-  LORA_UI_CAP, MAX_EDIT_REFS, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, SEND_TO,
+  LORA_UI_CAP, MAX_EDIT_REFS, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, 
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -27,6 +27,7 @@ import { queuePrompt } from "./comfyClient";
 import type { AppConfig } from "./settings";
 import { createSettingsOverlay } from "./settings";
 import { createGalleryOverlay } from "./galleryOverlay";
+import { openGallery, previewSendRow, registerImageScreen } from "../../shared/unifiedGallery";
 import { createTemplateOverlay } from "./promptTools";
 import { createPromptEditPopup, type PromptEditLlmState } from "../../shared/promptEditPopup";
 import { createImagePromptBilingual } from "../../shared/bilingualImage";
@@ -125,7 +126,7 @@ export function renderKlein(root: HTMLElement) {
 
   const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", () => unloadVram());
   const settingsBtn = iconBtn("⚙", "Settings", () => settingsOv.show());
-  const galleryBtn = iconBtn("🖼", "Gallery", () => galleryOv.show());
+  const galleryBtn = iconBtn("🖼", "Gallery", () => openGallery("klein"));
   const helpBtn = iconBtn("?", "Help", () => helpOv.show());
   subBar.append(modeBarWrap, warnTag, spacer, kvBtn, resetBtn, compareBtn, unloadBtn, settingsBtn, galleryBtn, helpBtn);
   wrap.appendChild(subBar);
@@ -226,47 +227,10 @@ export function renderKlein(root: HTMLElement) {
   sendToWrap.append(sendLeft, assetRegisterButton(() => assetResult(modeResults[resultKey()])), sendRight);
   rightPanel.appendChild(sendToWrap);
 
+  // Send to: model / function / Send (shared with the gallery viewer)
   function renderSendTo() {
     clear(sendLeft);
-    const targets = SEND_TO[state.mode] || [];
-    if (!targets.length) return;
-    sendLeft.appendChild(el("div", { text: "Send to:", style: { color: C.muted, fontSize: "11px", flexShrink: "0" } }));
-    targets.forEach((t) => {
-      const btn = el("button", { type: "button", text: t.label, style: { cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "3px 8px", borderRadius: "12px", background: C.bg2, color: C.text, border: `1px solid ${C.border}` } });
-      btn.addEventListener("mouseenter", () => (btn.style.background = C.bg3));
-      btn.addEventListener("mouseleave", () => (btn.style.background = C.bg2));
-      btn.addEventListener("click", async () => {
-        const mr = modeResults[resultKey()];
-        if (!mr) return;
-        (btn as HTMLButtonElement).disabled = true;
-        btn.textContent = "Copying…";
-        try {
-          const n = await api.copyOutputToInput(mr.filename, mr.subfolder || "", mr.type || "output");
-          (state as any)[t.field] = n;
-          // 원본: inpaint/outpaint 이미지는 같은 소스를 공유 — 한쪽으로 보내면 다른쪽도 갱신.
-          if (t.field === "inpaintImage") state.outpaintImage = n;
-          if (t.field === "outpaintImage") state.inpaintImage = n;
-          if (t.mode === state.mode) {
-            if (t.subMode && t.subMode !== state.paintSubMode) { state.paintSubMode = t.subMode; }
-            persist();
-            renderLeftPanel();
-          } else {
-            if (t.subMode) state.paintSubMode = t.subMode;
-            state.mode = t.mode;
-            persist();
-            renderModeBar();
-            renderLeftPanel();
-          }
-          refreshPromptBox();
-          renderSendTo();
-          restorePreviewForMode();
-        } catch {
-          (btn as HTMLButtonElement).disabled = false;
-          btn.textContent = t.label;
-        }
-      });
-      sendLeft.appendChild(btn);
-    });
+    sendLeft.appendChild(previewSendRow("klein", () => modeResults[resultKey()]));
   }
   renderSendTo();
 
@@ -421,23 +385,21 @@ export function renderKlein(root: HTMLElement) {
   wrap.style.position = "relative";
   wrap.appendChild(settingsOv.el);
 
-  const galleryOv = createGalleryOverlay(
-    state,
-    (meta: any) => { applyReuseMeta(meta); },
-    (mode: string, field: string, extra: string | undefined, filename: string) => {
-      (state as any)[field] = filename;
-      if (field === "inpaintImage") state.outpaintImage = filename;
-      if (field === "outpaintImage") state.inpaintImage = filename;
-      if (extra) state.paintSubMode = extra as PaintSubMode;
-      state.mode = mode as KleinMode;
-      persist();
-      renderModeBar();
-      renderLeftPanel();
-      refreshPromptBox();
-      renderSendTo();
-      restorePreviewForMode();
-    }
-  );
+  const sendCb = (mode: string, field: string, extra: string | undefined, filename: string) => {
+    (state as any)[field] = filename;
+    if (field === "inpaintImage") state.outpaintImage = filename;
+    if (field === "outpaintImage") state.inpaintImage = filename;
+    if (extra) state.paintSubMode = extra as PaintSubMode;
+    state.mode = mode as KleinMode;
+    persist();
+    renderModeBar();
+    renderLeftPanel();
+    refreshPromptBox();
+    renderSendTo();
+    restorePreviewForMode();
+  };
+  const galleryOv = createGalleryOverlay(state, (meta: any) => { applyReuseMeta(meta); });
+  registerImageScreen("klein", { gallery: galleryOv, apply: (t, name) => sendCb(t.mode, t.field, t.sub, name) });
   wrap.appendChild(galleryOv.el);
 
   const helpOv = createHelpOverlay();

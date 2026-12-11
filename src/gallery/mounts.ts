@@ -71,26 +71,12 @@ function persistAndGo(core: Core, state: any, hash: string, patch: Record<string
 let h3Avail: Record<string, boolean> = {};
 getNodeAvailability().then((a) => { h3Avail = a.available || {}; }).catch(() => {});
 
-// image tools: onSendTo(mode, field, filename)
-const sendTo3 = ([mode, field, filename]: any[]) => ({ [field]: filename, mode });
-// klein / qwen: onSendTo(mode, field, extra, filename) — extra = paint sub-mode
-const sendTo4Paint = ([mode, field, extra, filename]: any[]) => {
-  const p: Record<string, any> = { [field]: filename, mode };
-  if (field === "inpaintImage") p.outpaintImage = filename;
-  if (field === "outpaintImage") p.inpaintImage = filename;
-  if (extra) p.paintSubMode = extra;
-  return p;
-};
-// sdxl: onSendTo(mode, field, _extra, filename)
-const sendTo4Plain = ([mode, field, , filename]: any[]) => ({ [field]: filename, mode });
-
-/** Common wrapper: gallery + settings share one state; Reuse/Send-to hop to the generator. */
+/** Common wrapper: gallery + settings share one state; Reuse hops to the generator (Send-to: shared/unifiedGallery). */
 function imageMount(
   core: Core,
   hash: string,
-  makeGallery: (state: any, onReuse: (m: any) => void, onSendTo: (...a: any[]) => void) => { el: HTMLElement; show: () => void; hide: () => void },
-  makeSettings: (state: any, ctx: any) => { el: HTMLElement; show: () => void; hide: () => void },
-  sendToPatch: (args: any[]) => Record<string, any>
+  makeGallery: (state: any, onReuse: (m: any) => void) => { el: HTMLElement; show: () => void; hide: () => void },
+  makeSettings: (state: any, ctx: any) => { el: HTMLElement; show: () => void; hide: () => void }
 ): GalleryMount {
   const state = core.defaultState(core.loadState());
 
@@ -99,8 +85,7 @@ function imageMount(
     (meta: any) => {
       if (!meta || !meta.mode) return;
       persistAndGo(core, state, hash, meta);
-    },
-    (...args: any[]) => persistAndGo(core, state, hash, sendToPatch(args))
+    }
   );
 
   let loras: string[] = [];
@@ -206,21 +191,21 @@ function wrap(
 export function createGalleryMount(id: ToolId): GalleryMount {
   switch (id) {
     case "krea2":
-      return imageMount(krea2Core as any, "#krea2", krea2Gallery as any, krea2Settings as any, sendTo3);
+      return imageMount(krea2Core as any, "#krea2", krea2Gallery as any, krea2Settings as any);
     case "zimage":
-      return imageMount(zimageCore as any, "#zimage", zimageGallery as any, zimageSettings as any, sendTo3);
+      return imageMount(zimageCore as any, "#zimage", zimageGallery as any, zimageSettings as any);
     case "anima":
-      return imageMount(animaCore as any, "#anima", animaGallery as any, animaSettings as any, sendTo3);
+      return imageMount(animaCore as any, "#anima", animaGallery as any, animaSettings as any);
     case "moss":
-      return imageMount(mossCore as any, "#moss", mossGallery as any, mossSettings as any, sendTo3);
+      return imageMount(mossCore as any, "#moss", mossGallery as any, mossSettings as any);
     case "klein":
-      return imageMount(kleinCore as any, "#klein", kleinGallery as any, kleinSettings as any, sendTo4Paint);
+      return imageMount(kleinCore as any, "#klein", kleinGallery as any, kleinSettings as any);
     case "qwen2511":
-      return imageMount(qwenCore as any, "#qwen2511", qwenGallery as any, qwenSettings as any, sendTo4Paint);
+      return imageMount(qwenCore as any, "#qwen2511", qwenGallery as any, qwenSettings as any);
     case "qwen21":
-      return imageMount(q21Core as any, "#qwen21", q21Gallery as any, q21Settings as any, sendTo4Plain);
+      return imageMount(q21Core as any, "#qwen21", q21Gallery as any, q21Settings as any);
     case "sdxl":
-      return imageMount(sdxlCore as any, "#sdxl", sdxlGallery as any, sdxlSettings as any, sendTo4Plain);
+      return imageMount(sdxlCore as any, "#sdxl", sdxlGallery as any, sdxlSettings as any);
     case "minimax_h3":
       return h3Mount();
     case "music":

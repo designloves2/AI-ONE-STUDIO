@@ -1,6 +1,7 @@
 // galleryOverlay.ts — QWEN IMAGE 2.1 이미지 갤러리 오버레이. 2511과 동일 패턴, SEND_TARGETS만
 // 이 도구의 모드(T2I/I2I/EDIT/PAINT/UPSCALE, Faceswap/Angle 없음)에 맞게 조정.
 import { downloadImage, attachImageContextMenu } from "../../shared/imageDownload";
+import { viewerSendRow } from "../../shared/unifiedGallery";
 import { C, el, clear, BRAND, SUBFOLDER } from "./core";
 import { confirmDialog } from "../../shared/ui";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
@@ -13,14 +14,6 @@ import type { GalleryImage } from "./api";
 import { getGallery, updateImageMeta, deleteImage, openImageFolder, loadMeta, copyOutputToInput, outputViewUrl } from "./api";
 import { mountGalleryLayout } from "../../shared/galleryLayout";
 import { attachPanZoom } from "../../shared/panZoom";
-
-const SEND_TARGETS: { mode: string; field: string; label: string; extra?: string }[] = [
-  { mode: "i2i", field: "i2iImage", label: "→ I2I" },
-  { mode: "edit", field: "editImage1", label: "→ Edit (Img1)" },
-  { mode: "inpaint", field: "inpaintImage", label: "→ Inpaint", extra: "inpaint" },
-  { mode: "inpaint", field: "inpaintImage", label: "→ Outpaint", extra: "outpaint" },
-  { mode: "upscale", field: "upscaleImage", label: "→ Upscale" },
-];
 
 function btn(text: string, onClick: () => void, variant?: "primary" | "danger") {
   return el("button", {
@@ -35,7 +28,7 @@ function btn(text: string, onClick: () => void, variant?: "primary" | "danger") 
   });
 }
 
-export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: (meta: any) => void, onSendTo: (mode: string, field: string, extra: string | undefined, filename: string) => void) {
+export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: (meta: any) => void) {
   const ov = el("div", { style: { position: "absolute", inset: "0", zIndex: "55", background: "rgba(11,11,11,0.97)", borderRadius: "inherit", display: "none", flexDirection: "column", padding: "12px", gap: "8px", boxSizing: "border-box" } });
   fullWindowGallery(ov);
 
@@ -196,20 +189,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     const downloadB = btn("⬇ Image Download", async () => { if (!(await downloadImage(url, img.filename))) { downloadB.textContent = "Download failed"; setTimeout(() => (downloadB.textContent = "⬇ Image Download"), 2000); } });
     [closeB, reuseB, copyB, downloadB, folderB, deleteB].forEach((b) => actionRow.appendChild(b));
 
-    const sendRow = el("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "center" } });
-    sendRow.appendChild(el("div", { text: "Send to:", style: { color: C.muted, fontSize: "12px", alignSelf: "center" } }));
-    SEND_TARGETS.forEach((t) => {
-      const b = btn(t.label, async () => {
-        (b as HTMLButtonElement).disabled = true; b.textContent = "Copying…";
-        try {
-          const n = await copyOutputToInput(img.filename, img.subfolder || "", "output");
-          closeViewer(); ov.style.display = "none";
-          onSendTo(t.mode, t.field, t.extra, n);
-        } catch { b.textContent = "Error"; setTimeout(() => { (b as HTMLButtonElement).disabled = false; b.textContent = t.label; }, 2000); }
-      });
-      b.style.fontSize = "11px";
-      sendRow.appendChild(b);
-    });
+    const sendRow = viewerSendRow("qwen21", () => ({ filename: img.filename, subfolder: img.subfolder || "" }), () => closeViewer());
 
     ov2.append(prevBtn, nextBtn, bigBox, counter, promptTxt, actionRow, sendRow);
     document.body.appendChild(ov2);
@@ -222,6 +202,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     const url = outputViewUrl(img.filename, img.subfolder || "", img.mtime);
     const k = keyOf(img);
     const cell = el("div", { style: { position: "relative", borderRadius: "4px", overflow: "hidden", border: `1px solid ${C.border}`, background: C.bg2, cursor: "pointer" } });
+    cell.dataset.galKey = k;
     cell.draggable = true;   // drag onto a folder in the left tree
     cell.addEventListener("dragstart", (e) => {
       const keys = selectMode && selected.has(k) ? Array.from(selected) : [k];

@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.45.0] — 2026-12-11
+
+### Added
+- One gallery for every image model (node Image Studio ONE, PORT_LEDGER 163): 🖼 opens a tab strip with **All** and the 8 models. All shows every model's pictures newest first (model filter, Load more); a click opens the picture in its model's gallery.
+
+### Changed
+- **Send to** under the preview and in the gallery viewer now picks any model and function (39 targets), replacing each model's own buttons.
+
 ## [0.44.9] — 2026-12-10
 
 ### Fixed

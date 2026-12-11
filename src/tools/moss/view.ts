@@ -7,7 +7,7 @@ import { loraSelect } from "../../shared/loraList";
 import type { MossState, MossMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
-  C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS, SEND_TO, LORA_UI_CAP, snap16,
+  C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS, LORA_UI_CAP, snap16,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -27,6 +27,7 @@ import { queuePrompt } from "./comfyClient";
 import type { AppConfig } from "./settings";
 import { createSettingsOverlay } from "./settings";
 import { createGalleryOverlay } from "./galleryOverlay";
+import { openGallery, previewSendRow, registerImageScreen } from "../../shared/unifiedGallery";
 import { createTemplateOverlay } from "./promptTools";
 import { createPromptEditPopup, type PromptEditLlmState } from "../../shared/promptEditPopup";
 import { createImagePromptBilingual } from "../../shared/bilingualImage";
@@ -104,7 +105,7 @@ export function renderMoss(root: HTMLElement) {
 
   const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", () => unloadVram());
   const settingsBtn = iconBtn("⚙", "Settings", () => settingsOv.show());
-  const galleryBtn = iconBtn("🖼", "Gallery", () => galleryOv.show());
+  const galleryBtn = iconBtn("🖼", "Gallery", () => openGallery("moss"));
   const helpBtn = iconBtn("?", "Help", () => helpOv.show());
   subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, unloadBtn, settingsBtn, galleryBtn, helpBtn);
   wrap.appendChild(subBar);
@@ -223,30 +224,10 @@ export function renderMoss(root: HTMLElement) {
     restorePreviewForMode();
   }
 
+  // Send to: model / function / Send (shared with the gallery viewer)
   function renderSendTo() {
     clear(sendLeft);
-    const targets = SEND_TO[state.mode] || [];
-    if (!targets.length) return;
-    sendLeft.appendChild(el("div", { text: "Send to:", style: { color: C.muted, fontSize: "11px", flexShrink: "0" } }));
-    targets.forEach((t) => {
-      const btn = el("button", { type: "button", text: t.label, style: { cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "3px 8px", borderRadius: "12px", background: C.bg2, color: C.text, border: `1px solid ${C.border}` } });
-      btn.addEventListener("mouseenter", () => (btn.style.background = C.bg3));
-      btn.addEventListener("mouseleave", () => (btn.style.background = C.bg2));
-      btn.addEventListener("click", async () => {
-        const mr = modeResults[state.mode];
-        if (!mr) return;
-        (btn as HTMLButtonElement).disabled = true;
-        btn.textContent = "Copying…";
-        try {
-          const n = await api.copyOutputToInput(mr.filename, mr.subfolder || "", mr.type || "output");
-          await applySentImage(t.mode, t.field, n);
-        } catch {
-          (btn as HTMLButtonElement).disabled = false;
-          btn.textContent = t.label;
-        }
-      });
-      sendLeft.appendChild(btn);
-    });
+    sendLeft.appendChild(previewSendRow("moss", () => modeResults[state.mode]));
   }
   renderSendTo();
 
@@ -420,11 +401,9 @@ export function renderMoss(root: HTMLElement) {
   wrap.style.position = "relative";
   wrap.appendChild(settingsOv.el);
 
-  const galleryOv = createGalleryOverlay(
-    state,
-    (meta: any) => { applyReuseMeta(meta); },
-    (mode: string, field: string, filename: string) => { void applySentImage(mode, field, filename); }
-  );
+  const sendCb = (mode: string, field: string, filename: string) => { void applySentImage(mode, field, filename); };
+  const galleryOv = createGalleryOverlay(state, (meta: any) => { applyReuseMeta(meta); });
+  registerImageScreen("moss", { gallery: galleryOv, apply: (t, name) => sendCb(t.mode, t.field, name) });
   wrap.appendChild(galleryOv.el);
 
   const helpOv = createHelpOverlay();

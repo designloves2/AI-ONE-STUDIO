@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.46.0] — 2026-12-11
+
+### Changed
+- MiniMax H3 Write now asks for natural, not AI-looking video: the node's realism rules are added to every Write request, before the creative brief (node v1.89.7, PORT_LEDGER 164). Refine and the system prompts are unchanged.
+
 ## [0.45.0] — 2026-12-11
 
 ### Added

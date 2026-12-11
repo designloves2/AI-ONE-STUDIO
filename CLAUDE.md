@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.45.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.46.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-11 v0.46.0 (행 164, 노드 v1.89.7): H3 Write 요청에 `H3_REALISM_RULES`(노드와 같은 문구, `systemPromptH3.ts`) 추가. 미검증: 실제 LLM Write.
 - 2026-12-11 v0.45.0 (행 163, 노드 v1.89.5): 통합 갤러리(All + 8개 모델 탭)와 Send to(39개 대상) — `src/shared/unifiedGallery.ts`. 새 이미지 도구는 `registerImageScreen` + `openGallery` + `previewSendRow`/`viewerSendRow`를 연결할 것. 실서버 화면 확인(생성 없이). 미검증: 실제 렌더 직후 Send, gallery.html, 설치 앱.
 - 2026-12-10 v0.44.9 (행 162, 웹 전용·사용자 요청): RunningHub API 키/Workflow ID가 없으면 경고창(바로 입력)과 "⚠ … 미입력" 표시(`rhScreen.ts` `checkKey`/`openKeyBox`). 빈 키 저장소로 화면 확인. 미검증: 실제 키 입력 후, 설치 앱.
 - 2026-12-10 v0.44.8 (행 161): Qwen 2.1 Stop이 "generation failed"로 보이던 것을 조용한 취소로(노드 v1.86.0). 미검증: 실제 Stop.

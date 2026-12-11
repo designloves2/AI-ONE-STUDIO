@@ -3,7 +3,7 @@
 // 있던 부분이라 레이아웃은 원본을 그대로 따르되, 저장된 프롬프트 세트(서버 파일 저장)
 // 기능은 백엔드 연결 단계(§4-2)로 미뤘다 — 지금은 로컬 state(localStorage)까지만.
 import type { MinimaxState, PromptEntry } from "./core";
-import { H3_SYSTEM_PROMPT_BASE, H3_SYSTEM_PROMPT_REF } from "./systemPromptH3";
+import { H3_SYSTEM_PROMPT_BASE, H3_SYSTEM_PROMPT_REF, H3_REALISM_RULES } from "./systemPromptH3";
 import {
   clipAssets,
   flLibrarySource,
@@ -1334,6 +1334,7 @@ export function createPromptEditOverlay(
         lines.push("", `The following images were analyzed in order — use <Picture 1>…<Picture ${imageSummary.split("\n").length}> references for this brief.`, "", imageSummary);
       }
     }
+    lines.push("", H3_REALISM_RULES);
     lines.push("", "Creative brief:", baseText || "(no text supplied — base the brief on the image analysis above)");
     // A last, plain restatement of the rules a long system prompt's earlier instructions are
     // most likely to drift away from, placed as the very last thing the model reads before

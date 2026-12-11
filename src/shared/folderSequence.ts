@@ -71,7 +71,7 @@ async function discardSeq(name) {
   } catch {}
 }
 
-export function mountFolderSequence(parent, state, { persist, runOne, isBusy = () => false, title = "📁 Folder Sequence" }) {
+export function mountFolderSequence(parent, state, { persist, runOne, isBusy = () => false, hold = (): (() => void) | null => () => {}, title = "📁 Folder Sequence" }) {
   let files = [], running = false, stopReq = false, failed = [];
 
   const box = h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", padding: "8px",
@@ -132,6 +132,8 @@ export function mountFolderSequence(parent, state, { persist, runOne, isBusy = (
     if (!files.length) { info.textContent = "Pick a folder first."; info.style.color = C.err; return; }
     info.style.color = C.muted;
     if (isBusy()) { prog.textContent = "The node is busy — wait for the current run to finish."; return; }
+    const release = hold();   // no other model may generate while the sequence runs
+    if (!release) { prog.textContent = "The node is busy — wait for the current run to finish."; return; }
     const total = files.length;
     let i = Math.min(Math.max(1, parseInt(startIn.value, 10) || 1), total) - 1;
     running = true; stopReq = false; failed = []; log.textContent = "";
@@ -159,6 +161,7 @@ export function mountFolderSequence(parent, state, { persist, runOne, isBusy = (
         startIn.value = String(Math.min(i + 2, total));
       }
     } finally {
+      release();
       running = false; startBtn.disabled = false; pickBtn.disabled = false; stopBtn.disabled = true; stopBtn.textContent = "■ Stop";
       const stopped = stopReq && i < total;
       bar.style.width = `${(Math.min(i, total) / total) * 100}%`;

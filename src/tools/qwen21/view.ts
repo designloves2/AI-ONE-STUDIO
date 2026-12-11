@@ -43,6 +43,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { runGen, dropGen, mountGenLock, holdGen } from "../../shared/genLock";
 import { mountRhSwitch, rhOn } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
@@ -417,7 +418,8 @@ export function renderQwen21(root: HTMLElement) {
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
-  const genBtn = button("▶ Generate", () => generate(), "primary");
+  const genBtn = button("▶ Generate", () => runGen("qwen21", generate), "primary");
+  mountGenLock(genBtn);
   genBtn.style.width = "100%";
   const stopBtn = button("■ Stop", () => stopGeneration(), "danger");
   stopBtn.style.width = "100%";
@@ -824,7 +826,7 @@ export function renderQwen21(root: HTMLElement) {
       // 📁 Folder Sequence: every image of a folder goes into Image 1 in turn, prompt fixed, own size.
       // The image is already uploaded to input/tj_folder_seq/ by the shared module and deleted after the run, so
       // Image 1 (and its annotation) is put back to what it was afterwards.
-      mountFolderSequence(leftScroll, state, { persist, isBusy: () => samplingActive, runOne: async (image: string, { index, baseName, width, height, target }: any) => {
+      mountFolderSequence(leftScroll, state, { persist, isBusy: () => samplingActive, hold: () => holdGen("qwen21"), runOne: async (image: string, { index, baseName, width, height, target }: any) => {
         if (index === 0) seqRh = rhOn("qwen21");   // one backend for the whole sequence
         const keep = { img: state.editImage1, annot: state.editAnnotImage, strokes: state.editAnnotStrokes, size: state.editSizeSource };
         state.editImage1 = image; state.editAnnotImage = null; state.editAnnotStrokes = []; state.editSizeSource = "img1";
@@ -1219,6 +1221,7 @@ export function renderQwen21(root: HTMLElement) {
     window.setTimeout(() => {
       if (samplingActive) {
         samplingActive = false;
+        dropGen("qwen21");
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
         loadingOv.style.display = "none";

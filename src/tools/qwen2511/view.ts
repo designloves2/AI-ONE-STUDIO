@@ -43,6 +43,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
 import { mountRhSwitch } from "../../shared/rhScreen";
 
 export function renderQwen2511(root: HTMLElement) {
@@ -344,7 +345,8 @@ export function renderQwen2511(root: HTMLElement) {
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
-  const genBtn = button("✨ Generate", () => generate(), "primary");
+  const genBtn = button("▶ Generate", () => runGen("qwen2511", generate), "primary");
+  mountGenLock(genBtn);
   genBtn.style.width = "100%";
   const stopBtn = button("⏹ Stop", () => stopGeneration(), "danger");
   stopBtn.style.width = "100%";
@@ -935,6 +937,7 @@ export function renderQwen2511(root: HTMLElement) {
     window.setTimeout(() => {
       if (samplingActive) {
         samplingActive = false;
+        dropGen("qwen2511");
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
         statusText.textContent = "Stopped";

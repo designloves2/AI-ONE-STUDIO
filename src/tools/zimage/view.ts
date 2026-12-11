@@ -42,6 +42,7 @@ import { SAMPLERS as FULL_SAMPLERS, SCHEDULERS as FULL_SCHEDULERS, LISTS_FROM_SE
 import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
 import { mountRhSwitch } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
@@ -341,7 +342,8 @@ export function renderZImage(root: HTMLElement) {
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
-  const genBtn = button("✨ Generate", () => generate(), "primary");
+  const genBtn = button("▶ Generate", () => runGen("zimage", generate), "primary");
+  mountGenLock(genBtn);
   genBtn.style.width = "100%";
   const stopBtn = button("⏹ Stop", () => stopGeneration(), "danger");
   stopBtn.style.width = "100%";
@@ -885,6 +887,7 @@ export function renderZImage(root: HTMLElement) {
     window.setTimeout(() => {
       if (samplingActive) {
         samplingActive = false;
+        dropGen("zimage");
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
         statusText.textContent = "Stopped";

@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.46.1] — 2026-12-11
+
+### Fixed
+- Image models generate one picture at a time (node v1.89.8, PORT_LEDGER 165): while one model generates, every other image model's Generate button reads "⏳ <model> generating…", is dimmed and ignores clicks. The Qwen 2.1 Folder Sequence holds it until the whole folder is done.
+- The Generate button of the image tools is labelled "▶ Generate", as in the node.
+
 ## [0.46.0] — 2026-12-11
 
 ### Changed

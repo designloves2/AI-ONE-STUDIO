@@ -40,6 +40,7 @@ import { createMaskEditor } from "./maskEditor";
 import { withCurrent } from "../../shared/samplerLists";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
+import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
 import { mountRhSwitch } from "../../shared/rhScreen";
 
 export function renderMoss(root: HTMLElement) {
@@ -381,7 +382,8 @@ export function renderMoss(root: HTMLElement) {
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
-  const genBtn = button("✨ Generate", () => generate(), "primary");
+  const genBtn = button("▶ Generate", () => runGen("moss", generate), "primary");
+  mountGenLock(genBtn);
   genBtn.style.width = "100%";
   const stopBtn = button("⏹ Stop", () => stopGeneration(), "danger");
   stopBtn.style.width = "100%";
@@ -923,6 +925,7 @@ export function renderMoss(root: HTMLElement) {
     window.setTimeout(() => {
       if (samplingActive) {
         samplingActive = false;
+        dropGen("moss");
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
         statusText.textContent = "Stopped";

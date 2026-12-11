@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.47.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.48.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-11 v0.48.0 (행 167, 노드 v1.91.0): 프롬프트 히스토리에 모델 탭 + All(`shared/promptHistory.ts` `SOURCES`). 새 이미지 도구를 만들면 SOURCES에 추가. 미검증: 폰, 설치 앱.
 - 2026-12-11 v0.47.0 (행 166, 노드 v1.90.0): H3 Image Prompt Edit — "✨ Prompt Enhance Write" 한 버튼 + "이미지 보고 쓰기" 체크, 비전 모델 같이/따로(`vision_same_as_prompt`, 따로면 이미지→글→프롬프트 2단계). LLM 요청을 가로챈 화면 확인만. 미검증: 실제 LLM, 폰, 설치 앱.
 - 2026-12-11 v0.46.1 (행 165, 노드 v1.89.8): 이미지 도구는 한 번에 한 모델만 생성(`src/shared/genLock.ts`). 새 이미지 도구의 Generate에는 `runGen` + `mountGenLock`. POST를 막은 화면 확인만. 미검증: 실제 렌더, Folder Sequence 실행, 설치 앱.
 - 2026-12-11 v0.46.0 (행 164, 노드 v1.89.7): H3 Write 요청에 `H3_REALISM_RULES`(노드와 같은 문구, `systemPromptH3.ts`) 추가. 미검증: 실제 LLM Write.

@@ -40,7 +40,7 @@ function populate(sel: HTMLSelectElement, opts: string[], current: string) {
   opts.forEach((m) => { const o = document.createElement("option"); o.value = m; o.textContent = m; if (m === current) o.selected = true; sel.appendChild(o); });
 }
 
-export function mountLLMSettingsSection(host: HTMLElement): void {
+export function mountLLMSettingsSection(host: HTMLElement, opts: { visionSame?: boolean } = {}): void {
   const cfg = loadLLMSettings();
   const llm: any = trackLLM({
     backend_text: cfg.backend_text || cfg.backend || "custom",
@@ -76,7 +76,8 @@ export function mountLLMSettingsSection(host: HTMLElement): void {
   wrap.appendChild(body);
 
   let updateAdvVisibility = () => {};
-  const group = createLlmBackendGroup(llm, saveLLM, () => updateAdvVisibility());
+  let syncVisionSame = () => {};
+  const group = createLlmBackendGroup(llm, saveLLM, () => { updateAdvVisibility(); syncVisionSame(); });
   const enhBlock = group.makeBlock("text");
   const i2pBlock = group.makeBlock("vision");
   // Local GGUF rows (the shared block leaves `localOnly` for the caller): text role needs the GGUF model,
@@ -94,7 +95,28 @@ export function mountLLMSettingsSection(host: HTMLElement): void {
   i2pBlock.el.insertBefore(rowGgufVision, i2pBlock.el.firstChild!.nextSibling);
   enhBlock.syncFromState();
   i2pBlock.syncFromState();
-  body.append(enhBlock.el, i2pBlock.el);
+  body.append(enhBlock.el);
+  // visionSame (only MiniMax H3 passes it): one model for both, or a separate vision model that reads the picture first
+  if (opts.visionSame) {
+    const row = document.createElement("label");
+    Object.assign(row.style, { display: "flex", alignItems: "center", gap: "6px", color: "#ddd", fontSize: "11px", cursor: "pointer" });
+    const chk = document.createElement("input");
+    chk.type = "checkbox"; chk.checked = cfg.vision_same_as_prompt === true;
+    const note = document.createElement("div");
+    Object.assign(note.style, { color: "#9a9a9a", fontSize: "11px", lineHeight: "1.5" });
+    row.append(chk, document.createTextNode("비전도 프롬프트와 같은 모델 사용 (MiniMax H3 이미지)"));
+    syncVisionSame = () => {
+      note.textContent = chk.checked ? "이미지가 있으면 위의 Prompt Enhance 모델이 이미지와 글을 함께 처리합니다. 이미지를 읽을 수 있는 모델이어야 합니다."
+        : "아래 비전 모델이 이미지를 먼저 분석하고, 그 글로 위의 Prompt Enhance 모델이 프롬프트를 씁니다.";
+      // a local backend still needs the vision block: the mmproj file is chosen there
+      const api = llm.backend_text === "openrouter" || llm.backend_text === "custom";
+      i2pBlock.el.style.display = chk.checked && api ? "none" : "flex";
+    };
+    chk.addEventListener("change", () => { llm.vision_same_as_prompt = chk.checked; saveLLM(); syncVisionSame(); });
+    body.append(row, note);
+  }
+  body.appendChild(i2pBlock.el);
+  syncVisionSame();
 
   const advRow = document.createElement("div");
   Object.assign(advRow.style, { display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr", gap: "6px" });
@@ -122,6 +144,7 @@ export function mountLLMSettingsSection(host: HTMLElement): void {
     const orModels: string[] = Array.isArray(d.or_models) ? d.or_models : [];
     if (!d.ok || d._notInstalled) group.stripLocal(); else group.syncAll();
     group.fillAll(orModels, d.openrouter_key_hint || "");
+    syncVisionSame();
     group.fillTextEncodersAll(d.text_encoders || [], d.clip_loader_types || []);
     if (d.gguf?.length) {
       [ggufText, ggufVision].forEach((sel) => populate(sel, d.gguf, llm.gguf_model || d.gguf[0]));

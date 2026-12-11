@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.47.0", date: "2026-12-11", title: "H3 image prompts can be written from your pictures with one button" },
   { version: "0.46.1", date: "2026-12-11", title: "Image models generate one picture at a time" },
   { version: "0.46.0", date: "2026-12-11", title: "H3 Write aims for natural, not AI-looking video" },
   { version: "0.45.0", date: "2026-12-11", title: "One gallery for all image models, and Send to any model" },

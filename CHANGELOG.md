@@ -3,6 +3,15 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.47.0] — 2026-12-11
+
+### Changed
+- H3 Image Prompt Edit: Write and Enhance are one button, "✨ Prompt Enhance Write". With "이미지 보고 쓰기" checked (default) and a picture present it writes from the picture and the box text; otherwise from the text alone (node v1.90.0, PORT_LEDGER 166).
+- R2I works with any LLM backend, Local GGUF included: the vision model reads each reference picture first, then the prompt model writes.
+
+### Added
+- Settings → Image LLM (H3): "비전도 프롬프트와 같은 모델 사용 (MiniMax H3 이미지)".
+
 ## [0.46.1] — 2026-12-11
 
 ### Fixed

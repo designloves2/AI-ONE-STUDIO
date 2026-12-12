@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.53.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.53.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-13 v0.53.2 (행 175, 노드 v1.95.3): 라이브 프리뷰를 Guider에도 연결 + `cache_tag`(캐시된 남의 프리뷰 노드 재사용 방지). Ideogram T2I·EDIT 실제 확인. 미검증: H3 Image 프리뷰, 설치 앱.
 - 2026-12-13 v0.53.1 (행 174): 메뉴 줄 구분선 수정. v0.53.0은 태그만(릴리즈 없음).
 - 2026-12-13 v0.53.0 (행 173): 데스크톱 2줄 메뉴(`shared/studioMenu.ts`) — 화면 안의 Asset/⚙/🖼 버튼은 PC에서 숨기고 상단 줄이 그 버튼을 대신 누름. 새 도구를 만들면 영상은 버튼에 `aos-top-owned` + `data-aos=settings|gallery`(설정 창은 Save All 버튼 또는 `data-aos-settings`), 이미지 도구는 버튼 title `Settings`/`Gallery` 유지, 자체 Asset 보기는 `registerAssetScreen`. 터보 ON = CFG 1. 미검증: 설정·OUTPUT 저장, Use in RefMod, 전체화면, CFG 1 실제 생성, 설치 앱, 맥.
 - 2026-12-13 v0.52.0 (행 172, 노드 v1.95.0): 터보 스텝 설정(`turboSteps`, `stepsBeforeTurbo`; Ideogram은 `turbo_steps`/`turbo_steps_t2i`). 새 이미지 도구의 defaultState에도 두 키를 넣고 `turboCtx.rerender`를 연결할 것. 미검증: 실제 렌더, 설정 저장, Krea2·Ideogram·Anima 외 화면.

@@ -32,14 +32,16 @@ export async function addLivePreview(graph: Record<string, any>, instanceId: str
   const links = new Map<string, string>(); // one preview node per distinct model link
   for (const node of Object.values(graph)) {
     const model = node?.inputs?.model;
-    if (!/Sampler/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
+    // Custom-sampler graphs (SamplerCustomAdvanced) get the model through the guider, so guiders are wrapped too.
+    if (!/Sampler|Guider/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
     const linkKey = model.join();
     if (!links.has(linkKey)) {
       const id = `${key}_${links.size}`;
       links.set(linkKey, id);
       graph[id] = {
         class_type: "ModelPreviewOverrideKJ",
-        inputs: { model, max_resolution: 1024, jpeg_quality: 100, suppress_default_preview: true, preview_frames: 1, preview_fps: 1 },
+        // cache_tag is not a node input: it keeps ComfyUI from reusing another graph's cached preview node (and its id).
+        inputs: { model, cache_tag: id, max_resolution: 1024, jpeg_quality: 100, suppress_default_preview: true, preview_frames: 1, preview_fps: 1 },
       };
     }
     node.inputs.model = [links.get(linkKey), 0];

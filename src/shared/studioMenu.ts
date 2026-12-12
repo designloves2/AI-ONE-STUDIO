@@ -101,8 +101,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
   }
   GROUPS.forEach((g, gi) => {
     const box = gi ? tail : head;
-    head.append(...(gi < 2 ? [sep()] : []));
-    box.append(...(gi > 1 ? [sep()] : []), groupTitle(g.title));
+    box.append(sep(), groupTitle(g.title)); // the | travels with its group to the second line
     for (const m of g.models) { tabs[m.key] = button("", m.label, () => pick(m.key)); box.append(tabs[m.key]); }
   });
   tabs[UP.key] = button("", "UPSCALE", () => pick(UP.key));

@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.52.0] — 2026-12-13
+
+### Added
+- Turbo step settings (node v1.95.0, PORT_LEDGER 172): "Steps with this LoRA" for every image tool; Turbo Mode shows and uses that count and puts the earlier one back.
+- Ideogram 4.6 EDIT always shows the step field; each Turbo LoRA has its own step count.
+
 ## [0.51.0] — 2026-12-13
 
 ### Added

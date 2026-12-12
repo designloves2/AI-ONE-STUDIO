@@ -336,6 +336,7 @@ export function renderQwen2511(root: HTMLElement) {
   );
   const seedGenWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", paddingTop: "8px", borderTop: `1px solid ${C.border}` } });
   const turboCtx: any = { persist };
+  turboCtx.rerender = () => renderLeftPanel();
   const turboToggle = createTurboToggle(state as any, turboCtx);
   seedGenWrap.appendChild(turboToggle.el);
   seedGenWrap.appendChild(cameraCtl.el);
@@ -358,6 +359,7 @@ export function renderQwen2511(root: HTMLElement) {
     set availableLoras(v: string[]) { availableLoras = v; },
     appConfig,
     refreshTurbo: () => turboCtx.refreshTurbo?.(),
+    rerender: () => turboCtx.rerender?.(),
     onModelsRefreshed: () => { renderLeftPanel(); },
     onOutputVisibilityChanged: () => renderOutputToggle(),
     onLightningChange: () => { if (state.mode === "t2i" || state.mode === "i2i" || state.mode === "edit" || state.mode === "inpaint" || state.mode === "faceswap" || state.mode === "angle") renderLeftPanel(); },

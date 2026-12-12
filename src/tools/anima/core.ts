@@ -79,6 +79,8 @@ export interface AnimaState {
   vae: string;
   turboLora: string;
   turboStrength: number;
+  turboSteps: number; // 0 = 8
+  stepsBeforeTurbo: Record<string, number | null> | null;
 
   // LoRA section (max 3, LoraLoaderModelOnly chain applied to every mode) — mirrors Krea2.
   loras: { name: string; strength: number; triggerWord?: string; enabled: boolean }[];
@@ -178,6 +180,8 @@ export function defaultState(saved: Partial<AnimaState> = {}): AnimaState {
     vae: saved.vae || "",
     turboLora: saved.turboLora || "",
     turboStrength: saved.turboStrength ?? 1,
+    turboSteps: saved.turboSteps ?? 0,
+    stepsBeforeTurbo: saved.stepsBeforeTurbo ?? null,
 
     loras: Array.isArray(saved.loras)
       ? saved.loras.map((l: any) => ({ name: l.name || "none", strength: l.strength ?? 0.8, triggerWord: l.triggerWord || "", enabled: l.enabled !== false }))

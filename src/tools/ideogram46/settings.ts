@@ -12,7 +12,7 @@ const FIELDS: [string, string, string, string, RegExp | null, any][] = [
   ["textEncoder", "text_encoders", "selected_text_encoder", "Text Encoder (qwen3vl_8b_*, CLIP type ideogram4)", /qwen3vl_8b_int8_convrot\.safetensors$/i, "TEXT"],
   ["vae", "vaes", "selected_vae", "VAE (flux2-vae.safetensors)", /flux2-vae\.safetensors$/i, "VAE"],
   ["magicLora", "loras", "selected_magic_lora", "Magic Prompt LoRA (text encoder only)", /ideogram_4\.6_magic_prompt_lora[^\\/]*\.safetensors$/i, "LORA"],
-  ["turboLora", "loras", "selected_turbo_lora", "Turbo LoRA — EDIT (2 steps)", /ideogram_4_turbotime[^\\/]*\.safetensors$/i, "LORA"],
+  ["turboLora", "loras", "selected_turbo_lora", "Turbo LoRA — EDIT", /ideogram_4_turbotime[^\\/]*\.safetensors$/i, "LORA"],
   ["turboLoraT2I", "loras", "selected_turbo_lora_t2i", "Turbo LoRA — T2I / LAYOUT (none published yet)", null, "LORA"],
 ];
 
@@ -25,6 +25,14 @@ export function createSettingsOverlay(state: any, ctx: any) {
   ov.appendChild(topRow);
 
   const wraps = FIELDS.map(() => el("div"));
+  // the step count that goes with each Turbo LoRA: [LoRA state key, steps state key, config key, default]
+  const STEPS: [string, string, string, number][] = [["turboLora", "turboSteps", "turbo_steps", 2], ["turboLoraT2I", "turboStepsT2I", "turbo_steps_t2i", 4]];
+  const stepInputs: Record<string, HTMLInputElement> = Object.fromEntries(STEPS.map(([lora, key, , def]) => {
+    const inp = el("input", { type: "number", min: "1", max: "100", step: "1", style: { width: "90px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "6px", fontSize: "12px", fontFamily: "inherit" } }) as HTMLInputElement;
+    inp.addEventListener("change", () => { state[key] = Math.max(1, Math.min(100, Math.round(+inp.value) || def)); inp.value = state[key]; ctx.persist(); ctx.onSteps?.(); });
+    return [lora, inp];
+  }));
+  const paintSteps = () => { for (const [lora, key, , def] of STEPS) stepInputs[lora].value = String(state[key] || def); };
   let config: any = {};
   function rebuildModels(data: any) {
     ctx.availableLoras = data.loras || [];
@@ -35,7 +43,7 @@ export function createSettingsOverlay(state: any, ctx: any) {
         state[key] = [config[cfgKey], official && list.find((n) => official.test(n))].find((n) => n && list.includes(n)) || "";
       }
       const sel = rhSelect(kind, "ideogram46_" + key, ["none", ...list], state[key] || "none", (v) => { state[key] = v === "none" ? "" : v; ctx.persist(); ctx.onModels?.(); });
-      wraps[i].replaceChildren(col([label(title), sel.el]));
+      wraps[i].replaceChildren(col([label(title), sel.el, ...(stepInputs[key] ? [label("Steps with this LoRA"), stepInputs[key]] : [])]));
     });
     ctx.persist();
     ctx.onModels?.();
@@ -63,6 +71,7 @@ export function createSettingsOverlay(state: any, ctx: any) {
     void saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
+      ...Object.fromEntries(STEPS.map(([, key, cfgKey, def]) => [cfgKey, state[key] || def])),
       // with RunningHub on, the picks are RunningHub names: the server keeps the local ones
       ...(rhActive() ? {} : Object.fromEntries(FIELDS.map(([key, , cfgKey]) => [cfgKey, state[key] || ""]))),
     });
@@ -73,6 +82,8 @@ export function createSettingsOverlay(state: any, ctx: any) {
   getConfig().then((cfg) => {
     config = cfg;
     if (cfg.save_subfolder && !state.saveSubfolder) { state.saveSubfolder = cfg.save_subfolder; pathIn.value = cfg.save_subfolder; }
+    for (const [, key, cfgKey, def] of STEPS) if (!state[key]) state[key] = cfg[cfgKey] || def;
+    paintSteps(); ctx.onSteps?.();
     visChk.checked = cfg.output_mode_visible !== false;
     ctx.appConfig.output_mode_visible = visChk.checked;
     ctx.renderToggle?.();
@@ -82,8 +93,8 @@ export function createSettingsOverlay(state: any, ctx: any) {
   const tabs = tabSettings(ov, { brand: BRAND, bg: C.bg2, border: C.border, nodeKey: "ideogram46" });
   return {
     el: ov,
-    show() { ov.style.display = "flex"; },
-    showTab(name: string) { tabs.show(name); ov.style.display = "flex"; },
+    show() { paintSteps(); ov.style.display = "flex"; },
+    showTab(name: string) { paintSteps(); tabs.show(name); ov.style.display = "flex"; },
     hide() { ov.style.display = "none"; },
   };
 }

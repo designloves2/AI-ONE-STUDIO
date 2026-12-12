@@ -68,6 +68,8 @@ export interface SDXLState {
   // Turbo LoRA (picked in Settings) + the Turbo Mode switch above SEED; see shared/turboLora.ts
   turboLora: string;
   turboStrength: number;
+  turboSteps: number; // 0 = 8
+  stepsBeforeTurbo: Record<string, number | null> | null;
   turboMode: boolean;
   /** Camera Control (shared/cameraControl.ts): switch, camera state, per mode the LLM result that carries it */
   cameraOn: boolean;
@@ -215,6 +217,8 @@ export function defaultState(saved: Partial<SDXLState> = {}): SDXLState {
 
     turboLora: saved.turboLora || "",
     turboStrength: saved.turboStrength ?? 1,
+    turboSteps: saved.turboSteps ?? 0,
+    stepsBeforeTurbo: saved.stepsBeforeTurbo ?? null,
     turboMode: saved.turboMode ?? false,
     cameraOn: saved.cameraOn ?? false,
     camera: saved.camera || null,

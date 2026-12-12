@@ -376,6 +376,7 @@ export function renderMoss(root: HTMLElement) {
   );
   const seedGenWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", paddingTop: "8px", borderTop: `1px solid ${C.border}` } });
   const turboCtx: any = { persist };
+  turboCtx.rerender = () => renderLeftPanel();
   const turboToggle = createTurboToggle(state as any, turboCtx);
   seedGenWrap.appendChild(turboToggle.el);
   seedGenWrap.appendChild(cameraCtl.el);
@@ -397,6 +398,7 @@ export function renderMoss(root: HTMLElement) {
     set availableLoras(v: string[]) { availableLoras = v; },
     appConfig,
     refreshTurbo: () => turboCtx.refreshTurbo?.(),
+    rerender: () => turboCtx.rerender?.(),
     onModelsRefreshed: () => renderLeftPanel(),
     onOutputVisibilityChanged: () => renderOutputToggle(),
   } as any);

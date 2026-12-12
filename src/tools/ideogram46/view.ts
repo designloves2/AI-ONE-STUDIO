@@ -218,6 +218,7 @@ export function renderIdeogram46(root: HTMLElement) {
   };
   const turboToggle = createTurboToggle(turboView, ctx, { onChange: () => renderMode() });
   ctx.onModels = () => turboToggle.refresh();
+  ctx.onSteps = () => renderMode();   // Settings changed a step count: redraw the left panel
   leftBottom.append(turboToggle.el, cameraCtl.el, panel([row([col([label("SEED"), seedField]), col([label("MODE"), seedModeSel])])]));
 
   const genBtn = button("▶ Generate", () => runGen("ideogram46", generate), "primary");

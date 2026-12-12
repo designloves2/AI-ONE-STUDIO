@@ -3,7 +3,8 @@
 // time the graph is built (the list itself is restored right after, so nothing is saved into the LoRA slots).
 // Port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/turbo_lora.js.
 //
-// State keys (every image tool's defaultState): turboLora ("" = none), turboStrength (1), turboMode (false).
+// State keys (every image tool's defaultState): turboLora ("" = none), turboStrength (1), turboMode (false),
+// turboSteps (0 = 8), stepsBeforeTurbo (the step counts to put back when Turbo goes off).
 // Anima already had turboLora / turboMode with its own graph handling (8 steps / CFG 1), so it keeps that and only
 // shares the toggle (and turboStrength).
 import { fetchLoraNames, refreshOnApproach } from "./loraList";
@@ -12,8 +13,8 @@ import { getComfyBase } from "./comfyBase";
 const BRAND = "#7612DA";
 const T = { bg2: "#181818", border: "#2a2a2a", text: "#dedede", muted: "#8a8a8a", warn: "#ffb347" };
 
-type TurboState = { turboLora?: string; turboStrength?: number; turboMode?: boolean; loras?: any[] };
-type TurboCtx = { persist?: () => void; refreshTurbo?: () => void };
+type TurboState = { turboLora?: string; turboStrength?: number; turboMode?: boolean; loras?: any[]; turboSteps?: number; stepsBeforeTurbo?: Record<string, number | null> | null; steps?: number; editSteps?: number };
+type TurboCtx = { persist?: () => void; refreshTurbo?: () => void; rerender?: () => void };
 
 export const hasTurbo = (s?: TurboState | null) => !!s && !!s.turboLora && s.turboLora !== "none";
 
@@ -21,6 +22,21 @@ export function turboEntry(s?: TurboState | null) {
   if (!s || !s.turboMode || !hasTurbo(s)) return null;
   const strength = parseFloat(String(s.turboStrength ?? 1));
   return { name: s.turboLora as string, strength: strength > 0 ? strength : 1, triggerWord: "", enabled: true };
+}
+
+// Turbo Mode on: the step fields show and use the Turbo step count; off: the earlier counts come back.
+const STEP_KEYS = ["steps", "editSteps"] as const;
+export const turboStepsOf = (s: TurboState) => s.turboSteps || 8;
+function stepsOn(s: TurboState) {
+  if (s.stepsBeforeTurbo) return;
+  s.stepsBeforeTurbo = Object.fromEntries(STEP_KEYS.map((k) => [k, s[k] ?? null]));
+  for (const k of STEP_KEYS) if (k === "steps" || s[k] != null) s[k] = turboStepsOf(s);
+}
+function stepsOff(s: TurboState) {
+  const prev = s.stepsBeforeTurbo;
+  if (!prev) return;
+  for (const k of STEP_KEYS) { if (prev[k] != null) s[k] = prev[k] as number; }
+  s.stepsBeforeTurbo = null;
 }
 
 /** Puts the Turbo LoRA first in state.loras; returns the function that puts the list back (null when Turbo is off). */
@@ -50,7 +66,8 @@ function h(tag: string, props: Record<string, any> = {}, kids: (Node | null)[] =
 
 // ── capsule toggle (left menu, above SEED) ───────────────────────────────────
 // onChange(on) runs after the state changed; refresh() re-reads the state (Settings call it when the LoRA changes).
-export function createTurboToggle(state: TurboState, ctx: TurboCtx, { onChange }: { onChange?: (on: boolean) => void } = {}) {
+// ownSteps: the tool sets its step count itself (Anima)
+export function createTurboToggle(state: TurboState, ctx: TurboCtx, { onChange, ownSteps = false }: { onChange?: (on: boolean) => void; ownSteps?: boolean } = {}) {
   const wrap = h("div", { style: { display: "flex", alignItems: "center", gap: "8px", padding: "2px 2px" } });
   const lab = h("div", { text: "Turbo Mode", style: { fontSize: "11px", color: T.text, fontWeight: "600", flex: "1" } });
   const stat = h("div", { style: { fontSize: "10px", color: T.muted } });
@@ -66,6 +83,7 @@ export function createTurboToggle(state: TurboState, ctx: TurboCtx, { onChange }
     const usable = hasTurbo(state);
     if (!usable && state.turboMode) state.turboMode = false;   // the LoRA was removed in Settings
     const on = !!state.turboMode && usable;
+    if (!ownSteps) { if (on) stepsOn(state); else stepsOff(state); }
     cap.disabled = !usable;
     cap.style.background = on ? BRAND : "#3a3a3a";
     cap.style.opacity = usable ? "1" : "0.45";
@@ -81,6 +99,7 @@ export function createTurboToggle(state: TurboState, ctx: TurboCtx, { onChange }
     if (!hasTurbo(state)) return;
     state.turboMode = !state.turboMode;
     refresh();
+    if (!ownSteps) ctx.rerender?.();
     ctx.persist?.();
     try { onChange?.(!!state.turboMode); } catch {}
   });
@@ -120,7 +139,7 @@ export function mountTurboSettings(ov: HTMLElement, state: TurboState, ctx: Turb
   } }) as HTMLInputElement;
   strength.value = String(state.turboStrength ?? 1);
   const note = h("div", { style: { fontSize: "10px", color: T.muted, lineHeight: "1.5" } });
-  note.textContent = "Used by the Turbo Mode switch above SEED in the left menu: while it is ON this LoRA is added in front of your LoRA slots. Leave it on none to disable the switch. Turbo LoRAs usually want few steps and a low CFG — set those in the panel yourself.";
+  note.textContent = "Used by the Turbo Mode switch above SEED in the left menu: while it is ON this LoRA is added in front of your LoRA slots. Leave it on none to disable the switch. While ON the step fields show the Turbo step count; set a low CFG in the panel yourself if the LoRA wants it.";
 
   function fill(names: string[]) {
     const list = ["none", ...names.filter((n) => n && n !== "none")];
@@ -139,7 +158,7 @@ export function mountTurboSettings(ov: HTMLElement, state: TurboState, ctx: Turb
   sel.addEventListener("change", () => {
     state.turboLora = sel.value === "none" ? "" : sel.value;
     if (!state.turboLora) state.turboMode = false;
-    ctx.persist?.(); ctx.refreshTurbo?.();
+    ctx.refreshTurbo?.(); ctx.persist?.(); ctx.rerender?.();
   });
   strength.addEventListener("input", () => {
     const v = parseFloat(strength.value);
@@ -147,10 +166,24 @@ export function mountTurboSettings(ov: HTMLElement, state: TurboState, ctx: Turb
     ctx.persist?.();
   });
 
+  const steps = h("input", { type: "number", step: "1", min: "1", max: "100", style: {
+    width: "90px", boxSizing: "border-box", background: T.bg2, color: T.text, border: `1px solid ${T.border}`,
+    borderRadius: "6px", padding: "6px", fontSize: "12px", fontFamily: "inherit", outline: "none",
+  } }) as HTMLInputElement;
+  steps.value = String(turboStepsOf(state));
+  steps.addEventListener("change", () => {
+    state.turboSteps = Math.max(1, Math.min(100, Math.round(+steps.value) || 8));
+    steps.value = String(state.turboSteps);
+    if (state.turboMode) { state.steps = state.turboSteps; if (state.editSteps != null) state.editSteps = state.turboSteps; }
+    ctx.persist?.(); ctx.rerender?.();
+  });
+
   box.append(
     h("div", { text: title, style: { fontSize: "12px", fontWeight: "700", color: "#fff" } }),
     search,
     h("div", { style: { display: "flex", gap: "6px", alignItems: "center" } }, [h("div", { style: { flex: "1", minWidth: "0" } }, [sel]), strength]),
+    h("div", { text: "Steps with this LoRA", style: { fontSize: "11px", color: T.text } }),
+    steps,
     note,
   );
   // right after the first panel under the header row (the model pickers), which lands in the Model tab

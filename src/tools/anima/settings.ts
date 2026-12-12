@@ -63,6 +63,14 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
     teWrap.appendChild(col([label("Text Encoder (qwen_3_06b_base.safetensors)"), teSel.el]));
     vaeWrap.appendChild(col([label("VAE (qwen_image_vae.safetensors)"), vaeSel.el]));
     turboWrap.appendChild(col([label("Turbo LoRA (anima-turbo-lora-v0.2.safetensors)"), turboSel.el]));
+    const stepsIn = el("input", { type: "number", min: "1", max: "100", step: "1", style: { width: "90px", background: "#181818", color: "#dedede", border: "1px solid #2a2a2a", borderRadius: "6px", padding: "6px", fontSize: "12px", fontFamily: "inherit" } }) as HTMLInputElement;
+    stepsIn.value = String(state.turboSteps || 8);
+    stepsIn.addEventListener("change", () => {
+      state.turboSteps = Math.max(1, Math.min(60, Math.round(+stepsIn.value) || 8)); stepsIn.value = String(state.turboSteps);
+      if (state.turboMode) state.steps = state.turboSteps;
+      ctx.persist(); (ctx as any).rerender?.();
+    });
+    turboWrap.appendChild(col([label("Steps with this LoRA (Turbo ON)"), stepsIn]));
   }
   rebuildModels({});
 

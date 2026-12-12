@@ -337,8 +337,9 @@ export function renderAnima(root: HTMLElement) {
   );
   const seedGenWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", paddingTop: "8px", borderTop: `1px solid ${C.border}` } });
   const turboCtx: any = { persist };
-  const turboToggle = createTurboToggle(state as any, turboCtx, { onChange: (on) => {
-    state.steps = on ? TURBO_STEPS : BASE_STEPS; state.cfg = on ? TURBO_CFG : BASE_CFG;
+  turboCtx.rerender = () => renderLeftPanel();
+  const turboToggle = createTurboToggle(state as any, turboCtx, { ownSteps: true, onChange: (on) => {
+    state.steps = on ? state.turboSteps || TURBO_STEPS : BASE_STEPS; state.cfg = on ? TURBO_CFG : BASE_CFG;
     persist(); renderLeftPanel();
   } });
   seedGenWrap.appendChild(turboToggle.el);
@@ -361,6 +362,7 @@ export function renderAnima(root: HTMLElement) {
     set availableLoras(v: string[]) { availableLoras = v; },
     appConfig,
     refreshTurbo: () => turboCtx.refreshTurbo?.(),
+    rerender: () => turboCtx.rerender?.(),
     onModelsRefreshed: () => renderLeftPanel(),
     onOutputVisibilityChanged: () => renderOutputToggle(),
   } as any);
@@ -492,9 +494,9 @@ export function renderAnima(root: HTMLElement) {
       (stepsF as HTMLInputElement).disabled = turbo; (cfgF as HTMLInputElement).disabled = turbo;
       stepsF.style.opacity = turbo ? "0.5" : "1"; cfgF.style.opacity = turbo ? "0.5" : "1";
     }
-    const turboLbl = checkboxRow("TURBO (Base 1.0 + Turbo LoRA → 8 steps / CFG 1)", !!state.turboMode, (v) => {
+    const turboLbl = checkboxRow("TURBO (Base 1.0 + Turbo LoRA → Turbo steps / CFG 1)", !!state.turboMode, (v) => {
       state.turboMode = v;
-      if (v) { state.steps = TURBO_STEPS; state.cfg = TURBO_CFG; } else { state.steps = BASE_STEPS; state.cfg = BASE_CFG; }
+      if (v) { state.steps = state.turboSteps || TURBO_STEPS; state.cfg = TURBO_CFG; } else { state.steps = BASE_STEPS; state.cfg = BASE_CFG; }
       stepsF.value = String(state.steps); cfgF.value = String(state.cfg);
       syncEnabled(); persist();
     });

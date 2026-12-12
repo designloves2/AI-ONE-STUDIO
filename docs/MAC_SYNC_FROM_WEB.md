@@ -56,6 +56,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-11 · v0.46.1 · 릴리즈 커밋 · v0.46.1** — 이미지 모델은 한 번에 하나만 생성. 맥 영향: 없음
 - **2026-12-11 · v0.47.0 · 릴리즈 커밋 · v0.47.0** — H3 Image Prompt Edit 버튼 통합·이미지 분석·비전 모델 선택. 맥 영향: 없음
 - **2026-12-13 · v0.50.0 · 릴리즈 커밋 · v0.50.0** — Ideogram 4.6 화면 추가, 새 경로 `/ideogram46_one`(`comfy_paths.json`). 맥 영향: 확인(번들 서버의 `comfy_paths.json` 갱신 필요)
+- **2026-12-13 · v0.51.0 · 릴리즈 커밋 · v0.51.0** — UPSCALE에 RunningHub 스위치, Kandinsky 새 노드. 맥 영향: 없음(웹 화면·번들 서버만)
 - **2026-12-13 · v0.49.1 · 릴리즈 커밋 · v0.49.1** — 번들 서버(`server-lib/cloud`): RunningHub 백엔드에서 Kandinsky는 로컬 실행. 맥 영향: 확인(번들 서버 파일 갱신 필요)
 - **2026-12-12 · v0.49.0 · 릴리즈 커밋 · v0.49.0** — UPSCALE 탭(Kandinsky/VOSR/SeedVR2) 추가, 새 경로 `/upscale_one`(`comfy_paths.json`). 맥 영향: 확인(번들 서버의 `comfy_paths.json` 갱신 필요)
 - **2026-12-11 · v0.48.0 · 릴리즈 커밋 · v0.48.0** — 프롬프트 히스토리를 모델 간에 보기. 맥 영향: 없음

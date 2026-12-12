@@ -3,10 +3,13 @@
 // The node keeps the pane alive; the web redraws a screen on every visit, so state and the running job live here.
 import {
   C, el, clear, BRAND, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, METHODS, META_KEYS, SUBFOLDER,
-  loadState, saveState, defaultState, metaLine, buildUpscaleTabGraph, type UpscaleState, type UpscaleKind,
+  loadState, saveState, defaultState, metaLine, buildUpscaleTabGraph, KD_CLOUD_MODELS, KD_VAE, type UpscaleState, type UpscaleKind,
 } from "./core";
 import * as api from "./api";
 import { queuePrompt } from "../krea2/comfyClient";
+import { rhMaybe, rhDone, rhOn, mountRhSwitch } from "../../shared/rhScreen";
+import { isCloud } from "../../shared/cloudMode";
+import { viewListener } from "../../shared/viewScope";
 import { createGalleryOverlay } from "../krea2/galleryOverlay";
 import { openGallery, previewSendRow, registerImageScreen } from "../../shared/unifiedGallery";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -38,16 +41,20 @@ const sizeOf = (url: string) => new Promise<[number, number]>((res) => {
   i.src = url;
 });
 
+const onRunningHub = () => isCloud() || rhOn("upscale");
+
 async function run(s: UpscaleState) {
   if (job) return;
   let graph: Record<string, any>;
-  try { graph = buildUpscaleTabGraph(s); } catch (e: any) { lastStatus = e.message; screen?.paint(); return; }
+  try { graph = buildUpscaleTabGraph(s, onRunningHub()); } catch (e: any) { lastStatus = e.message; screen?.paint(); return; }
   const snap: any = { ...s }, t0 = Date.now();
+  const rh = rhOn("upscale"); // read once: moving to another screen must not change where this run goes
   const mine = (job = { start: t0, pct: "" });
   lastStatus = "";
   screen?.paint();
   try {
-    const done = await queuePrompt(graph, { local: true, onProgress: (v, m) => { mine.pct = `· ${Math.round((v / m) * 100)}%`; } });
+    // RunningHub, or this computer (switch off / only it can run the graph)
+    const done = (await rhMaybe(graph, "upscale", rh)) ?? await queuePrompt(graph, { local: true, onProgress: (v, m) => { mine.pct = `· ${Math.round((v / m) * 100)}%`; } });
     const im = (Object.values(done.byNode).find((o: any) => o.images?.length) as any)?.images[0];
     if (!im) throw new Error("no image returned");
     const seconds = Math.round((Date.now() - t0) / 1000);
@@ -63,6 +70,7 @@ async function run(s: UpscaleState) {
   } catch (e: any) {
     lastStatus = e.message === "cancelled" ? "Stopped." : `Error: ${e.message || e}`;
   } finally {
+    rhDone("upscale");
     job = null;
     screen?.paint();
   }
@@ -161,20 +169,24 @@ export function renderUpscale(container: HTMLElement) {
 
   const builders: Record<UpscaleKind, (into: HTMLElement) => void | Promise<void>> = {
     async kandinsky(into) {
-      const [load, up] = await Promise.all([nodeInfo("LoadKandinskyImageSR"), nodeInfo("KandinskyImageSRUpscale")]);
-      if (!load || !up) { into.appendChild(box("Kandinsky ImageSR 2.0", note("⚠ kandinsky-imagesr 노드가 없습니다. install_requirements를 실행하고 ComfyUI를 재시작하세요.", "#ffb347", "11px"))); return; }
-      const models = choices(load.model).filter((x) => !x.startsWith("("));
-      const weights = choices(load.transformer_weights).filter((x) => !x.startsWith("(") && !/^(vae|transformer)[\\/]/.test(x));
-      // only fill an empty field, and only when there is exactly one file to choose
+      const [load, vaeLoad] = await Promise.all([nodeInfo("KandinskyImageSRLoader"), nodeInfo("VAELoader")]);
+      const cloud = onRunningHub();
+      if (!load && !cloud) { into.appendChild(box("Kandinsky ImageSR 2.0", note("⚠ ComfyUI-KandinskySR 노드가 없습니다. install_requirements를 실행하고 ComfyUI를 재시작하세요.", "#ffb347", "11px"))); return; }
+      let models = choices(load?.model);
+      const vaes = choices(vaeLoad?.vae_name);
+      if (cloud) models = [...new Set([...models, ...KD_CLOUD_MODELS])];
+      // a value saved by the earlier node (a bundle folder) is not a model file
+      if (s.kdModel && !s.kdModel.endsWith(".safetensors")) s.kdModel = "";
       if (!s.kdModel && models.length === 1) s.kdModel = models[0];
-      if (!s.kdWeights && weights.length === 1) s.kdWeights = weights[0];
+      if (!s.kdVae && vaes.includes(KD_VAE)) s.kdVae = KD_VAE;
+      if (s.kdScale !== "x4") s.kdScale = "x2";
       persist();
       into.appendChild(box("Kandinsky ImageSR 2.0",
-        col([label("Model folder"), combo("kdModel", models, "— select —")]),
-        col([label("Transformer"), combo("kdWeights", weights, "— select —")]),
-        line("Scale", combo("kdScale", ["x1", "x2", "x4"], undefined, "80px")),
+        col([label("Model"), combo("kdModel", models, "— select —")]),
+        col([label("VAE"), combo("kdVae", vaes, cloud && !vaes.length ? KD_VAE : "— select —")]),
+        line("Scale", combo("kdScale", ["x2", "x4"], undefined, "80px")),
         numRow("Creativity (0–8)", "kdCreativity", 0, 8, 1, "낮을수록 원본 그대로, 높을수록 디테일을 새로 만듭니다. 기본 4."),
-        note("Models → models/kandinsky_imagesr/")));
+        note("Models → models/diffusion_models/kandinsky-sr/")));
     },
     vosr(into) {
       into.appendChild(mountVosrPanel(s as any, persist));
@@ -250,6 +262,9 @@ export function renderUpscale(container: HTMLElement) {
     if (job) status.textContent = `Running… ${Math.round((Date.now() - job.start) / 1000)}s ${job.pct}`;
   };
   const tick = window.setInterval(() => { if (!root.isConnected) { window.clearInterval(tick); return; } if (job) paintRunning(); }, 500);
+  // the same local / RunningHub switch as the image models (its Stop cancels the RunningHub task)
+  mountRhSwitch(runBtn.parentElement!);
+  viewListener(window, "tj-rh-changed", () => void paintMethod());
   runBtn.addEventListener("click", () => void run(s));
   stopBtn.addEventListener("click", () => void api.interrupt());
   screen = { paint: () => { showResult(); paintRunning(); } };

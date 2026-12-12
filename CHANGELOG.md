@@ -3,6 +3,17 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.51.0] — 2026-12-13
+
+### Added
+- UPSCALE tab: local / RunningHub switch for Kandinsky, VOSR and SeedVR2 (node v1.93.0, PORT_LEDGER 171).
+
+### Changed
+- Kandinsky uses the ComfyUI-KandinskySR pack (model file + FLUX VAE, x2 / x4). It is no longer treated as local-only.
+
+### Fixed
+- Kandinsky upscaling failed because the old node is not on the ComfyUI server any more.
+
 ## [0.50.0] — 2026-12-13
 
 ### Added

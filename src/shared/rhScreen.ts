@@ -8,7 +8,7 @@ import { isCloud } from "./cloudMode";
 declare global { interface WindowEventMap { "tj-rh-changed": Event } }
 
 const BASE = "/tj_studio_one/runninghub/";
-const SCREENS = /^(krea2|zimage|klein|qwen21|ideogram46|qwen2511|sdxl|anima|moss|music|minimax_h3)/;
+const SCREENS = /^(krea2|zimage|klein|qwen21|ideogram46|qwen2511|sdxl|anima|moss|upscale|music|minimax_h3)/;
 const screenKey = () => location.hash.replace(/^#\/?/, "").match(SCREENS)?.[1] ?? "";
 /** is the switch of `screen` on? A job reads it once, when it starts, with its own screen's key: moving to another screen
  *  while it runs must not change where the rest of it goes. */

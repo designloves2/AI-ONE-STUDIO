@@ -20,7 +20,7 @@ export type UpscaleState = Omit<VosrState, "upscaleMethod"> & {
   upscaleMethod: UpscaleKind;
   upscaleImage: string | null;
   seed: number;
-  kdModel: string; kdWeights: string; kdScale: string; kdCreativity: number;
+  kdModel: string; kdVae: string; kdScale: string; kdCreativity: number;
   upscaleDitModel: string; upscaleVaeModel: string; upscaleResolution: number; upscaleMaxResolution: number;
   upscaleBatchSize: number; upscaleBlocksToSwap: number; upscaleAttentionMode: string; upscaleColorCorrection: string;
   upscaleOffloadDevice: string; upscaleInputNoiseScale: number; upscaleLatentNoiseScale: number;
@@ -31,7 +31,7 @@ export type UpscaleState = Omit<VosrState, "upscaleMethod"> & {
 
 const DEFAULTS = {
   ...VOSR_DEFAULTS, upscaleMethod: "kandinsky", upscaleImage: null, seed: 42,
-  kdModel: "", kdWeights: "", kdScale: "x2", kdCreativity: 4,
+  kdModel: "", kdVae: "", kdScale: "x2", kdCreativity: 4,
   upscaleDitModel: "none", upscaleVaeModel: "none", upscaleResolution: 2048, upscaleMaxResolution: 4096, upscaleBatchSize: 1,
   upscaleBlocksToSwap: 0, upscaleAttentionMode: "sdpa", upscaleColorCorrection: "lab", upscaleOffloadDevice: "cpu",
   upscaleInputNoiseScale: 0, upscaleLatentNoiseScale: 0,
@@ -39,10 +39,13 @@ const DEFAULTS = {
 
 // what is written next to each result (only the fields of the method that made it)
 export const META_KEYS: Record<UpscaleKind, string[]> = {
-  kandinsky: ["kdModel", "kdWeights", "kdScale", "kdCreativity"],
+  kandinsky: ["kdModel", "kdVae", "kdScale", "kdCreativity"],
   vosr: ["vosrModel", "vosrDtype", "vosrScale", "vosrColorAlignment", "vosrTileSize", "vosrTileOverlap", "vosrVaeTileSize", "vosrVaeTileOverlap", "seed"],
   seedvr2: ["upscaleDitModel", "upscaleVaeModel", "upscaleResolution", "upscaleMaxResolution", "upscaleBatchSize", "upscaleBlocksToSwap", "upscaleAttentionMode", "upscaleColorCorrection", "upscaleOffloadDevice", "upscaleInputNoiseScale", "upscaleLatentNoiseScale", "seed"],
 };
+
+export const KD_CLOUD_MODELS = ["kandinsky_image_sr_2.0_int8_convrot.safetensors", "kandinsky_image_sr_2.0_bf16.safetensors"];
+export const KD_VAE = "ae.safetensors";
 
 export function loadState(): Partial<UpscaleState> {
   try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; }
@@ -64,18 +67,21 @@ export const metaLine = (m: any): string => {
   return `${METHODS.find((x) => x.key === m.method)?.label || m.method} · ${how} · ${m.sourceWidth}×${m.sourceHeight} → ${m.width}×${m.height} · ${m.seconds}s`;
 };
 
-export function buildUpscaleTabGraph(s: UpscaleState): Record<string, any> {
+export function buildUpscaleTabGraph(s: UpscaleState, cloud = false): Record<string, any> {
   if (!s.upscaleImage) throw new Error("원본 이미지를 넣어 주세요.");
   const load = { class_type: "LoadImage", inputs: { image: s.upscaleImage } };
   const save = (from: string) => ({ class_type: "SaveImage", inputs: { images: [from, 0], filename_prefix: PREFIX } });
   if (s.upscaleMethod === "vosr") return buildVosrUpscaleGraph(s as any, PREFIX);
   if (s.upscaleMethod === "kandinsky") {
-    if (!s.kdModel) throw new Error("Kandinsky 모델 폴더를 선택하세요 (models/kandinsky_imagesr).");
-    if (!s.kdWeights) throw new Error("Kandinsky transformer 파일을 선택하세요.");
+    // on RunningHub nothing has to be installed here: the same file names exist there
+    const model = s.kdModel || (cloud ? KD_CLOUD_MODELS[0] : ""), vae = s.kdVae || (cloud ? KD_VAE : "");
+    if (!model) throw new Error("Kandinsky 모델 파일을 선택하세요 (models/diffusion_models/kandinsky-sr).");
+    if (!vae) throw new Error("Kandinsky VAE(ae.safetensors)를 선택하세요.");
     return {
       "UP:load": load,
-      "UP:model": { class_type: "LoadKandinskyImageSR", inputs: { model: s.kdModel, transformer_weights: s.kdWeights, compile_vae_decoder: false, compile_vae_encoder: false, compile_dit: false, attention: "native" } },
-      "UP:run": { class_type: "KandinskyImageSRUpscale", inputs: { imagesr_model: ["UP:model", 0], image: ["UP:load", 0], scale: s.kdScale, creativity: s.kdCreativity } },
+      "UP:model": { class_type: "KandinskyImageSRLoader", inputs: { model } },
+      "UP:vae": { class_type: "VAELoader", inputs: { vae_name: vae } },
+      "UP:run": { class_type: "KandinskyImageSRUpscale", inputs: { model: ["UP:model", 0], vae: ["UP:vae", 0], image: ["UP:load", 0], scale: s.kdScale === "x4" ? "4x" : "2x", creativity: s.kdCreativity, tile_batch_size: 1, kernels: "fast" } },
       "UP:save": save("UP:run"),
     };
   }

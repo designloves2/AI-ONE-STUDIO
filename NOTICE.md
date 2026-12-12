@@ -38,7 +38,7 @@ This repository is **not open source**. See [LICENSE](LICENSE) for the full text
 
 ## 외부 팩 / Third-party
 
-- **Kandinsky ImageSR 2.0** (MIT, 이 저장소에 포함하지 않음): https://github.com/kandinskylab/kandinsky-image-sr · 모델: https://huggingface.co/kandinskylab (각 모델 카드 참고). UPSCALE 탭이 설치된 노드를 호출하며, 설치 배치는 TJ_NODE_STUDIO_ONE의 `tools/setup_kandinsky.py`를 실행합니다.
+- **Kandinsky ImageSR 2.0** (이 저장소에 포함하지 않음): 노드 https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR (GPL-3.0, 일부 kandinskylab MIT) · 모델 https://huggingface.co/PedroMarinhoDev/Kandinsky-SR-ComfyUI (원본 https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0, MIT) · VAE `ae.safetensors` https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged . UPSCALE 탭이 설치된 노드를 호출하며, 설치 배치는 TJ_NODE_STUDIO_ONE의 `tools/setup_kandinsky.py`를 실행합니다.
 
 - **Ideogram 4.6** (모델 가중치, 이 저장소에 포함하지 않음): **Ideogram 4.6 Non-Commercial** 라이선스 — 비상업 용도만. https://huggingface.co/ideogram-ai
 

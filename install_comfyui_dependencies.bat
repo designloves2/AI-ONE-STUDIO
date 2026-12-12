@@ -413,7 +413,7 @@ exit /b 0
 
 :AFTER_REPOS
 
-rem Kandinsky ImageSR (UPSCALE tab): node, packages, dropdown patch and ~4 GB of model files. The script ships with
+rem Kandinsky ImageSR (UPSCALE tab): node pack, and the 5 GB INT8 model + FLUX VAE if missing. The script ships with
 rem the TJ_NODE_STUDIO_ONE pack installed above.
 set "KD_SETUP=%COMFY_DIR%\custom_nodes\ComfyUI-TJ_NODE_STUDIO_ONE\tools\setup_kandinsky.py"
 if not "%PYTHON%"=="" if exist "%KD_SETUP%" "%PYTHON%" "%KD_SETUP%" "%COMFY_DIR%"

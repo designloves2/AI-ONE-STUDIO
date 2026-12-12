@@ -4,14 +4,13 @@
 // "왼쪽 메뉴 넓이와 프롬포트의 높이도 KREA2와 같은 사이즈"(450px / 180px 그대로 유지).
 // 7개 모드 버튼 전부 노출(원본 one_node_z_image_turbo.js MODES 그대로) — 미구현 모드(Phase 2:
 // Inpaint/Re-BG/ControlNet/Face Redraw)는 좌측에 "Coming soon" 안내만 표시하고 Generate는 막는다.
-import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { ZImageState, ZImageMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS,
-  LORA_UI_CAP, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, IMPLEMENTED_MODES,
+  LORA_UI_CAP, IMPLEMENTED_MODES,
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8, buildAgentJob,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -39,7 +38,6 @@ import { comfyApi } from "./comfyClient";
 import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore";
 // Node: Z-Image shows its own short list first, then ComfyUI's full KSampler lists once read (same source as the other image tools).
 import { SAMPLERS as FULL_SAMPLERS, SCHEDULERS as FULL_SCHEDULERS, LISTS_FROM_SERVER, withCurrent } from "../../shared/samplerLists";
-import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
 import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
@@ -151,7 +149,6 @@ export function renderZImage(root: HTMLElement) {
     if (state.mode === "rebg") return state.rebgImage;
     if (state.mode === "controlnet") return state.controlnetImage;
     if (state.mode === "face_redraw") return state.faceImage;
-    if (state.mode === "upscale") return state.upscaleImage;
     return "";
   }
 
@@ -293,7 +290,7 @@ export function renderZImage(root: HTMLElement) {
     getReference: () => ["i2i", "inpaint", "controlnet"].includes((state as any).mode),
     getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).mode === "controlnet" ? (state as any).controlnetImage : (state as any).mode === "inpaint" ? ((state as any).inpaintImage || (state as any).outpaintImage) : null),
     getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
-    visible: () => (state as any).mode !== "rebg" && (state as any).mode !== "face_redraw" && (state as any).mode !== "upscale",
+    visible: () => (state as any).mode !== "rebg" && (state as any).mode !== "face_redraw",
   });
   function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); cameraCtl.refresh(); }
   refreshPromptBox();
@@ -630,33 +627,6 @@ export function renderZImage(root: HTMLElement) {
       leftScroll.appendChild(panel([label("Denoise Strength"), numberField(state.i2iDenoise, (v) => { state.i2iDenoise = Math.max(0, Math.min(1, v)); persist(); }, 0.01)]));
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection()]));
-    } else if (state.mode === "upscale") {
-      const vosrBody = mountVosrPanel(state, persist);
-      const seedBody = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
-      mountUpscaleMethodTabs(leftScroll, state, persist, { vosr: vosrBody, seedvr2: seedBody });
-      leftScroll.appendChild(panel([label("Source Image"), imageUploadSlot(state.upscaleImage, (name) => { state.upscaleImage = name; persist(); })]));
-      leftScroll.appendChild(vosrBody); leftScroll.appendChild(seedBody);
-      const ditSel = searchableSelect(["none"], state.upscaleDitModel, (v) => { state.upscaleDitModel = v; persist(); });
-      const vaeSel = searchableSelect(["none"], state.upscaleVaeModel, (v) => { state.upscaleVaeModel = v; persist(); });
-      api.getSeedVR2Models().then((d) => {
-        const opts = ["none", ...(d.models || []).filter((m) => m !== "none")];
-        if (opts.length > 1) {
-          (ditSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          (vaeSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          ditSel.setValue(state.upscaleDitModel);
-          vaeSel.setValue(state.upscaleVaeModel);
-        }
-      }).then(() => fillSeedvr2(ditSel, vaeSel));
-      seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
-      seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
-      seedBody.appendChild(panel([
-        label("Upscale Settings"),
-        row([col([label("Resolution (short edge)"), numberField(state.upscaleResolution ?? 2048, (v) => { state.upscaleResolution = v; persist(); }, 2)]), col([label("Max Resolution"), numberField(state.upscaleMaxResolution ?? 4096, (v) => { state.upscaleMaxResolution = v; persist(); }, 2)])]),
-        row([col([label("Batch Size (4n+1)"), numberField(state.upscaleBatchSize ?? 1, (v) => { state.upscaleBatchSize = v; persist(); }, 4)]), col([label("Blocks to Swap"), numberField(state.upscaleBlocksToSwap ?? 0, (v) => { state.upscaleBlocksToSwap = v; persist(); }, 1)])]),
-        row([col([label("Attention Mode"), select(SEEDVR2_ATTN_MODES, state.upscaleAttentionMode, (v) => { state.upscaleAttentionMode = v; persist(); })]), col([label("Color Correction"), select(SEEDVR2_COLOR_MODES, state.upscaleColorCorrection, (v) => { state.upscaleColorCorrection = v; persist(); })])]),
-        col([label("Offload Device"), select(["cpu", "cuda:0"], state.upscaleOffloadDevice, (v) => { state.upscaleOffloadDevice = v; persist(); })]),
-        row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
-      ]));
     } else if (state.mode === "inpaint") {
       inpaintAutoSave = null;
       const editor = createMaskEditor(state, persist);
@@ -788,8 +758,6 @@ export function renderZImage(root: HTMLElement) {
     if (!state.textEncoder) { warnTag.textContent = "⚙ Set Text Encoder in Settings"; return; }
     if (!state.vae) { warnTag.textContent = "⚙ Set VAE in Settings"; return; }
     if (state.mode === "i2i" && !state.i2iImage) { warnTag.textContent = "Upload an I2I source image"; return; }
-    if (state.mode === "upscale" && !state.upscaleImage) { warnTag.textContent = "Upload an Upscale source image"; return; }
-    if (state.mode === "upscale" && state.upscaleMethod === "seedvr2" && (!state.upscaleDitModel || state.upscaleDitModel === "none" || !state.upscaleVaeModel || state.upscaleVaeModel === "none")) { warnTag.textContent = "Select the SeedVR2 DiT/VAE models"; return; }
     if (state.mode === "inpaint") {
       if (!state.inpaintImage) { warnTag.textContent = "Upload an Inpaint source image"; return; }
       const saved = await inpaintAutoSave?.().catch(() => false);   // sends the mask as painted now, no Save Mask press needed
@@ -914,7 +882,7 @@ function createHelpOverlay() {
   hdr.append(el("div", { text: "❔ Z-Image Turbo Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (ov.style.display = "none"), "danger"));
   const body = el("div", { style: { color: C.text, fontSize: "12px", lineHeight: "1.7" } });
   body.innerHTML = `
-    <b>Modes</b>: T2I, I2I, Upscale (SeedVR2) are implemented now. Inpaint/Re-BG/ControlNet/Face Redraw are coming soon.<br>
+    <b>Modes</b>: T2I, I2I are implemented now. Inpaint/Re-BG/ControlNet/Face Redraw are coming soon.<br>
     <b>Prompt</b>: apply a style/angle/lighting template from 📋 Templates, or expand it with a local LLM or convert an image to a prompt via 🔍 Expand/LLM.<br>
     <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · 🗑 Unload VRAM · ⚙ Settings · 🖼 Gallery.
   `;

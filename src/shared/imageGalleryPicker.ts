@@ -40,6 +40,7 @@ export const IMAGE_GALLERY_TOOLS: GalleryToolDef[] = [
   // MiniMax H3's Image Generator stills. Listed by H3's own /images route, which leaves out the clips' extracted last frames
   // (<folder>/frames) — those get their own tab right after it, so the image tab only shows what the Image Generator made and
   // the frames can still be picked as an attachment.
+  { id: "upscale", label: "Upscale", api: "/upscale_one", subfolder: "one_upscale", nodeKey: "upscale" },
   { id: "minimaxh3", label: "H3 Image", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images", nodeKey: "minimax_h3", hide: ["frames", "_latent_checkpoints", "_manifests"], countKind: "image" },
   { id: "minimaxh3f", label: "H3 Frames", api: "/minimax_h3_one", subfolder: "one_minimax_h3", route: "images", scope: "frames" },
 ];
@@ -49,7 +50,7 @@ export const IMAGE_GALLERY_TOOLS: GalleryToolDef[] = [
 // resolveToolSubfolders). Vertex has no folder setting and keeps its fixed folder. Kept per tool id so the Asset
 // Library import's own tab list uses the same folders.
 const liveFolders: Record<string, string> = {};
-const NO_CONFIG = new Set(["input", "output", "vertex"]);
+const NO_CONFIG = new Set(["input", "output", "vertex", "upscale"]);
 let foldersAt = 0;
 let foldersPending: Promise<void> | null = null;
 export function resolveToolSubfolders(): Promise<void> {

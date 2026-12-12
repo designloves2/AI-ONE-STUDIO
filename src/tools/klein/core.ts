@@ -9,7 +9,7 @@ export const API = "/flux_klein";
 export const LS_KEY = "flux2_klein_one_tj_state_v1";
 
 // 원본 MODES: T2I/I2I/EDIT/PAINT(inpaint+outpaint 서브모드)/FACESWAP/UPSCALE.
-export type KleinMode = "t2i" | "i2i" | "edit" | "inpaint" | "faceswap" | "upscale";
+export type KleinMode = "t2i" | "i2i" | "edit" | "inpaint" | "faceswap";
 export type PaintSubMode = "inpaint" | "outpaint";
 
 export interface LoraEntry {
@@ -30,42 +30,30 @@ export const SEND_TO: Record<KleinMode, { mode: KleinMode; label: string; field:
     { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
     { mode: "inpaint", label: "→ Outpaint", field: "outpaintImage", subMode: "outpaint" },
     { mode: "faceswap", label: "→ Faceswap", field: "faceswapTarget" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   i2i: [
     { mode: "edit", label: "→ Edit", field: "editImage1" },
     { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
     { mode: "inpaint", label: "→ Outpaint", field: "outpaintImage", subMode: "outpaint" },
     { mode: "faceswap", label: "→ Faceswap", field: "faceswapTarget" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   edit: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
     { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
     { mode: "inpaint", label: "→ Outpaint", field: "outpaintImage", subMode: "outpaint" },
     { mode: "faceswap", label: "→ Faceswap", field: "faceswapTarget" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   inpaint: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
     { mode: "edit", label: "→ Edit", field: "editImage1" },
     { mode: "faceswap", label: "→ Faceswap", field: "faceswapTarget" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   faceswap: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
     { mode: "edit", label: "→ Edit", field: "editImage1" },
     { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
     { mode: "inpaint", label: "→ Outpaint", field: "outpaintImage", subMode: "outpaint" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
-  ],
-  upscale: [
-    { mode: "i2i", label: "→ I2I", field: "i2iImage" },
-    { mode: "edit", label: "→ Edit", field: "editImage1" },
-    { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
-    { mode: "inpaint", label: "→ Outpaint", field: "outpaintImage", subMode: "outpaint" },
-    { mode: "faceswap", label: "→ Faceswap", field: "faceswapTarget" },
-  ],
+  ],
 };
 
 export interface KleinState {
@@ -194,7 +182,6 @@ export const MODES: { key: KleinMode; label: string }[] = [
   { key: "edit", label: "EDIT" },
   { key: "inpaint", label: "PAINT" },
   { key: "faceswap", label: "FACESWAP" },
-  { key: "upscale", label: "UPSCALE" },
 ];
 
 const DEFAULT_NEG =
@@ -219,7 +206,7 @@ export function snap8(v: number) {
 
 export function defaultState(saved: Partial<KleinState> = {}): KleinState {
   return {
-    mode: (saved.mode as KleinMode) || "t2i",
+    mode: saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "t2i",   // upscaling moved to the UPSCALE tab
     model: saved.model || "",
     textEncoder: saved.textEncoder || "",
     vae: saved.vae || "",

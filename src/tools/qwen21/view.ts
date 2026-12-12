@@ -4,7 +4,6 @@
 // UPSCALE — Faceswap/Angle 없음. Ref to Image와 Edit의 Images 2–10은 MiniMax H3의 압축 그리드
 // (imageSlot)를 그대로 재사용하고, Edit/Inpaint는 마스크 파일 대신 새 드로잉 도구(maskDraw.ts)로
 // 주석을 그려 추가 레퍼런스 이미지로 넣는다.
-import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { mountFolderSequence } from "../../shared/folderSequence";
 import { mountPreviewBg } from "../../shared/previewBg";
@@ -13,14 +12,14 @@ import type { Q21State, Q21Mode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
   C, el, clear, BRAND, SUBFOLDER, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS,
-  LORA_UI_CAP, MAX_REF_IMAGES, MAX_EDIT_EXTRA, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, 
+  LORA_UI_CAP, MAX_REF_IMAGES, MAX_EDIT_EXTRA, 
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
-import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, searchableSelect, confirmDialog, alertDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
+import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, confirmDialog, alertDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -40,7 +39,6 @@ import { createImagePromptBilingual } from "../../shared/bilingualImage";
 
 import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore";
 import { withCurrent } from "../../shared/samplerLists";
-import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
 import { runGen, dropGen, mountGenLock, holdGen } from "../../shared/genLock";
@@ -171,7 +169,6 @@ export function renderQwen21(root: HTMLElement) {
     if (state.mode === "i2i") return state.i2iSubMode === "ref2img" ? "" : state.i2iImage || "";
     if (state.mode === "edit") return state.editAnnotImage || state.editImage1 || "";
     if (state.mode === "inpaint") return (state.paintSubMode === "inpaint" ? state.inpaintAnnotImage || state.inpaintImage : state.inpaintImage) || "";
-    if (state.mode === "upscale") return state.upscaleImage || "";
     return "";
   }
   function currentSourceType(): "input" | "output" {
@@ -366,7 +363,7 @@ export function renderQwen21(root: HTMLElement) {
     getReference: () => ["i2i", "edit", "inpaint"].includes((state as any).mode),
     getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).mode === "edit" ? (state as any).editImage1 : (state as any).mode === "inpaint" ? (state as any).inpaintImage : null),
     getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
-    visible: () => (state as any).mode !== "pose" && (state as any).mode !== "upscale",
+    visible: () => (state as any).mode !== "pose",
   });
   function refreshPromptBox() {
     imgBil.refresh();
@@ -1042,34 +1039,6 @@ export function renderQwen21(root: HTMLElement) {
 
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
-    } else if (state.mode === "upscale") {
-      const card = imageUploadSlot(state.upscaleImage, (name) => { state.upscaleImage = name; persist(); });
-      const vosrBody = mountVosrPanel(state, persist);
-      const seedBody = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
-      mountUpscaleMethodTabs(leftScroll, state, persist, { vosr: vosrBody, seedvr2: seedBody });
-      leftScroll.appendChild(panel([label("Source Image"), card]));
-      leftScroll.appendChild(vosrBody); leftScroll.appendChild(seedBody);
-      const ditSel = searchableSelect(["none"], state.upscaleDitModel, (v) => { state.upscaleDitModel = v; persist(); });
-      const vaeSel = searchableSelect(["none"], state.upscaleVaeModel, (v) => { state.upscaleVaeModel = v; persist(); });
-      api.getSeedVR2Models().then((d) => {
-        const opts = ["none", ...(d.models || []).filter((m) => m !== "none")];
-        if (opts.length > 1) {
-          (ditSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          (vaeSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          ditSel.setValue(state.upscaleDitModel);
-          vaeSel.setValue(state.upscaleVaeModel);
-        }
-      }).then(() => fillSeedvr2(ditSel, vaeSel));
-      seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
-      seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
-      seedBody.appendChild(panel([
-        label("Upscale Settings"),
-        row([col([label("Resolution (short edge)"), numberField(state.upscaleResolution ?? 2048, (v) => { state.upscaleResolution = v; persist(); }, 2)]), col([label("Max Resolution"), numberField(state.upscaleMaxResolution ?? 4096, (v) => { state.upscaleMaxResolution = v; persist(); }, 2)])]),
-        row([col([label("Batch Size"), numberField(state.upscaleBatchSize ?? 1, (v) => { state.upscaleBatchSize = v; persist(); }, 1)]), col([label("Blocks to Swap"), numberField(state.upscaleBlocksToSwap ?? 0, (v) => { state.upscaleBlocksToSwap = v; persist(); }, 1)])]),
-        row([col([label("Attention Mode"), select(SEEDVR2_ATTN_MODES, state.upscaleAttentionMode, (v) => { state.upscaleAttentionMode = v; persist(); })]), col([label("Color Correction"), select(SEEDVR2_COLOR_MODES, state.upscaleColorCorrection, (v) => { state.upscaleColorCorrection = v; persist(); })])]),
-        col([label("Offload Device"), select(["cpu", "cuda:0"], state.upscaleOffloadDevice, (v) => { state.upscaleOffloadDevice = v; persist(); })]),
-        row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
-      ]));
     }
     leftScroll.prepend(cameraCtl.panel);
     cameraCtl.refresh();
@@ -1122,10 +1091,6 @@ export function renderQwen21(root: HTMLElement) {
         const total = (state.outpaintUp || 0) + (state.outpaintDown || 0) + (state.outpaintLeft || 0) + (state.outpaintRight || 0);
         if (total <= 0) { warnTag.textContent = "Enter an Expansion value for at least one direction"; return; }
       }
-    }
-    if (state.mode === "upscale") {
-      if (!state.upscaleImage) { warnTag.textContent = "Upload an Upscale source image"; return; }
-      if (state.upscaleMethod === "seedvr2" && (!state.upscaleDitModel || state.upscaleDitModel === "none" || !state.upscaleVaeModel || state.upscaleVaeModel === "none")) { warnTag.textContent = "Select the SeedVR2 DiT/VAE models"; return; }
     }
     if (state.mode === "pose") {
       if (!state.poseImageRaw && !(poseViewer && state.poseMeshFile)) { warnTag.textContent = "Upload the pose image (Image 1), or load a 3D pose"; return; }
@@ -1256,7 +1221,6 @@ function createHelpOverlay() {
     <b>PAINT — Inpaint</b>: Draw directly on the Source Image to mark the area to change. No separate mask file — the marked-up image is sent as a second reference alongside the original.<br>
     <b>PAINT — Outpaint</b>: Expands the canvas (Up/Down/Left/Right) and fills the new border with Pad Color before asking the model to extend the scene into it.<br>
     <b>POSE</b>: Copies the pose from Image 1 onto the character in Image 2, using the VNCCS PoseStudio LoRA (select it in ⚙ Settings first). Click 🧊 Preview & Angle to build the 3D pose first: it opens a live 3D view in the Image 1 area (drag to rotate, wheel to zoom, right-drag to pan) and the view as shown at Generate is used as the pose image. Without it the pose is rendered automatically from the image as before. The system prompt (editable/resettable in Settings) is automatically prepended to whatever you write in the PROMPT field.<br>
-    <b>UPSCALE</b>: SeedVR2 upscaler — pick a DiT + VAE model pair from models/SEEDVR2/, independent of the Qwen model above.<br>
     <b>Auto Enhance</b>: when checked, Generate first runs Prompt Enhance on the current prompt and updates the PROMPT field before generating with it.<br>
     <b>Send to / Gallery</b>: Copies the current result into the next mode's Source/Image 1 slot, or browse this tool's own render history in 🖼 Gallery.
   `;

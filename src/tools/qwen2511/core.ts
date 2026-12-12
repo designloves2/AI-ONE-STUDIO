@@ -8,7 +8,7 @@ export const SUBFOLDER = "one_qwen2511";
 export const API = "/qwen2511_one";
 export const LS_KEY = "qwen2511_one_tj_state_v1";
 
-export type QEMode = "t2i" | "i2i" | "edit" | "inpaint" | "faceswap" | "angle" | "upscale";
+export type QEMode = "t2i" | "i2i" | "edit" | "inpaint" | "faceswap" | "angle";
 export type PaintSubMode = "inpaint" | "outpaint";
 
 export interface LoraEntry {
@@ -34,7 +34,6 @@ const ALL_TARGETS: { mode: QEMode; label: string; field: string; subMode?: Paint
   { mode: "inpaint", label: "→ Outpaint", field: "inpaintImage", subMode: "outpaint" },
   { mode: "faceswap", label: "→ Face", field: "faceswapTarget" },
   { mode: "angle", label: "→ Angle", field: "angleCameraImage" },
-  { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
 ];
 export const SEND_TO: Record<QEMode, typeof ALL_TARGETS> = {
   t2i: ALL_TARGETS,
@@ -43,7 +42,6 @@ export const SEND_TO: Record<QEMode, typeof ALL_TARGETS> = {
   inpaint: ALL_TARGETS.filter((t) => t.mode !== "inpaint"),
   faceswap: ALL_TARGETS.filter((t) => t.mode !== "faceswap"),
   angle: ALL_TARGETS.filter((t) => t.mode !== "angle"),
-  upscale: ALL_TARGETS.filter((t) => t.mode !== "upscale"),
 };
 
 export interface QEState {
@@ -178,7 +176,6 @@ export const MODES: { key: QEMode; label: string }[] = [
   { key: "inpaint", label: "PAINT" },
   { key: "faceswap", label: "FACESWAP" },
   { key: "angle", label: "ANGLE" },
-  { key: "upscale", label: "UPSCALE" },
 ];
 
 // ── Angle 프리셋/각도→프롬프트 변환 — 원본 core_qwen2511.js 그대로 ─────────────
@@ -240,7 +237,7 @@ export function snap8(v: number) {
 
 export function defaultState(saved: Partial<QEState> = {}): QEState {
   return {
-    mode: (saved.mode as QEMode) || "edit",
+    mode: saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "edit",   // upscaling moved to the UPSCALE tab
     model: saved.model || "",
     textEncoder: saved.textEncoder || "",
     vae: saved.vae || "",

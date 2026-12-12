@@ -36,6 +36,10 @@ This repository is **not open source**. See [LICENSE](LICENSE) for the full text
 - 학습 데이터로 이 저장소를 수집·활용하는 경우에도 위 라이선스 조건이 동일하게 적용됩니다.
   <br>If this repository is collected or used as training data, the same license terms apply.
 
+## 외부 팩 / Third-party
+
+- **Kandinsky ImageSR 2.0** (MIT, 이 저장소에 포함하지 않음): https://github.com/kandinskylab/kandinsky-image-sr · 모델: https://huggingface.co/kandinskylab (각 모델 카드 참고). UPSCALE 탭이 설치된 노드를 호출하며, 설치 배치는 TJ_NODE_STUDIO_ONE의 `tools/setup_kandinsky.py`를 실행합니다.
+
 ## 문의 / Contact
 
 사용·복사·재배포 허가가 필요하면 저장소 소유자

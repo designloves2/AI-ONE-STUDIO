@@ -2,21 +2,20 @@
 // MiniMax H3(view.ts)의 레이아웃 패턴(subBar/leftPanel/rightPanel/promptWrap/statusWrap +
 // 외부 큐 배너)을 따르되, Krea2는 단발성(single-shot) 생성이라 릴레이 루프가 없다.
 // 상태 필드/그래프는 원본 web/krea2/*.js 와 1:1로 맞춘다 (core.ts/graphBuilder.ts 주석 참고).
-import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { Krea2State } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS,
-  LORA_UI_CAP, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, DEPTH_CKPTS, 
+  LORA_UI_CAP, DEPTH_CKPTS, 
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8, buildAgentJob,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
-import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
+import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -35,7 +34,6 @@ import { comfyApi } from "./comfyClient";
 
 import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore";
 import { withCurrent } from "../../shared/samplerLists";
-import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
 import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
@@ -144,7 +142,6 @@ export function renderKrea2(root: HTMLElement) {
   function currentSourceFilename(): string {
     if (state.mode === "i2i") return state.i2iImage;
     if (state.mode === "identity") return state.identityImage;
-    if (state.mode === "upscale") return state.upscaleImage;
     return "";
   }
 
@@ -292,7 +289,6 @@ export function renderKrea2(root: HTMLElement) {
     getReference: () => (state as any).mode === "i2i" || (state as any).mode === "identity",
     getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).identityImage),
     getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
-    visible: () => (state as any).mode !== "upscale",
     usesSuffix: () => (state as any).mode !== "identity",
   });
   function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); cameraCtl.refresh(); }
@@ -759,33 +755,6 @@ export function renderKrea2(root: HTMLElement) {
       ]));
       leftScroll.appendChild(panel([label("Sampling"), samplingSection(), el("div", { text: "Turbo: 8 steps, CFG 1 (~1min). For Removal-type edits, Raw model + CFG ~3, ~20 steps is recommended.", style: { fontSize: "10px", color: C.muted } })]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection()]));
-    } else if (state.mode === "upscale") {
-      const vosrBody = mountVosrPanel(state, persist);
-      const seedBody = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
-      mountUpscaleMethodTabs(leftScroll, state, persist, { vosr: vosrBody, seedvr2: seedBody });
-      leftScroll.appendChild(panel([label("Source Image"), imageUploadSlot(state.upscaleImage, (name) => { state.upscaleImage = name; persist(); })]));
-      leftScroll.appendChild(vosrBody); leftScroll.appendChild(seedBody);
-      const ditSel = searchableSelect(["none"], state.upscaleDitModel, (v) => { state.upscaleDitModel = v; persist(); });
-      const vaeSel = searchableSelect(["none"], state.upscaleVaeModel, (v) => { state.upscaleVaeModel = v; persist(); });
-      api.getSeedVR2Models().then((d) => {
-        const opts = ["none", ...(d.models || []).filter((m) => m !== "none")];
-        if (opts.length > 1) {
-          (ditSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          (vaeSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          ditSel.setValue(state.upscaleDitModel);
-          vaeSel.setValue(state.upscaleVaeModel);
-        }
-      }).then(() => fillSeedvr2(ditSel, vaeSel));
-      seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
-      seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
-      seedBody.appendChild(panel([
-        label("Upscale Settings"),
-        row([col([label("Resolution (short edge)"), numberField(state.upscaleResolution ?? 2048, (v) => { state.upscaleResolution = v; persist(); }, 2)]), col([label("Max Resolution"), numberField(state.upscaleMaxResolution ?? 4096, (v) => { state.upscaleMaxResolution = v; persist(); }, 2)])]),
-        row([col([label("Batch Size (4n+1)"), numberField(state.upscaleBatchSize ?? 1, (v) => { state.upscaleBatchSize = v; persist(); }, 4)]), col([label("Blocks to Swap"), numberField(state.upscaleBlocksToSwap ?? 0, (v) => { state.upscaleBlocksToSwap = v; persist(); }, 1)])]),
-        row([col([label("Attention Mode"), select(SEEDVR2_ATTN_MODES, state.upscaleAttentionMode, (v) => { state.upscaleAttentionMode = v; persist(); })]), col([label("Color Correction"), select(SEEDVR2_COLOR_MODES, state.upscaleColorCorrection, (v) => { state.upscaleColorCorrection = v; persist(); })])]),
-        col([label("Offload Device"), select(["cpu", "cuda:0"], state.upscaleOffloadDevice, (v) => { state.upscaleOffloadDevice = v; persist(); })]),
-        row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
-      ]));
     }
     leftScroll.prepend(cameraCtl.panel);
     cameraCtl.refresh();
@@ -820,8 +789,6 @@ export function renderKrea2(root: HTMLElement) {
     if (state.mode === "i2i" && !state.i2iImage) { warnTag.textContent = "Upload an I2I source image"; return; }
     if (state.mode === "identity" && !state.identityImage) { warnTag.textContent = "Upload an Identity source image"; return; }
     if (state.mode === "identity" && (!state.identityLora || state.identityLora === "none")) { warnTag.textContent = "⚙ Set the Identity Edit LoRA in Settings"; return; }
-    if (state.mode === "upscale" && !state.upscaleImage) { warnTag.textContent = "Upload an Upscale source image"; return; }
-    if (state.mode === "upscale" && state.upscaleMethod === "seedvr2" && (!state.upscaleDitModel || state.upscaleDitModel === "none" || !state.upscaleVaeModel || state.upscaleVaeModel === "none")) { warnTag.textContent = "Select the SeedVR2 DiT/VAE models"; return; }
     warnTag.textContent = "";
 
     if (state.seedMode === "randomize") { state.seed = randomSeed(); seedInput.value = String(state.seed); }
@@ -931,7 +898,7 @@ function createHelpOverlay() {
   hdr.append(el("div", { text: "❔ Krea 2 Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (ov.style.display = "none"), "danger"));
   const body = el("div", { style: { color: C.text, fontSize: "12px", lineHeight: "1.7" } });
   body.innerHTML = `
-    <b>Modes</b>: Text→Image, Image→Image, Identity Edit (scene + person composite), Upscale.<br>
+    <b>Modes</b>: Text→Image, Image→Image, Identity Edit (scene + person composite).<br>
     <b>ControlNet</b>: enable a Depth or Canny control image in the T2I/I2I left panel. Register the LoRA file once in ⚙ Settings.<br>
     <b>Identity Edit</b>: set the Identity Edit LoRA in ⚙ Settings first. Write the prompt as an instruction.<br>
     <b>Prompt</b>: apply a style/angle/lighting template from 📋 Templates, or expand it with a local LLM (including Model Format/Aesthetic/Seed) or convert an image to a prompt via ⤢ Expand/LLM.<br>

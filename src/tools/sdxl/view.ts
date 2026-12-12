@@ -3,14 +3,13 @@
 // DifferentialDiffusion 기반 Inpaint/Outpaint)을 반영한다. Klein/Qwen2511과 달리 Faceswap/Angle는
 // 원본에 없으므로 이식하지 않는다. Templates/Prompt-Expand는 원본에도 있고(pool="sdxl") 이 사이트
 // 초기 포팅 때 빠졌던 것 — SPEC_PROMPT_TEMPLATE_SYNC.md 계기로 추가.
-import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { SDXLState, SDXLMode, UpscaleMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS,
-  LORA_UI_CAP, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, 
+  LORA_UI_CAP, 
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -39,7 +38,6 @@ function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 import { createMaskEditor } from "./maskEditor";
 import { withCurrent } from "../../shared/samplerLists";
-import { mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
 import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
@@ -602,13 +600,11 @@ export function renderSDXL(root: HTMLElement) {
       const subModeBar = row([
         button("ESRGAN", () => { state.upscaleMode = "esrgan"; persist(); renderLeftPanel(); }, state.upscaleMode === "esrgan" ? "primary" : "default"),
         button("Refiner", () => { state.upscaleMode = "refiner"; persist(); renderLeftPanel(); }, state.upscaleMode === "refiner" ? "primary" : "default"),
-        button("VOSR", () => { state.upscaleMode = "vosr"; persist(); renderLeftPanel(); }, state.upscaleMode === "vosr" ? "primary" : "default"),
-        button("SEEDVR2", () => { state.upscaleMode = "seedvr2"; persist(); renderLeftPanel(); }, state.upscaleMode === "seedvr2" ? "primary" : "default"),
       ]);
       leftScroll.appendChild(panel([subModeBar]));
       leftScroll.appendChild(panel([label("Source Image"), imageUploadSlot(state.upscaleImage, (name) => { state.upscaleImage = name; persist(); })]));
 
-      const mode: UpscaleMode = state.upscaleMode || "esrgan";
+      const mode: UpscaleMode = state.upscaleMode === "refiner" ? "refiner" : "esrgan";
       if (mode === "esrgan") {
         const esrganSel = searchableSelect(["none"], state.esrganModel || "none", (v) => { state.esrganModel = v; persist(); });
         api.getESRGANModels().then((d) => {
@@ -619,36 +615,12 @@ export function renderSDXL(root: HTMLElement) {
           }
         });
         leftScroll.appendChild(panel([label("ESRGAN Model"), esrganSel.el, el("div", { text: "Models → models/upscale_models/", style: { fontSize: "10px", color: C.muted } })]));
-      } else if (mode === "vosr") {
-        leftScroll.appendChild(mountVosrPanel(state, persist));
-      } else if (mode === "refiner") {
+      } else {
         leftScroll.appendChild(panel([
           el("div", { text: "Set the Refiner Checkpoint in ⚙ Settings. Applies I2I to the source image with the Refiner model.", style: { fontSize: "11px", color: C.muted, lineHeight: "1.5" } }),
           label("Denoise Strength"),
           numberField(state.upscaleRefinerDenoise ?? 0.35, (v) => { state.upscaleRefinerDenoise = Math.max(0, Math.min(1, v)); persist(); }, 0.01),
           row([col([label("Steps"), numberField(state.upscaleRefinerSteps ?? 20, (v) => { state.upscaleRefinerSteps = Math.max(1, Math.round(v)); persist(); }, 1)]), col([label("CFG"), numberField(state.upscaleRefinerCfg ?? 7, (v) => { state.upscaleRefinerCfg = v; persist(); }, 0.5)])]),
-        ]));
-      } else {
-        const ditSel = searchableSelect(["none"], state.upscaleDitModel, (v) => { state.upscaleDitModel = v; persist(); });
-        const vaeSel = searchableSelect(["none"], state.upscaleVaeModel, (v) => { state.upscaleVaeModel = v; persist(); });
-        api.getSeedVR2Models().then((d) => {
-          const opts = ["none", ...(d.models || []).filter((m) => m !== "none")];
-          if (opts.length > 1) {
-            (ditSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-            (vaeSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-            ditSel.setValue(state.upscaleDitModel);
-            vaeSel.setValue(state.upscaleVaeModel);
-          }
-        }).then(() => fillSeedvr2(ditSel, vaeSel));
-        leftScroll.appendChild(panel([label("DiT Model"), ditSel.el]));
-        leftScroll.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
-        leftScroll.appendChild(panel([
-          label("SEEDVR2 Settings"),
-          row([col([label("Resolution (short edge)"), numberField(state.upscaleResolution ?? 2048, (v) => { state.upscaleResolution = v; persist(); }, 2)]), col([label("Max Resolution"), numberField(state.upscaleMaxResolution ?? 4096, (v) => { state.upscaleMaxResolution = v; persist(); }, 2)])]),
-          row([col([label("Batch Size (4n+1)"), numberField(state.upscaleBatchSize ?? 1, (v) => { state.upscaleBatchSize = v; persist(); }, 4)]), col([label("Blocks to Swap"), numberField(state.upscaleBlocksToSwap ?? 0, (v) => { state.upscaleBlocksToSwap = v; persist(); }, 1)])]),
-          row([col([label("Attention Mode"), select(SEEDVR2_ATTN_MODES, state.upscaleAttentionMode, (v) => { state.upscaleAttentionMode = v; persist(); })]), col([label("Color Correction"), select(SEEDVR2_COLOR_MODES, state.upscaleColorCorrection, (v) => { state.upscaleColorCorrection = v; persist(); })])]),
-          col([label("Offload Device"), select(["cpu", "cuda:0"], state.upscaleOffloadDevice, (v) => { state.upscaleOffloadDevice = v; persist(); })]),
-          row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
         ]));
       }
     }
@@ -702,7 +674,6 @@ export function renderSDXL(root: HTMLElement) {
       const um = state.upscaleMode || "esrgan";
       if (um === "esrgan" && (!state.esrganModel || state.esrganModel === "none")) { warnTag.textContent = "Select an ESRGAN model"; return; }
       if (um === "refiner" && !state.refinerCheckpoint) { warnTag.textContent = "⚙ Set the Refiner Checkpoint in Settings"; return; }
-      if (um === "seedvr2" && (!state.upscaleDitModel || state.upscaleDitModel === "none" || !state.upscaleVaeModel || state.upscaleVaeModel === "none")) { warnTag.textContent = "Select the SeedVR2 DiT/VAE models"; return; }
     }
     warnTag.textContent = "";
 
@@ -811,7 +782,7 @@ function createHelpOverlay() {
   hdr.append(el("div", { text: "❔ SDXL Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (ov.style.display = "none"), "danger"));
   const body = el("div", { style: { color: C.text, fontSize: "12px", lineHeight: "1.7" } });
   body.innerHTML = `
-    <b>Modes</b>: T2I, I2I, Inpaint, Outpaint, Upscale (ESRGAN / Refiner / SEEDVR2 submodes).<br>
+    <b>Modes</b>: T2I, I2I, Inpaint, Outpaint, Upscale (ESRGAN / Refiner submodes).<br>
     <b>Model loading</b>: pick Checkpoint (single file) or UNet+DualCLIP+VAE (Separate) in ⚙ Settings.<br>
     <b>Refiner</b>: enabling it in Settings switches T2I to 2-stage Base/Refiner sampling, with Refiner Step Fraction controlling the split. Upscale's Refiner submode uses the same checkpoint.<br>
     <b>Inpaint</b>: based on DifferentialDiffusion + VAEEncodeForInpaint; Grow Mask expands the mask edge.<br>

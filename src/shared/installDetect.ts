@@ -11,15 +11,15 @@ const LOCAL = "Local Backend";
 let cloud = false;
 const SEEDVR2 = ["SeedVR2LoadDiTModel", "SeedVR2LoadVAEModel", "SeedVR2VideoUpscaler"];
 // route -> button text (upper case, leading icon dropped) -> node classes it needs.
-// The image tools' Upscale tab also holds VOSR here, so only the SeedVR2 method button is locked, not the tab.
+// The UPSCALE tab also holds Kandinsky and VOSR, so only the SeedVR2 method button is locked.
 const BUTTONS: Record<string, Record<string, string[]>> = {
-  krea2: { "IDENTITY EDIT": ["Krea2EditModelPatch", "Krea2EditGroundedEncode"], "ENHANCE OFF": ["TJ_EnhancedKSampler"], SEEDVR2 },
-  zimage: { CONTROLNET: ["AIO_Preprocessor"], "FACE REDRAW": ["FaceDetailer", "UltralyticsDetectorProvider"], SEEDVR2 },
-  anima: { "DEPTH CONTROL": ["DepthAnythingV2Preprocessor"], SEEDVR2 },
-  qwen21: { OUTPAINT: ["ImagePadKJ"], SEEDVR2 },
-  qwen2511: { OUTPAINT: ["ImagePadKJ"], SEEDVR2 },
-  klein: { OUTPAINT: ["ImagePadKJ"], SEEDVR2 },
-  sdxl: { SEEDVR2 },
+  krea2: { "IDENTITY EDIT": ["Krea2EditModelPatch", "Krea2EditGroundedEncode"], "ENHANCE OFF": ["TJ_EnhancedKSampler"] },
+  zimage: { CONTROLNET: ["AIO_Preprocessor"], "FACE REDRAW": ["FaceDetailer", "UltralyticsDetectorProvider"] },
+  anima: { "DEPTH CONTROL": ["DepthAnythingV2Preprocessor"] },
+  qwen21: { OUTPAINT: ["ImagePadKJ"] },
+  qwen2511: { OUTPAINT: ["ImagePadKJ"] },
+  klein: { OUTPAINT: ["ImagePadKJ"] },
+  upscale: { SEEDVR2 },
 };
 // dropdown entries: [text before " — ", needed classes]
 const OPTIONS: [RegExp, string[]][] = [

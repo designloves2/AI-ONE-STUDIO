@@ -3,6 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.49.0] — 2026-12-12
+
+### Added
+- UPSCALE tab (node v1.92.0, PORT_LEDGER 168): Kandinsky, VOSR and SeedVR2 in one screen with its own output folder `output/one_upscale`, gallery, compare view (one zoom / bar position for all methods) and settings saved with each picture.
+- "Upscale" in the All gallery, the image picker and Send to.
+- Installer runs the node pack's Kandinsky setup (node, packages, model files).
+
+### Changed
+- The UPSCALE mode is gone from Krea2, Z-Image, Anima, Qwen 2.1, Qwen 2511 and Flux2 Klein. SDXL keeps ESRGAN and Refiner only.
+
 ## [0.48.0] — 2026-12-11
 
 ### Added

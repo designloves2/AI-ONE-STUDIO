@@ -3,7 +3,6 @@
 // UNETLoader(or UnetLoaderGGUF)+DualCLIPLoader(type=sdxl)+VAELoader를 따로 구성한다.
 import type { SDXLState, LoraEntry } from "./core";
 import { SUBFOLDER } from "./core";
-import { buildVosrUpscaleGraph } from "../../shared/vosrUpscale";
 
 const P = "SX";
 
@@ -259,57 +258,13 @@ export function buildRefinerUpscaleGraph(state: SDXLState): Record<string, any> 
   return g;
 }
 
-// ── UPSCALE: SEEDVR2 ─────────────────────────────────────────────────────────
-export function buildSeedVR2Graph(state: SDXLState): Record<string, any> {
-  if (!state.upscaleImage) throw new Error("Upload an image to upscale.");
-  if (!state.upscaleDitModel || state.upscaleDitModel === "none") throw new Error("Select a DiT model.");
-  if (!state.upscaleVaeModel || state.upscaleVaeModel === "none") throw new Error("Select a VAE model.");
-
-  const s = state;
-  const offload = s.upscaleOffloadDevice && s.upscaleOffloadDevice !== "none" ? s.upscaleOffloadDevice : "cpu";
-  const g: Record<string, any> = {};
-  g["UP:dit"] = {
-    class_type: "SeedVR2LoadDiTModel",
-    inputs: { model: s.upscaleDitModel, device: "cuda:0", blocks_to_swap: s.upscaleBlocksToSwap ?? 0, swap_io_components: false, offload_device: offload, cache_model: offload !== "none", attention_mode: s.upscaleAttentionMode || "sdpa" },
-  };
-  g["UP:vae"] = {
-    class_type: "SeedVR2LoadVAEModel",
-    inputs: { model: s.upscaleVaeModel, device: "cuda:0", encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: "false", offload_device: offload, cache_model: false },
-  };
-  g["UP:load"] = { class_type: "LoadImage", inputs: { image: s.upscaleImage } };
-  g["UP:run"] = {
-    class_type: "SeedVR2VideoUpscaler",
-    inputs: {
-      image: ["UP:load", 0], dit: ["UP:dit", 0], vae: ["UP:vae", 0],
-      seed: (s.seed ?? 42) % 4294967295,
-      resolution: s.upscaleResolution ?? 2048, max_resolution: s.upscaleMaxResolution ?? 4096,
-      batch_size: s.upscaleBatchSize ?? 1, uniform_batch_size: false,
-      color_correction: s.upscaleColorCorrection || "lab", temporal_overlap: 0, prepend_frames: 0,
-      input_noise_scale: s.upscaleInputNoiseScale ?? 0, latent_noise_scale: s.upscaleLatentNoiseScale ?? 0,
-      offload_device: offload, enable_debug: false,
-    },
-  };
-  g["UP:save"] = saveNode(["UP:run", 0], state, "UP");
-  return g;
-}
-
 export function buildGraph(state: SDXLState): Record<string, any> {
   switch (state.mode) {
     case "t2i": return buildT2IGraph(state);
     case "i2i": return buildI2IGraph(state);
     case "inpaint": return buildInpaintGraph(state);
     case "outpaint": return buildOutpaintGraph(state);
-    case "upscale": {
-      const m = state.upscaleMode || "esrgan";
-      if (m === "esrgan") return buildESRGANGraph(state);
-      if (m === "refiner") return buildRefinerUpscaleGraph(state);
-      if (m === "vosr") {
-        const g = buildVosrUpscaleGraph(state, `${state.saveSubfolder || SUBFOLDER}/SX`);
-        if (state.outputMode === "preview") g["UP:save"] = { class_type: "PreviewImage", inputs: { images: ["UP:run", 0] } };
-        return g;
-      }
-      return buildSeedVR2Graph(state);
-    }
+    case "upscale": return state.upscaleMode === "refiner" ? buildRefinerUpscaleGraph(state) : buildESRGANGraph(state);
     default: throw new Error(`Unknown mode: ${state.mode}`);
   }
 }

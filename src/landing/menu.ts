@@ -19,6 +19,7 @@ const GROUP_DESC: Record<ToolGroup, string> = {
   image: "Create new images from text or reference pictures.",
   image_edit: "Change an existing picture with a written instruction.",
   beta: "Experimental tools.",
+  upscale: "Every image upscale method in one place.",
 };
 
 const TOOL_DESC: Record<ToolId, string> = {
@@ -26,7 +27,7 @@ const TOOL_DESC: Record<ToolId, string> = {
   ltx25: "LTX 2.5 video with a director timeline, prompt writing and upscaling.",
   music: "Write lyrics and a style, then turn them into a finished song.",
   itda: "Timeline-based multi-track editor to cut and join your clips.",
-  krea2: "Text to image, image to image, identity edit and upscale.",
+  krea2: "Text to image, image to image, and identity edit.",
   zimage: "Fast images with inpaint, background removal, ControlNet and face redraw.",
   moss: "Text, reference and image to image, plus edit and inpaint.",
   qwen21: "Instruction-based editing with Qwen Image 2.1, including folder batches.",
@@ -34,6 +35,7 @@ const TOOL_DESC: Record<ToolId, string> = {
   qwen2511: "Multi-image editing with the Qwen Image Edit 2511 model.",
   sdxl: "Classic SDXL generation with the usual controls.",
   anima: "Anime-style illustration with line and pose control.",
+  upscale: "Upscale with Kandinsky, VOSR or SeedVR2, with its own gallery.",
 };
 
 // Tools without a logo file get a drawn tile in the same square.
@@ -57,6 +59,7 @@ const LOGO: Record<ToolId, { src: string; bg?: string; pixel?: boolean; pad?: bo
   qwen2511: { src: qwen, bg: "#ecf2ff" },
   sdxl: { src: sdxl, bg: "#1e1e1e" },
   anima: { src: anima, pixel: true },
+  upscale: { src: drawn("#1D4ED8", "#7612DA", `<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M28 72l44-44M46 28h26v26"/><path d="M28 52v20h20" opacity=".6"/></g>`) },
 };
 
 const CSS = `

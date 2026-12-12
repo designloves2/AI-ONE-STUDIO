@@ -11,7 +11,7 @@ export const LS_KEY = "sdxl_one_tj_state_v1";
 
 export type SDXLMode = "t2i" | "i2i" | "inpaint" | "outpaint" | "upscale";
 export type ModelLoaderMode = "checkpoint" | "separate";
-export type UpscaleMode = "esrgan" | "refiner" | "vosr" | "seedvr2";
+export type UpscaleMode = "esrgan" | "refiner";
 
 export interface LoraEntry {
   name: string;
@@ -241,7 +241,7 @@ export function defaultState(saved: Partial<SDXLState> = {}): SDXLState {
     outpaintRight: saved.outpaintRight ?? 0,
     outpaintFeather: saved.outpaintFeather ?? 32,
 
-    upscaleMode: saved.upscaleMode || "esrgan",
+    upscaleMode: saved.upscaleMode === "refiner" ? "refiner" : "esrgan",   // VOSR / SeedVR2 live in the UPSCALE tab
     upscaleImage: saved.upscaleImage || null,
     ...vosrState(saved),
 

@@ -9,7 +9,7 @@ export const SUBFOLDER = "one_krea2";
 export const API = "/krea2_one";
 export const LS_KEY = "krea2_one_state_v1";
 
-export type Krea2Mode = "t2i" | "i2i" | "identity" | "upscale";
+export type Krea2Mode = "t2i" | "i2i" | "identity";
 
 export interface ResolutionOption {
   label: string;
@@ -55,7 +55,6 @@ export const MODES: { key: Krea2Mode; label: string }[] = [
   { key: "t2i", label: "Text → Image" },
   { key: "i2i", label: "Image → Image" },
   { key: "identity", label: "Identity Edit" },
-  { key: "upscale", label: "Upscale" },
 ];
 
 // 원본 one_node_krea2.js의 SEND_TO 맵 — T2I는 나머지 3모드 전부, 그 외는 T2I·현재모드 제외한 나머지.
@@ -63,20 +62,13 @@ export const SEND_TO: Record<Krea2Mode, { mode: Krea2Mode; label: string; field:
   t2i: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
     { mode: "identity", label: "→ Identity", field: "identityImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   i2i: [
     { mode: "identity", label: "→ Identity", field: "identityImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   identity: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
-  ],
-  upscale: [
-    { mode: "i2i", label: "→ I2I", field: "i2iImage" },
-    { mode: "identity", label: "→ Identity", field: "identityImage" },
-  ],
+  ],
 };
 
 export interface LoraEntry {
@@ -210,7 +202,7 @@ export function saveState(s: Krea2State) {
 
 export function defaultState(saved: Partial<Krea2State> = {}): Krea2State {
   return {
-    mode: saved.mode || "t2i",
+    mode: saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "t2i",   // upscaling moved to the UPSCALE tab
     model: saved.model || "",
     textEncoder: saved.textEncoder || "",
     vae: saved.vae || "",
@@ -225,7 +217,7 @@ export function defaultState(saved: Partial<Krea2State> = {}): Krea2State {
     promptsByMode: (() => {
       if (saved.promptsByMode) return { ...saved.promptsByMode };
       const p: Record<string, string> = {};
-      const activeMode = (saved.mode as any) || "t2i";
+      const activeMode = saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "t2i";
       if (saved.prompt) p[activeMode] = saved.prompt;
       return p;
     })(),

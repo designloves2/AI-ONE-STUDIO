@@ -1,14 +1,13 @@
 // view.ts — Flux2 Klein 메인 화면 조립. Krea2/Z-Image와 완전히 동일한 레이아웃/상호작용
 // 패턴(450px 좌측 패널, 180px 프롬프트, Generate/Stop 동일 위치)을 재사용하되, Klein 고유
 // 기능(KV Cache 토글, Inpaint↔Outpaint 서브모드, Edit 다중 레퍼런스, Faceswap 전용 LoRA)을 추가한다.
-import { fillSeedvr2 } from "../../shared/rhModelSearch";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 import { loraSelect } from "../../shared/loraList";
 import type { KleinState, KleinMode, PaintSubMode } from "./core";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import {
   C, el, clear, BRAND, MODES, RESOLUTIONS, SAMPLERS, SCHEDULERS,
-  LORA_UI_CAP, MAX_EDIT_REFS, SEEDVR2_ATTN_MODES, SEEDVR2_COLOR_MODES, 
+  LORA_UI_CAP, MAX_EDIT_REFS, 
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
@@ -16,7 +15,7 @@ import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { effectiveModeKey } from "./core";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
-import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, searchableSelect, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
+import { panel, label, button, select, numberField, row, col, iconBtn, checkboxRow, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import * as api from "./api";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -38,7 +37,6 @@ function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 import { createMaskEditor } from "./maskEditor";
 import { withCurrent } from "../../shared/samplerLists";
-import { mountUpscaleMethodTabs, mountVosrPanel } from "../../shared/vosrUpscale";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
 import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
@@ -170,7 +168,6 @@ export function renderKlein(root: HTMLElement) {
     if (state.mode === "edit") return state.editImage1 || "";
     if (state.mode === "inpaint") return (state.paintSubMode === "outpaint" ? state.outpaintImage : state.inpaintImage) || "";
     if (state.mode === "faceswap") return state.faceswapTarget || "";
-    if (state.mode === "upscale") return state.upscaleImage || "";
     return "";
   }
 
@@ -311,7 +308,7 @@ export function renderKlein(root: HTMLElement) {
     getReference: () => ["i2i", "edit", "inpaint"].includes((state as any).mode),
     getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).mode === "edit" ? (state as any).editImage1 : (state as any).mode === "inpaint" ? (state as any).inpaintImage : null),
     getPrompt: () => getModePrompt(state, state.mode),
-    visible: () => (state as any).mode !== "faceswap" && (state as any).mode !== "upscale",
+    visible: () => (state as any).mode !== "faceswap",
     getKey: () => effectiveModeKey(state, state.mode),
   });
   function refreshPromptBox() {
@@ -724,33 +721,6 @@ export function renderKlein(root: HTMLElement) {
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(el("div", { text: "⚠ Face LoRA is applied separately from regular LoRAs — max 1.", style: { color: "#FFD700", fontSize: "11px", fontWeight: "600", padding: "6px 8px", background: "rgba(255,215,0,0.08)", border: "1px solid rgba(255,215,0,0.3)", borderRadius: "6px" } }));
       leftScroll.appendChild(panel([label("Face LoRA"), bfsLoraSection()]));
-    } else if (state.mode === "upscale") {
-      const vosrBody = mountVosrPanel(state, persist);
-      const seedBody = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
-      mountUpscaleMethodTabs(leftScroll, state, persist, { vosr: vosrBody, seedvr2: seedBody });
-      leftScroll.appendChild(panel([label("Source Image"), imageUploadSlot(state.upscaleImage, (name) => { state.upscaleImage = name; persist(); })]));
-      leftScroll.appendChild(vosrBody); leftScroll.appendChild(seedBody);
-      const ditSel = searchableSelect(["none"], state.upscaleDitModel, (v) => { state.upscaleDitModel = v; persist(); });
-      const vaeSel = searchableSelect(["none"], state.upscaleVaeModel, (v) => { state.upscaleVaeModel = v; persist(); });
-      api.getSeedVR2Models().then((d) => {
-        const opts = ["none", ...(d.models || []).filter((m) => m !== "none")];
-        if (opts.length > 1) {
-          (ditSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          (vaeSel.el.querySelector("select") as HTMLSelectElement)?.replaceChildren(...opts.map((o) => el("option", { value: o, text: o })));
-          ditSel.setValue(state.upscaleDitModel);
-          vaeSel.setValue(state.upscaleVaeModel);
-        }
-      }).then(() => fillSeedvr2(ditSel, vaeSel));
-      seedBody.appendChild(panel([label("DiT Model"), ditSel.el]));
-      seedBody.appendChild(panel([label("VAE Model"), vaeSel.el, el("div", { text: "Models → models/SEEDVR2/", style: { fontSize: "10px", color: C.muted } })]));
-      seedBody.appendChild(panel([
-        label("Upscale Settings"),
-        row([col([label("Resolution (short edge)"), numberField(state.upscaleResolution ?? 2048, (v) => { state.upscaleResolution = v; persist(); }, 2)]), col([label("Max Resolution"), numberField(state.upscaleMaxResolution ?? 4096, (v) => { state.upscaleMaxResolution = v; persist(); }, 2)])]),
-        row([col([label("Batch Size (4n+1)"), numberField(state.upscaleBatchSize ?? 1, (v) => { state.upscaleBatchSize = v; persist(); }, 4)]), col([label("Blocks to Swap"), numberField(state.upscaleBlocksToSwap ?? 0, (v) => { state.upscaleBlocksToSwap = v; persist(); }, 1)])]),
-        row([col([label("Attention Mode"), select(SEEDVR2_ATTN_MODES, state.upscaleAttentionMode, (v) => { state.upscaleAttentionMode = v; persist(); })]), col([label("Color Correction"), select(SEEDVR2_COLOR_MODES, state.upscaleColorCorrection, (v) => { state.upscaleColorCorrection = v; persist(); })])]),
-        col([label("Offload Device"), select(["cpu", "cuda:0"], state.upscaleOffloadDevice, (v) => { state.upscaleOffloadDevice = v; persist(); })]),
-        row([col([label("Input Noise Scale"), numberField(state.upscaleInputNoiseScale ?? 0, (v) => { state.upscaleInputNoiseScale = v; persist(); }, 0.01)]), col([label("Latent Noise Scale"), numberField(state.upscaleLatentNoiseScale ?? 0, (v) => { state.upscaleLatentNoiseScale = v; persist(); }, 0.01)])]),
-      ]));
     }
     leftScroll.prepend(cameraCtl.panel);
     cameraCtl.refresh();
@@ -801,10 +771,6 @@ export function renderKlein(root: HTMLElement) {
         const total = (state.outpaintUp || 0) + (state.outpaintDown || 0) + (state.outpaintLeft || 0) + (state.outpaintRight || 0);
         if (total <= 0) { warnTag.textContent = "Enter an Expansion value for at least one direction"; return; }
       }
-    }
-    if (state.mode === "upscale") {
-      if (!state.upscaleImage) { warnTag.textContent = "Upload an Upscale source image"; return; }
-      if (state.upscaleMethod === "seedvr2" && (!state.upscaleDitModel || state.upscaleDitModel === "none" || !state.upscaleVaeModel || state.upscaleVaeModel === "none")) { warnTag.textContent = "Select the SeedVR2 DiT/VAE models"; return; }
     }
     warnTag.textContent = "";
 
@@ -913,7 +879,7 @@ function createHelpOverlay() {
   hdr.append(el("div", { text: "❔ Flux2 Klein Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (ov.style.display = "none"), "danger"));
   const body = el("div", { style: { color: C.text, fontSize: "12px", lineHeight: "1.7" } });
   body.innerHTML = `
-    <b>Modes</b>: T2I, I2I, Edit (multiple reference images), PAINT (Inpaint/Outpaint submodes), Faceswap, Upscale (SeedVR2).<br>
+    <b>Modes</b>: T2I, I2I, Edit (multiple reference images), PAINT (Inpaint/Outpaint submodes), Faceswap.<br>
     <b>PAINT mode</b>: switch with the Inpaint/Outpaint buttons up top. Inpaint paints a mask with the brush; Outpaint sets expansion direction (px) and padding color.<br>
     <b>KV Cache</b>: the "KV" button up top cycles Auto/On/Off — Auto uses it only when the model name contains "kv".<br>
     <b>Faceswap</b>: needs a Target (scene) + Source (face) image; the dedicated Face LoRA applies separately from regular LoRAs, max 1.<br>

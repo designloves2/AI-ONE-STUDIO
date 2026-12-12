@@ -12,7 +12,7 @@ export const SUBFOLDER = "one_qwen21";
 export const API = "/qwenimage21_one";
 export const LS_KEY = "qwenimage21_one_tj_state_v1";
 
-export type Q21Mode = "t2i" | "i2i" | "edit" | "inpaint" | "pose" | "upscale";
+export type Q21Mode = "t2i" | "i2i" | "edit" | "inpaint" | "pose";
 export type I2ISubMode = "i2i" | "ref2img";
 export type PaintSubMode = "inpaint" | "outpaint";
 
@@ -37,7 +37,6 @@ const ALL_TARGETS: { mode: Q21Mode; label: string; field: string; subMode?: Pain
   { mode: "edit", label: "→ Edit", field: "editImage1" },
   { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
   { mode: "inpaint", label: "→ Outpaint", field: "inpaintImage", subMode: "outpaint" },
-  { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   { mode: "pose", label: "→ Pose (Character)", field: "poseCharacterImage" },
 ];
 export const SEND_TO: Record<Q21Mode, typeof ALL_TARGETS> = {
@@ -45,7 +44,6 @@ export const SEND_TO: Record<Q21Mode, typeof ALL_TARGETS> = {
   i2i: ALL_TARGETS.filter((t) => t.mode !== "i2i"),
   edit: ALL_TARGETS.filter((t) => t.mode !== "edit"),
   inpaint: ALL_TARGETS.filter((t) => t.mode !== "inpaint"),
-  upscale: ALL_TARGETS.filter((t) => t.mode !== "upscale"),
   pose: ALL_TARGETS.filter((t) => t.mode !== "pose"),
 };
 
@@ -213,7 +211,6 @@ export const MODES: { key: Q21Mode; label: string }[] = [
   { key: "edit", label: "EDIT" },
   { key: "inpaint", label: "PAINT" },
   { key: "pose", label: "POSE" },
-  { key: "upscale", label: "UPSCALE" },
 ];
 
 export function loadState(): Partial<Q21State> {
@@ -238,7 +235,7 @@ export function snap8(v: number) {
 
 export function defaultState(saved: Partial<Q21State> = {}): Q21State {
   return {
-    mode: (saved.mode as Q21Mode) || "t2i",
+    mode: saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "t2i",   // upscaling moved to the UPSCALE tab
     model: saved.model || "",
     textEncoder: saved.textEncoder || "",
     vae: saved.vae || "",

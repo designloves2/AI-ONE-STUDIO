@@ -7,7 +7,6 @@
 // PathchSageAttentionKJ 토글이 있다.
 import type { Q21State, LoraEntry } from "./core";
 import { SUBFOLDER, POSE_SYSTEM_PROMPT_DEFAULT, POSE_SAM3D_MODEL_DEFAULT } from "./core";
-import { buildVosrUpscaleGraph } from "../../shared/vosrUpscale";
 
 const P = "Q21";
 
@@ -293,25 +292,6 @@ export function buildOutpaintGraph(state: Q21State): Record<string, any> {
   return g;
 }
 
-// ── UPSCALE (SeedVR2) — 모델 계열 독립, 2511과 동일 노드 세트 ────────────────
-export function buildUpscaleGraph(state: Q21State): Record<string, any> {
-  if (!state.upscaleImage) throw new Error("No source image uploaded for upscale.");
-  if (state.upscaleMethod !== "seedvr2") return buildVosrUpscaleGraph(state, `${state.saveSubfolder || SUBFOLDER}/Q21_up`);
-  if (!state.upscaleDitModel || state.upscaleDitModel === "none") throw new Error("Select a SeedVR2 DiT model.");
-  if (!state.upscaleVaeModel || state.upscaleVaeModel === "none") throw new Error("Select a SeedVR2 VAE model.");
-
-  const ditOffload = state.upscaleOffloadDevice && state.upscaleOffloadDevice !== "none" ? state.upscaleOffloadDevice : "cpu";
-  const folder = state.saveSubfolder || SUBFOLDER;
-
-  return {
-    "UP:dit": { class_type: "SeedVR2LoadDiTModel", inputs: { model: state.upscaleDitModel, device: "cuda:0", blocks_to_swap: state.upscaleBlocksToSwap ?? 0, swap_io_components: false, offload_device: ditOffload, cache_model: ditOffload !== "none", attention_mode: state.upscaleAttentionMode || "sdpa" } },
-    "UP:vae": { class_type: "SeedVR2LoadVAEModel", inputs: { model: state.upscaleVaeModel, device: "cuda:0", encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: "false", offload_device: ditOffload, cache_model: false } },
-    "UP:load": { class_type: "LoadImage", inputs: { image: state.upscaleImage } },
-    "UP:run": { class_type: "SeedVR2VideoUpscaler", inputs: { image: ["UP:load", 0], dit: ["UP:dit", 0], vae: ["UP:vae", 0], seed: (state.seed ?? 42) % 4294967295, resolution: state.upscaleResolution ?? 2048, max_resolution: state.upscaleMaxResolution ?? 4096, batch_size: state.upscaleBatchSize ?? 1, uniform_batch_size: false, color_correction: state.upscaleColorCorrection || "lab", temporal_overlap: 0, prepend_frames: 0, input_noise_scale: state.upscaleInputNoiseScale ?? 0, latent_noise_scale: state.upscaleLatentNoiseScale ?? 0, offload_device: ditOffload, enable_debug: false } },
-    "UP:save": { class_type: "SaveImage", inputs: { images: ["UP:run", 0], filename_prefix: `${folder}/Q21_up` } },
-  };
-}
-
 // ── POSE (VNCCS PoseStudio LoRA) ────────────────────────────────────────────────
 // Phase 1: extract a SAM3D-Body render from the pose image. Queued and awaited BEFORE the main
 // generation — its result becomes <image1>. Mirrors the user-supplied reference workflow's own node
@@ -440,6 +420,5 @@ export function buildGraph(state: Q21State): Record<string, any> {
   if (state.mode === "i2i") return state.i2iSubMode === "ref2img" ? buildRefToImageGraph(state) : buildI2IGraph(state);
   if (state.mode === "edit") return buildEditGraph(state);
   if (state.mode === "inpaint") return state.paintSubMode === "outpaint" ? buildOutpaintGraph(state) : buildInpaintGraph(state);
-  if (state.mode === "upscale") return buildUpscaleGraph(state);
   return buildT2IGraph(state);
 }

@@ -11,7 +11,7 @@ export const LS_KEY = "z_image_one_tj_state_v1";
 
 // 원본 MODES 7종. Phase 1: t2i/i2i/upscale 완전 구현. 나머지 4개(Phase 2)는 좌측 패널이
 // "Coming soon" placeholder이며 모드 버튼 자체는 원본과 동일하게 이미 노출된다.
-export type ZImageMode = "t2i" | "i2i" | "inpaint" | "rebg" | "controlnet" | "face_redraw" | "upscale";
+export type ZImageMode = "t2i" | "i2i" | "inpaint" | "rebg" | "controlnet" | "face_redraw";
 
 export interface LoraEntry {
   name: string;
@@ -29,7 +29,6 @@ const ALL_TARGETS: { mode: ZImageMode; label: string; field: string }[] = [
   { mode: "rebg", label: "→ Redraw-BG", field: "rebgImage" },
   { mode: "controlnet", label: "→ ControlNet", field: "controlnetImage" },
   { mode: "face_redraw", label: "→ Face Redraw", field: "faceImage" },
-  { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
 ];
 export const SEND_TO: Record<ZImageMode, { mode: ZImageMode; label: string; field: string }[]> = {
   t2i: ALL_TARGETS.filter((t) => t.mode !== "t2i"),
@@ -38,11 +37,10 @@ export const SEND_TO: Record<ZImageMode, { mode: ZImageMode; label: string; fiel
   rebg: ALL_TARGETS.filter((t) => t.mode !== "rebg"),
   controlnet: ALL_TARGETS.filter((t) => t.mode !== "controlnet"),
   face_redraw: ALL_TARGETS.filter((t) => t.mode !== "face_redraw"),
-  upscale: ALL_TARGETS.filter((t) => t.mode !== "upscale"),
 };
 
 // 실제로 그래프를 만들 수 있는 모드 (Phase 1: t2i/i2i/upscale, Phase 2: 나머지 4개 추가).
-export const IMPLEMENTED_MODES: ZImageMode[] = ["t2i", "i2i", "inpaint", "rebg", "controlnet", "face_redraw", "upscale"];
+export const IMPLEMENTED_MODES: ZImageMode[] = ["t2i", "i2i", "inpaint", "rebg", "controlnet", "face_redraw"];
 
 export interface ZImageState {
   mode: ZImageMode;
@@ -177,7 +175,6 @@ export const MODES: { key: ZImageMode; label: string }[] = [
   { key: "rebg", label: "REDRAW-BG" },
   { key: "controlnet", label: "CONTROLNET" },
   { key: "face_redraw", label: "FACE REDRAW" },
-  { key: "upscale", label: "UPSCALE" },
 ];
 
 export function loadState(): Partial<ZImageState> {
@@ -199,7 +196,7 @@ export function snap8(v: number) {
 
 export function defaultState(saved: Partial<ZImageState> = {}): ZImageState {
   return {
-    mode: (saved.mode as ZImageMode) || "t2i",
+    mode: saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "t2i",   // upscaling moved to the UPSCALE tab
     model: saved.model || "",
     textEncoder: saved.textEncoder || "",
     vae: saved.vae || "",

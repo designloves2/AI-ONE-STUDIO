@@ -4,7 +4,6 @@
 // (Krea2는 "krea2") — Z-Image는 Lumina2 계열 베이스 모델이라 다르다.
 import type { ZImageState } from "./core";
 import { SUBFOLDER } from "./core";
-import { buildVosrUpscaleGraph } from "../../shared/vosrUpscale";
 
 function buildPromptText(state: ZImageState): string {
   const modePrompt = state.mode in state.promptsByMode ? state.promptsByMode[state.mode] : state.prompt || "";
@@ -98,68 +97,6 @@ export function buildI2IGraph(state: ZImageState): Record<string, any> {
   g["ZIT:sampler"] = ksampler(state, ["ZIT:vaeEnc", 0], state.i2iDenoise ?? 0.75);
   g["ZIT:vaeDecode"] = { class_type: "VAEDecode", inputs: { samples: ["ZIT:sampler", 0], vae: ["ZIT:vae", 0] } };
   g["ZIT:save"] = saveNode(["ZIT:vaeDecode", 0], state);
-  return g;
-}
-
-// ── Upscale (SeedVR2) — Krea2와 동일한 SeedVR2 노드 세트, subfolder만 다름 ──────
-export function buildUpscaleGraph(state: ZImageState): Record<string, any> {
-  if (!state.upscaleImage) throw new Error("Upload a source image.");
-  if (state.upscaleMethod !== "seedvr2") return buildVosrUpscaleGraph(state, state.saveSubfolder || "vosr");
-  if (!state.upscaleDitModel || state.upscaleDitModel === "none") throw new Error("Select a DiT model.");
-  if (!state.upscaleVaeModel || state.upscaleVaeModel === "none") throw new Error("Select a VAE model.");
-  const g: Record<string, any> = {};
-  const ditOffload = state.upscaleOffloadDevice && state.upscaleOffloadDevice !== "none" ? state.upscaleOffloadDevice : "cpu";
-
-  g["UP:dit"] = {
-    class_type: "SeedVR2LoadDiTModel",
-    inputs: {
-      model: state.upscaleDitModel,
-      device: "cuda:0",
-      blocks_to_swap: state.upscaleBlocksToSwap ?? 0,
-      swap_io_components: false,
-      offload_device: ditOffload,
-      cache_model: ditOffload !== "none",
-      attention_mode: state.upscaleAttentionMode || "sdpa",
-    },
-  };
-  g["UP:vae"] = {
-    class_type: "SeedVR2LoadVAEModel",
-    inputs: {
-      model: state.upscaleVaeModel,
-      device: "cuda:0",
-      encode_tiled: true,
-      encode_tile_size: 1024,
-      encode_tile_overlap: 128,
-      decode_tiled: true,
-      decode_tile_size: 1024,
-      decode_tile_overlap: 128,
-      tile_debug: "false",
-      offload_device: ditOffload,
-      cache_model: false,
-    },
-  };
-  g["UP:load"] = { class_type: "LoadImage", inputs: { image: state.upscaleImage } };
-  g["UP:run"] = {
-    class_type: "SeedVR2VideoUpscaler",
-    inputs: {
-      image: ["UP:load", 0],
-      dit: ["UP:dit", 0],
-      vae: ["UP:vae", 0],
-      seed: (state.seed ?? 42) % 4294967295,
-      resolution: state.upscaleResolution ?? 2048,
-      max_resolution: state.upscaleMaxResolution ?? 4096,
-      batch_size: state.upscaleBatchSize ?? 1,
-      uniform_batch_size: false,
-      color_correction: state.upscaleColorCorrection || "lab",
-      temporal_overlap: 0,
-      prepend_frames: 0,
-      input_noise_scale: state.upscaleInputNoiseScale ?? 0,
-      latent_noise_scale: state.upscaleLatentNoiseScale ?? 0,
-      offload_device: ditOffload,
-      enable_debug: false,
-    },
-  };
-  g["UP:save"] = saveNode(["UP:run", 0], state);
   return g;
 }
 
@@ -387,6 +324,5 @@ export function buildGraph(state: ZImageState): Record<string, any> {
   if (state.mode === "rebg") return buildReBGGraph(state);
   if (state.mode === "controlnet") return buildControlNetGraph(state);
   if (state.mode === "face_redraw") return buildFaceRedrawGraph(state);
-  if (state.mode === "upscale") return buildUpscaleGraph(state);
   return buildT2IGraph(state);
 }

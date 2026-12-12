@@ -24,8 +24,10 @@ import * as qeCore from "../tools/qwen2511/core";
 import * as qeApi from "../tools/qwen2511/api";
 import * as kleinCore from "../tools/klein/core";
 import * as kleinApi from "../tools/klein/api";
+import * as upCore from "../tools/upscale/core";
+import * as upApi from "../tools/upscale/api";
 
-export type ImageKey = "krea2" | "moss" | "zimage" | "anima" | "sdxl" | "qwen21" | "qwen2511" | "klein";
+export type ImageKey = "krea2" | "moss" | "zimage" | "anima" | "sdxl" | "qwen21" | "qwen2511" | "klein" | "upscale";
 export interface SendTarget { mode: string; label: string; field: string; sub?: string }
 
 const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = [
@@ -43,18 +45,22 @@ const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = 
   ] },
 ];
 const MODELS = GROUPS.flatMap((g) => g.models);
+// the UPSCALE tab: not a model, but a tab, a gallery and a Send to target
+const UP = { key: "upscale" as ImageKey, label: "Upscale" };
+const TABS = [...MODELS, UP];
 
 // Send to: the picture modes of each model that take an input image (mode, state field; sub = Inpaint/Outpaint switch)
 const T = (mode: string, label: string, field: string, sub?: string): SendTarget => ({ mode, label, field, sub });
 const SEND_TARGETS: Record<ImageKey, SendTarget[]> = {
-  krea2:    [T("i2i", "I2I", "i2iImage"), T("identity", "Identity", "identityImage"), T("upscale", "Upscale", "upscaleImage")],
+  krea2:    [T("i2i", "I2I", "i2iImage"), T("identity", "Identity", "identityImage")],
   moss:     [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage"), T("inpaint", "Inpaint", "inpaintImage")],
-  zimage:   [T("i2i", "I2I", "i2iImage"), T("inpaint", "Inpaint", "inpaintImage"), T("rebg", "RE-BG", "rebgImage"), T("controlnet", "ControlNet", "controlnetImage"), T("face_redraw", "Face Redraw", "faceImage"), T("upscale", "Upscale", "upscaleImage")],
-  anima:    [T("inpaint", "Inpainting", "inpaintImage"), T("anycontrol", "Any Control", "anyControlImage"), T("depthcontrol", "Depth Control", "depthControlImage"), T("upscale", "Upscale", "upscaleImage")],
-  sdxl:     [T("i2i", "I2I", "i2iImage"), T("inpaint", "Inpaint", "inpaintImage"), T("outpaint", "Outpaint", "outpaintImage"), T("upscale", "Upscale", "upscaleImage")],
-  qwen21:   [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "inpaintImage", "outpaint"), T("upscale", "Upscale", "upscaleImage"), T("pose", "Pose", "poseCharacterImage")],
-  qwen2511: [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "inpaintImage", "outpaint"), T("faceswap", "Face", "faceswapTarget"), T("angle", "Angle", "angleCameraImage"), T("upscale", "Upscale", "upscaleImage")],
-  klein:    [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "outpaintImage", "outpaint"), T("faceswap", "Faceswap", "faceswapTarget"), T("upscale", "Upscale", "upscaleImage")],
+  zimage:   [T("i2i", "I2I", "i2iImage"), T("inpaint", "Inpaint", "inpaintImage"), T("rebg", "RE-BG", "rebgImage"), T("controlnet", "ControlNet", "controlnetImage"), T("face_redraw", "Face Redraw", "faceImage")],
+  anima:    [T("inpaint", "Inpainting", "inpaintImage"), T("anycontrol", "Any Control", "anyControlImage"), T("depthcontrol", "Depth Control", "depthControlImage")],
+  sdxl:     [T("i2i", "I2I", "i2iImage"), T("inpaint", "Inpaint", "inpaintImage"), T("outpaint", "Outpaint", "outpaintImage"), T("upscale", "ESRGAN / Refiner", "upscaleImage")],
+  qwen21:   [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "inpaintImage", "outpaint"), T("pose", "Pose", "poseCharacterImage")],
+  qwen2511: [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "inpaintImage", "outpaint"), T("faceswap", "Face", "faceswapTarget"), T("angle", "Angle", "angleCameraImage")],
+  klein:    [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "outpaintImage", "outpaint"), T("faceswap", "Faceswap", "faceswapTarget")],
+  upscale:  [T("upscale", "Upscale", "upscaleImage")],
 };
 
 const SOURCES: Record<ImageKey, { core: any; api: any }> = {
@@ -62,6 +68,7 @@ const SOURCES: Record<ImageKey, { core: any; api: any }> = {
   zimage: { core: zimageCore, api: zimageApi }, anima: { core: animaCore, api: animaApi },
   sdxl: { core: sdxlCore, api: sdxlApi }, qwen21: { core: q21Core, api: q21Api },
   qwen2511: { core: qeCore, api: qeApi }, klein: { core: kleinCore, api: kleinApi },
+  upscale: { core: upCore, api: upApi },
 };
 
 // ── the screens ─────────────────────────────────────────────────────────────
@@ -134,6 +141,7 @@ function sendControls(current: ImageKey, getIm: () => Picture, after: (() => voi
     modelSel.append(og);
   }
   const fill = () => { funcSel.replaceChildren(...SEND_TARGETS[modelSel.value as ImageKey].map((t, i) => new Option(t.label, String(i)))); };
+  modelSel.append(new Option(UP.label, UP.key));
   modelSel.value = current === "krea2" ? "moss" : "krea2"; fill();
   modelSel.onchange = fill;
   const go = mk("button", `padding:7px 14px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ${BRAND};background:${BRAND};color:#fff;`, "Send") as HTMLButtonElement;
@@ -220,7 +228,7 @@ export function openGallery(key: ImageKey) {
     b.type = "button"; b.dataset.k = k; b.onclick = run; galBar!.append(b);
   };
   tab("all", "All", () => void showAll());
-  for (const m of MODELS) tab(m.key, m.label, () => void showGal(m.key));
+  for (const m of TABS) tab(m.key, m.label, () => void showGal(m.key));
   const x = mk("button", btnCss + "margin-left:auto;position:sticky;right:0;background:#7a1f1f;color:#fff;", "✕") as HTMLButtonElement;
   x.type = "button"; x.onclick = closeGallery; galBar.append(x);
   document.body.append(galBar);
@@ -241,7 +249,7 @@ async function showAll() {
   allOv = ov;
   const head = mk("div", `display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid ${C.border};`);
   const filt = mk("select", `padding:5px 8px;border-radius:6px;font-size:12px;border:1px solid ${C.border};background:${C.bg2};color:${C.text};`) as HTMLSelectElement;
-  filt.append(new Option("All models", "all"), ...MODELS.map((m) => new Option(m.label, m.key)));
+  filt.append(new Option("All models", "all"), ...TABS.map((m) => new Option(m.label, m.key)));
   const info = mk("span", `font-size:12px;color:${C.muted};flex:1;`, "Loading…");
   const reveal = mk("button", btnCss, "👁 Show") as HTMLButtonElement;
   reveal.type = "button";
@@ -252,7 +260,7 @@ async function showAll() {
 
   type Item = { filename: string; subfolder: string; mtime: number; k: ImageKey };
   let items: Item[] = [], shown = 0;
-  const label = (k: ImageKey) => MODELS.find((m) => m.key === k)!.label;
+  const label = (k: ImageKey) => TABS.find((m) => m.key === k)!.label;
   const render = (more: boolean) => {
     if (!more) { grid.replaceChildren(); shown = 0; }
     const list = items.filter((x) => filt.value === "all" || x.k === filt.value);
@@ -286,7 +294,7 @@ async function showAll() {
       Array.from(gal.querySelectorAll("button")).find((b) => b.textContent === "Load more" && b.style.display !== "none")?.click();
     }
   };
-  const lists = await Promise.all(MODELS.map(async (m) => {
+  const lists = await Promise.all(TABS.map(async (m) => {
     const { core, api } = SOURCES[m.key];
     try {
       const subfolder = core.defaultState(core.loadState()).saveSubfolder || core.SUBFOLDER;

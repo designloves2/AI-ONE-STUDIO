@@ -3,7 +3,6 @@
 // (노드 id 문자열, 클래스명, 입력 필드명까지 원본과 동일하게 유지)
 import type { Krea2State, LoraEntry } from "./core";
 import { SUBFOLDER, safeDepthCkpt, buildPromptText, controlOutputSize, controlLoraForType } from "./core";
-import { buildVosrUpscaleGraph } from "../../shared/vosrUpscale";
 
 type Graph = Record<string, any>;
 type Link = [string, number];
@@ -255,49 +254,10 @@ export function buildIdentityGraph(state: Krea2State): Graph {
   return g;
 }
 
-// ── Upscale — SeedVR2 ──────────────────────────────────────────────────────
-export function buildUpscaleGraph(state: Krea2State): Graph {
-  if (!state.upscaleImage) throw new Error("No source image uploaded for upscale.");
-  if (state.upscaleMethod !== "seedvr2") return buildVosrUpscaleGraph(state, `${state.saveSubfolder || SUBFOLDER}/K2_up`);
-  if (!state.upscaleDitModel || state.upscaleDitModel === "none") throw new Error("Select a SeedVR2 DiT model in the UPSCALE panel.");
-  if (!state.upscaleVaeModel || state.upscaleVaeModel === "none") throw new Error("Select a SeedVR2 VAE model in the UPSCALE panel.");
-
-  const ditOffload = state.upscaleOffloadDevice && state.upscaleOffloadDevice !== "none" ? state.upscaleOffloadDevice : "cpu";
-  const folder = state.saveSubfolder || SUBFOLDER;
-
-  return {
-    "UP:dit": { class_type: "SeedVR2LoadDiTModel", inputs: { model: state.upscaleDitModel, device: "cuda:0", blocks_to_swap: state.upscaleBlocksToSwap ?? 0, swap_io_components: false, offload_device: ditOffload, cache_model: ditOffload !== "none", attention_mode: state.upscaleAttentionMode || "sdpa" } },
-    "UP:vae": { class_type: "SeedVR2LoadVAEModel", inputs: { model: state.upscaleVaeModel, device: "cuda:0", encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: "false", offload_device: ditOffload, cache_model: false } },
-    "UP:load": { class_type: "LoadImage", inputs: { image: state.upscaleImage } },
-    "UP:run": {
-      class_type: "SeedVR2VideoUpscaler",
-      inputs: {
-        image: ["UP:load", 0],
-        dit: ["UP:dit", 0],
-        vae: ["UP:vae", 0],
-        seed: (state.seed ?? 42) % 4294967295,
-        resolution: state.upscaleResolution ?? 2048,
-        max_resolution: state.upscaleMaxResolution ?? 4096,
-        batch_size: state.upscaleBatchSize ?? 1,
-        uniform_batch_size: false,
-        color_correction: state.upscaleColorCorrection || "lab",
-        temporal_overlap: 0,
-        prepend_frames: 0,
-        input_noise_scale: state.upscaleInputNoiseScale ?? 0,
-        latent_noise_scale: state.upscaleLatentNoiseScale ?? 0,
-        offload_device: ditOffload,
-        enable_debug: false,
-      },
-    },
-    "UP:save": { class_type: "SaveImage", inputs: { images: ["UP:run", 0], filename_prefix: `${folder}/K2_up` } },
-  };
-}
-
 export function buildGraph(state: Krea2State): Graph {
   switch (state.mode) {
     case "i2i": return buildI2IGraph(state);
     case "identity": return buildIdentityGraph(state);
-    case "upscale": return buildUpscaleGraph(state);
     default: return buildT2IGraph(state);
   }
 }

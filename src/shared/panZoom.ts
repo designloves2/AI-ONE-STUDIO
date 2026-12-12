@@ -7,8 +7,11 @@
 
 type Targets = HTMLElement[] | (() => Iterable<HTMLElement>);
 
-export function attachPanZoom(host: HTMLElement, targets: Targets, { max = 8, enabled = null }: { max?: number; enabled?: (() => boolean) | null } = {}) {
-  let z = 1, px = 0, py = 0;
+/** keeps the zoom / pan (and the compare bar) so that a rebuilt viewer opens at the same spot */
+export interface ZoomView { z?: number; px?: number; py?: number; split?: number }
+
+export function attachPanZoom(host: HTMLElement, targets: Targets, { max = 8, enabled = null, view = null }: { max?: number; enabled?: (() => boolean) | null; view?: ZoomView | null } = {}) {
+  let z = view?.z || 1, px = view?.px || 0, py = view?.py || 0;
   let drag: { x: number; y: number; px: number; py: number } | null = null;
   const on = () => !enabled || enabled();
   const list = (): HTMLElement[] => (typeof targets === "function" ? [...targets()] : targets);
@@ -21,6 +24,7 @@ export function attachPanZoom(host: HTMLElement, targets: Targets, { max = 8, en
     px = Math.max(-lx, Math.min(lx, px)); py = Math.max(-ly, Math.min(ly, py));
   }
   function apply() {
+    if (view) Object.assign(view, { z, px, py });
     for (const t of list()) {
       (t as HTMLImageElement).draggable = false;
       t.style.transformOrigin = "center center";
@@ -108,7 +112,7 @@ export function attachPanZoom(host: HTMLElement, targets: Targets, { max = 8, en
 }
 
 /** Before / after view: both pictures zoom and pan together, the compare bar stays where it is. */
-export function createCompareView(originalURL: string, resultURL: string, accent = "#7612DA"): HTMLElement {
+export function createCompareView(originalURL: string, resultURL: string, accent = "#7612DA", view: ZoomView | null = null): HTMLElement {
   const container = document.createElement("div");
   Object.assign(container.style, { position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: "8px" });
 
@@ -130,10 +134,11 @@ export function createCompareView(originalURL: string, resultURL: string, accent
 
   function update(p: number) {
     p = Math.max(0, Math.min(100, p));
+    if (view) view.split = p;
     origLayer.style.clipPath = `inset(0 ${100 - p}% 0 0)`;
     divider.style.left = `${p}%`;
   }
-  update(0);
+  update(view?.split ?? 0);
   divider.addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
     divider.setPointerCapture(e.pointerId);
@@ -143,6 +148,6 @@ export function createCompareView(originalURL: string, resultURL: string, accent
   });
 
   container.append(resultImg, origLayer, divider);
-  attachPanZoom(container, [resultImg, origImg]);
+  attachPanZoom(container, [resultImg, origImg], { view });
   return container;
 }

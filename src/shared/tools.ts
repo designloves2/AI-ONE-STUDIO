@@ -6,6 +6,7 @@ export type ToolId =
   | "qwen2511"
   | "sdxl"
   | "anima"
+  | "upscale"
   | "moss"
   | "minimax_h3"
   | "ltx25"
@@ -14,7 +15,7 @@ export type ToolId =
 
 export type MediaKind = "image" | "video";
 
-export type ToolGroup = "video" | "image" | "image_edit" | "beta";
+export type ToolGroup = "video" | "image" | "image_edit" | "beta" | "upscale";
 
 export interface ToolMeta {
   id: ToolId;
@@ -38,15 +39,17 @@ export const TOOLS: ToolMeta[] = [
   { id: "qwen2511", label: "Qwen Image 2511", hash: "#qwen2511", kind: "image", group: "image_edit" },
   { id: "sdxl", label: "SDXL", hash: "#sdxl", kind: "image", group: "beta" },
   { id: "anima", label: "Anima", hash: "#anima", kind: "image", group: "beta" },
+  { id: "upscale", label: "UPSCALE", hash: "#upscale", kind: "image", group: "upscale" },
 ];
 
-export const GROUP_ORDER: ToolGroup[] = ["video", "image", "image_edit", "beta"];
+export const GROUP_ORDER: ToolGroup[] = ["video", "image", "image_edit", "beta", "upscale"];
 
 export const GROUP_LABELS: Record<ToolGroup, string> = {
   video: "Media Generator",
   image: "Image Generator",
   image_edit: "Image Edit Generator",
   beta: "Beta",
+  upscale: "Upscale",
 };
 
 export function toolFromHash(hash: string): ToolMeta | undefined {

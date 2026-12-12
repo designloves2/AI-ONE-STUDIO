@@ -32,7 +32,7 @@
 - `src/identity.ts` — 공통 색/브랜드(`BRAND`, `C`).
 - `src/tools/<tool>/` — 도구별 폴더: `core.ts`(상태·기본값·헬퍼), `view.ts`(화면), `api.ts`/`comfyClient.ts`(서버 호출),
   `graphBuilder.ts`(ComfyUI 그래프), `settings.ts`, `galleryOverlay.ts` 등. 도구: `minimax_h3`(기준 모델), `ltx25`, `music`,
-  `krea2`, `zimage`, `klein`, `qwen21`, `qwen2511`, `sdxl`, `anima`, `moss`, `itda`.
+  `krea2`, `zimage`, `klein`, `qwen21`, `qwen2511`, `sdxl`, `anima`, `moss`, `upscale`, `itda`.
 - `src/shared/` — 도구 공용 모듈: `promptEditPopup.ts`(이미지 도구 Prompt Edit), `bilingual*.ts`·`translateConfig.ts`·`koSetting.ts`
   (한/영 토글과 번역), `llmSettings*.ts`·`llmBackendPanel.ts`(LLM 설정), `settingsTabs.ts`, `galleryLayout.ts`(Grid/Masonry),
   `leftResize.ts`, `livePreview.ts`, `comfyBase.ts`(서버 주소) 등.
@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.48.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.49.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-12 v0.49.0 (행 168, 노드 v1.92.0): 통합 UPSCALE 탭(`src/tools/upscale/`, `#upscale`, 출력 `one_upscale`, `/upscale_one`). 이미지 6종의 UPSCALE 모드 제거, SDXL은 ESRGAN/Refiner만. 갤러리는 krea2 `createGalleryOverlay(..., opts)` 재사용. 실서버 화면 확인(실행 없이). 미검증: 실제 업스케일, 설치 배치, 설치 앱, RunningHub. 노드 `gallery_tools`에 upscale 미등록(폴더/Tools 400) — 스튜디오에 보고함.
 - 2026-12-11 v0.48.0 (행 167, 노드 v1.91.0): 프롬프트 히스토리에 모델 탭 + All(`shared/promptHistory.ts` `SOURCES`). 새 이미지 도구를 만들면 SOURCES에 추가. 미검증: 폰, 설치 앱.
 - 2026-12-11 v0.47.0 (행 166, 노드 v1.90.0): H3 Image Prompt Edit — "✨ Prompt Enhance Write" 한 버튼 + "이미지 보고 쓰기" 체크, 비전 모델 같이/따로(`vision_same_as_prompt`, 따로면 이미지→글→프롬프트 2단계). LLM 요청을 가로챈 화면 확인만. 미검증: 실제 LLM, 폰, 설치 앱.
 - 2026-12-11 v0.46.1 (행 165, 노드 v1.89.8): 이미지 도구는 한 번에 한 모델만 생성(`src/shared/genLock.ts`). 새 이미지 도구의 Generate에는 `runGen` + `mountGenLock`. POST를 막은 화면 확인만. 미검증: 실제 렌더, Folder Sequence 실행, 설치 앱.

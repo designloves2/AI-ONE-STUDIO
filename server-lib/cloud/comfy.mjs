@@ -21,6 +21,7 @@ const TOOLS = {
   sdxl_one: ['sdxl', 'sdxl_one', 'one_sdxl'], qwen2511_one: ['qwen2511', 'qwen2511', 'one_qwen2511'], qwenimage21_one: ['qwen21', 'qwen21', 'one_qwen21'],
   anima_one: ['anima', 'anima', 'one_anima'], moss_one: ['moss', 'moss', 'one_moss'],
   minimax_h3_one: ['h3', 'minimax_h3', 'one_minimax_h3'],
+  upscale_one: ['upscale', 'upscale', 'one_upscale'],
 };
 
 const SAMPLERS = ['euler', 'euler_ancestral', 'heun', 'dpm_2', 'dpmpp_2m', 'dpmpp_2m_sde', 'dpmpp_3m_sde', 'er_sde', 'res_multistep', 'uni_pc', 'jkass_quality'];

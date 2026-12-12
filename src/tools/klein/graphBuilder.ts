@@ -6,7 +6,6 @@
 import { comfyApi } from "./comfyClient";
 import type { KleinState, LoraEntry } from "./core";
 import { SUBFOLDER, getUseKV } from "./core";
-import { buildVosrUpscaleGraph } from "../../shared/vosrUpscale";
 
 function resolveModels(state: KleinState) {
   return {
@@ -345,76 +344,10 @@ export async function buildFaceswapGraph(state: KleinState): Promise<Record<stri
   return prompt;
 }
 
-// ── SeedVR2 Upscale — Krea2/Z-Image와 동일한 노드 세트 ──────────────────
-export function buildUpscaleGraph(state: KleinState): Record<string, any> {
-  if (!state.upscaleImage) throw new Error("Upload a source image.");
-  if (state.upscaleMethod !== "seedvr2") return buildVosrUpscaleGraph(state, state.saveSubfolder || "vosr");
-  if (!state.upscaleDitModel || state.upscaleDitModel === "none") throw new Error("Select a DiT model.");
-  if (!state.upscaleVaeModel || state.upscaleVaeModel === "none") throw new Error("Select a VAE model.");
-  const g: Record<string, any> = {};
-  const ditOffload = state.upscaleOffloadDevice && state.upscaleOffloadDevice !== "none" ? state.upscaleOffloadDevice : "cpu";
-
-  g["UP:dit"] = {
-    class_type: "SeedVR2LoadDiTModel",
-    inputs: {
-      model: state.upscaleDitModel,
-      device: "cuda:0",
-      blocks_to_swap: state.upscaleBlocksToSwap ?? 0,
-      swap_io_components: false,
-      offload_device: ditOffload,
-      cache_model: ditOffload !== "none",
-      attention_mode: state.upscaleAttentionMode || "sdpa",
-    },
-  };
-  g["UP:vae"] = {
-    class_type: "SeedVR2LoadVAEModel",
-    inputs: {
-      model: state.upscaleVaeModel,
-      device: "cuda:0",
-      encode_tiled: true,
-      encode_tile_size: 1024,
-      encode_tile_overlap: 128,
-      decode_tiled: true,
-      decode_tile_size: 1024,
-      decode_tile_overlap: 128,
-      tile_debug: "false",
-      offload_device: ditOffload,
-      cache_model: false,
-    },
-  };
-  g["UP:load"] = { class_type: "LoadImage", inputs: { image: state.upscaleImage } };
-  g["UP:run"] = {
-    class_type: "SeedVR2VideoUpscaler",
-    inputs: {
-      image: ["UP:load", 0],
-      dit: ["UP:dit", 0],
-      vae: ["UP:vae", 0],
-      seed: (state.seed ?? 42) % 4294967295,
-      resolution: state.upscaleResolution ?? 2048,
-      max_resolution: state.upscaleMaxResolution ?? 4096,
-      batch_size: state.upscaleBatchSize ?? 1,
-      uniform_batch_size: false,
-      color_correction: state.upscaleColorCorrection || "lab",
-      temporal_overlap: 0,
-      prepend_frames: 0,
-      input_noise_scale: state.upscaleInputNoiseScale ?? 0,
-      latent_noise_scale: state.upscaleLatentNoiseScale ?? 0,
-      offload_device: ditOffload,
-      enable_debug: false,
-    },
-  };
-  g["UP:save"] =
-    state.outputMode === "preview"
-      ? { class_type: "PreviewImage", inputs: { images: ["UP:run", 0] } }
-      : { class_type: "SaveImage", inputs: { images: ["UP:run", 0], filename_prefix: `${state.saveSubfolder || SUBFOLDER}/FK` } };
-  return g;
-}
-
 export async function buildGraph(state: KleinState): Promise<Record<string, any>> {
   if (state.mode === "i2i") return buildI2IGraph(state);
   if (state.mode === "edit") return buildEditGraph(state);
   if (state.mode === "inpaint") return state.paintSubMode === "outpaint" ? buildOutpaintGraph(state) : buildInpaintGraph(state);
   if (state.mode === "faceswap") return buildFaceswapGraph(state);
-  if (state.mode === "upscale") return buildUpscaleGraph(state);
   return buildT2IGraph(state);
 }

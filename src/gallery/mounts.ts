@@ -34,6 +34,8 @@ import { createSettingsOverlay as q21Settings } from "../tools/qwen21/settings";
 import * as sdxlCore from "../tools/sdxl/core";
 import { createGalleryOverlay as sdxlGallery } from "../tools/sdxl/galleryOverlay";
 import { createSettingsOverlay as sdxlSettings } from "../tools/sdxl/settings";
+import * as upCore from "../tools/upscale/core";
+import * as upApi from "../tools/upscale/api";
 import * as h3Core from "../tools/minimax_h3/core";
 import { createGalleryOverlay as h3Gallery } from "../tools/minimax_h3/galleryOverlay";
 import { createSettingsOverlay as h3Settings } from "../tools/minimax_h3/settings";
@@ -206,6 +208,12 @@ export function createGalleryMount(id: ToolId): GalleryMount {
       return imageMount(q21Core as any, "#qwen21", q21Gallery as any, q21Settings as any);
     case "sdxl":
       return imageMount(sdxlCore as any, "#sdxl", sdxlGallery as any, sdxlSettings as any);
+    case "upscale":
+      return imageMount(
+        upCore as any, "#upscale",
+        (s, onReuse) => krea2Gallery(s, onReuse, { id: "upscale", label: "Upscale", folder: upCore.SUBFOLDER, api: upApi, info: upCore.metaLine }),
+        () => ({ el: document.createElement("div"), show() {}, hide() {} }),
+      );
     case "minimax_h3":
       return h3Mount();
     case "music":

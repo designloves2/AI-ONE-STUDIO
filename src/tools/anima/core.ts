@@ -9,14 +9,13 @@ export const API = "/anima_one";
 export const LORA_UI_CAP = 3;
 export const LS_KEY = "anima_one_state_v1";
 
-export type AnimaMode = "t2i" | "inpaint" | "anycontrol" | "depthcontrol" | "upscale";
+export type AnimaMode = "t2i" | "inpaint" | "anycontrol" | "depthcontrol";
 
 export const MODES: { key: AnimaMode; label: string }[] = [
   { key: "t2i", label: "T2I" },
   { key: "inpaint", label: "INPAINTING" },
   { key: "anycontrol", label: "ANY CONTROL" },
   { key: "depthcontrol", label: "DEPTH CONTROL" },
-  { key: "upscale", label: "UPSCALE" },
 ];
 
 // T2I는 자기 자신에게 이미지 입력이 없으므로 Send-to 대상에서 제외.
@@ -25,27 +24,18 @@ export const SEND_TO: Record<AnimaMode, { mode: AnimaMode; label: string; field:
     { mode: "inpaint", label: "→ Inpainting", field: "inpaintImage" },
     { mode: "anycontrol", label: "→ Any Control", field: "anyControlImage" },
     { mode: "depthcontrol", label: "→ Depth Control", field: "depthControlImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   inpaint: [
     { mode: "anycontrol", label: "→ Any Control", field: "anyControlImage" },
     { mode: "depthcontrol", label: "→ Depth Control", field: "depthControlImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   anycontrol: [
     { mode: "inpaint", label: "→ Inpainting", field: "inpaintImage" },
     { mode: "depthcontrol", label: "→ Depth Control", field: "depthControlImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
   ],
   depthcontrol: [
     { mode: "inpaint", label: "→ Inpainting", field: "inpaintImage" },
     { mode: "anycontrol", label: "→ Any Control", field: "anyControlImage" },
-    { mode: "upscale", label: "→ Upscale", field: "upscaleImage" },
-  ],
-  upscale: [
-    { mode: "inpaint", label: "→ Inpainting", field: "inpaintImage" },
-    { mode: "anycontrol", label: "→ Any Control", field: "anyControlImage" },
-    { mode: "depthcontrol", label: "→ Depth Control", field: "depthControlImage" },
   ],
 };
 
@@ -65,7 +55,7 @@ export { SAMPLERS, SCHEDULERS } from "../../shared/samplerLists";
 import { vosrState } from "../../shared/vosrUpscale";
 
 // LLLite 컨트롤 패치 파일명 — 공식 Anima 템플릿 기준.
-export const LLLITE_PATCH: Record<Exclude<AnimaMode, "t2i" | "upscale">, string> = {
+export const LLLITE_PATCH: Record<Exclude<AnimaMode, "t2i">, string> = {
   inpaint: "anima-lllite-inpainting-v2.safetensors",
   anycontrol: "anima-lllite-any-test-like-v2.safetensors",
   depthcontrol: "anima-lllite-depth-1.safetensors",
@@ -180,7 +170,7 @@ export function saveState(s: AnimaState) {
 
 export function defaultState(saved: Partial<AnimaState> = {}): AnimaState {
   return {
-    mode: (saved.mode as AnimaMode) || "t2i",
+    mode: saved.mode && (saved.mode as string) !== "upscale" ? (saved.mode as any) : "t2i",   // upscaling moved to the UPSCALE tab
 
     model: saved.model || "",
     previewModel: saved.previewModel || "",

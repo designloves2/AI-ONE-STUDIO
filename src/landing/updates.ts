@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.49.1", date: "2026-12-13", title: "RunningHub mode: Kandinsky upscales run on this computer" },
   { version: "0.49.0", date: "2026-12-12", title: "New UPSCALE tab: Kandinsky, VOSR and SeedVR2 in one place" },
   { version: "0.48.0", date: "2026-12-11", title: "Prompt History now shows every model's prompts" },
   { version: "0.47.0", date: "2026-12-11", title: "H3 image prompts can be written from your pictures with one button" },

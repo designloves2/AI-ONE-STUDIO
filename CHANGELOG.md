@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.49.1] — 2026-12-13
+
+### Fixed
+- With the RunningHub backend, a Kandinsky upscale now runs on the local ComfyUI instead of being sent to RunningHub (PORT_LEDGER 169).
+
 ## [0.49.0] — 2026-12-12
 
 ### Added

@@ -29,6 +29,9 @@ import * as qwenCore from "../tools/qwen2511/core";
 import { createGalleryOverlay as qwenGallery } from "../tools/qwen2511/galleryOverlay";
 import { createSettingsOverlay as qwenSettings } from "../tools/qwen2511/settings";
 import * as q21Core from "../tools/qwen21/core";
+import * as igCore from "../tools/ideogram46/core";
+import * as igApi from "../tools/ideogram46/api";
+import { createSettingsOverlay as igSettings } from "../tools/ideogram46/settings";
 import { createGalleryOverlay as q21Gallery } from "../tools/qwen21/galleryOverlay";
 import { createSettingsOverlay as q21Settings } from "../tools/qwen21/settings";
 import * as sdxlCore from "../tools/sdxl/core";
@@ -206,6 +209,11 @@ export function createGalleryMount(id: ToolId): GalleryMount {
       return imageMount(qwenCore as any, "#qwen2511", qwenGallery as any, qwenSettings as any);
     case "qwen21":
       return imageMount(q21Core as any, "#qwen21", q21Gallery as any, q21Settings as any);
+    case "ideogram46":
+      return imageMount(
+        igCore as any, "#ideogram46",
+        (s, onReuse) => krea2Gallery(s, onReuse, { id: "ideogram46", label: "Ideogram 4.6", folder: igCore.SUBFOLDER, api: igApi as any }),
+        igSettings as any);
     case "sdxl":
       return imageMount(sdxlCore as any, "#sdxl", sdxlGallery as any, sdxlSettings as any);
     case "upscale":

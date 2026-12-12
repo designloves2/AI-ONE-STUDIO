@@ -5,7 +5,7 @@ import { viewInterval } from "./viewScope";
 
 const LABELS = {
   krea2: "Krea 2", moss: "Moss", zimage: "Z-Image", anima: "Anima", sdxl: "SDXL",
-  qwen21: "Qwen 2.1", qwen2511: "Qwen 2511", klein: "Flux 2 Klein",
+  qwen21: "Qwen 2.1", ideogram46: "Ideogram 4.6", qwen2511: "Qwen 2511", klein: "Flux 2 Klein",
 };
 export type GenKey = keyof typeof LABELS;
 

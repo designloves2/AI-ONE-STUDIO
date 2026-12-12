@@ -31,7 +31,7 @@ function btn(text: string, onClick: () => void, variant?: "primary" | "danger") 
 }
 
 // opts: the same gallery for another folder / server prefix (the UPSCALE gallery)
-export interface GalleryOpts { id: "upscale"; label: string; folder: string; api: Pick<typeof krea2Api, "getGallery" | "updateImageMeta" | "deleteImage" | "openImageFolder" | "loadMeta" | "copyOutputToInput" | "outputViewUrl">; info?: (meta: any) => string }
+export interface GalleryOpts { id: string; label: string; folder: string; api: Pick<typeof krea2Api, "getGallery" | "updateImageMeta" | "deleteImage" | "openImageFolder" | "loadMeta" | "copyOutputToInput" | "outputViewUrl">; info?: (meta: any) => string }
 
 export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: (meta: any) => void, opts?: GalleryOpts) {
   const { getGallery, updateImageMeta, deleteImage, openImageFolder, loadMeta, copyOutputToInput, outputViewUrl } = opts?.api || krea2Api;
@@ -209,7 +209,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     const downloadB = btn("⬇ Image Download", async () => { if (!(await downloadImage(url, img.filename))) { downloadB.textContent = "Download failed"; setTimeout(() => (downloadB.textContent = "⬇ Image Download"), 2000); } });
     [closeB, reuseB, copyB, downloadB, folderB, deleteB].forEach((b) => actionRow.appendChild(b));
 
-    const sendRow = viewerSendRow(TOOL_ID, () => ({ filename: img.filename, subfolder: img.subfolder || "" }), () => closeViewer());
+    const sendRow = viewerSendRow(TOOL_ID as any, () => ({ filename: img.filename, subfolder: img.subfolder || "" }), () => closeViewer());
 
     ov2.append(prevBtn, nextBtn, bigBox, counter, promptTxt, actionRow, sendRow);
     if (opts?.info) {

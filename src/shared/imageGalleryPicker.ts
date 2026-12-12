@@ -34,6 +34,7 @@ export const IMAGE_GALLERY_TOOLS: GalleryToolDef[] = [
   { id: "klein", label: "Flux2 Klein", api: "/flux_klein", subfolder: "one_flux2-klein", nodeKey: "klein" },
   { id: "qwen2511", label: "Qwen Image 2511", api: "/qwen2511_one", subfolder: "one_qwen2511", nodeKey: "qwen2511" },
   { id: "qwen21", label: "Qwen Image 2.1", api: "/qwenimage21_one", subfolder: "one_qwen21", nodeKey: "qwen21" },
+  { id: "ideogram46", label: "Ideogram 4.6", api: "/ideogram46_one", subfolder: "one_ideogram46", nodeKey: "ideogram46" },
   { id: "sdxl", label: "SDXL", api: "/sdxl_one", subfolder: "one_sdxl", nodeKey: "sdxl_one" },
   { id: "anima", label: "Anima", api: "/anima_one", subfolder: "one_anima", nodeKey: "anima" },
   { id: "moss", label: "Moss Image", api: "/moss_one", subfolder: "one_moss", nodeKey: "moss" },

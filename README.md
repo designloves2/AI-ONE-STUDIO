@@ -593,3 +593,7 @@ This is **not** an open-source license.
 To request permission, contact the repository owner
 ([designloves2](https://github.com/designloves2)) directly. See the [LICENSE](LICENSE) file
 for the full text. The software is provided **"as is", without warranty of any kind**.
+
+## Ideogram 4.6
+
+The Ideogram 4.6 screen runs the Ideogram 4.6 dev model on your ComfyUI. The model weights are under the **Ideogram 4.6 Non-Commercial** license (credit: Ideogram AI) and are not part of this repository.

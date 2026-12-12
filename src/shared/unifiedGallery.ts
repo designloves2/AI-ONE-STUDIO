@@ -20,6 +20,8 @@ import * as sdxlCore from "../tools/sdxl/core";
 import * as sdxlApi from "../tools/sdxl/api";
 import * as q21Core from "../tools/qwen21/core";
 import * as q21Api from "../tools/qwen21/api";
+import * as igCore from "../tools/ideogram46/core";
+import * as igApi from "../tools/ideogram46/api";
 import * as qeCore from "../tools/qwen2511/core";
 import * as qeApi from "../tools/qwen2511/api";
 import * as kleinCore from "../tools/klein/core";
@@ -27,7 +29,7 @@ import * as kleinApi from "../tools/klein/api";
 import * as upCore from "../tools/upscale/core";
 import * as upApi from "../tools/upscale/api";
 
-export type ImageKey = "krea2" | "moss" | "zimage" | "anima" | "sdxl" | "qwen21" | "qwen2511" | "klein" | "upscale";
+export type ImageKey = "krea2" | "moss" | "zimage" | "anima" | "sdxl" | "qwen21" | "ideogram46" | "qwen2511" | "klein" | "upscale";
 export interface SendTarget { mode: string; label: string; field: string; sub?: string }
 
 const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = [
@@ -40,6 +42,7 @@ const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = 
   ] },
   { title: "Image Editing", models: [
     { key: "qwen21", label: "Qwen 2.1" },
+    { key: "ideogram46", label: "Ideogram 4.6" },
     { key: "qwen2511", label: "Qwen 2511" },
     { key: "klein", label: "Flux 2 Klein" },
   ] },
@@ -58,6 +61,7 @@ const SEND_TARGETS: Record<ImageKey, SendTarget[]> = {
   anima:    [T("inpaint", "Inpainting", "inpaintImage"), T("anycontrol", "Any Control", "anyControlImage"), T("depthcontrol", "Depth Control", "depthControlImage")],
   sdxl:     [T("i2i", "I2I", "i2iImage"), T("inpaint", "Inpaint", "inpaintImage"), T("outpaint", "Outpaint", "outpaintImage"), T("upscale", "ESRGAN / Refiner", "upscaleImage")],
   qwen21:   [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "inpaintImage", "outpaint"), T("pose", "Pose", "poseCharacterImage")],
+  ideogram46: [T("edit", "Edit", "editImage")],
   qwen2511: [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "inpaintImage", "outpaint"), T("faceswap", "Face", "faceswapTarget"), T("angle", "Angle", "angleCameraImage")],
   klein:    [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage1"), T("inpaint", "Inpaint", "inpaintImage", "inpaint"), T("inpaint", "Outpaint", "outpaintImage", "outpaint"), T("faceswap", "Faceswap", "faceswapTarget")],
   upscale:  [T("upscale", "Upscale", "upscaleImage")],
@@ -67,6 +71,7 @@ const SOURCES: Record<ImageKey, { core: any; api: any }> = {
   krea2: { core: krea2Core, api: krea2Api }, moss: { core: mossCore, api: mossApi },
   zimage: { core: zimageCore, api: zimageApi }, anima: { core: animaCore, api: animaApi },
   sdxl: { core: sdxlCore, api: sdxlApi }, qwen21: { core: q21Core, api: q21Api },
+  ideogram46: { core: igCore, api: igApi },
   qwen2511: { core: qeCore, api: qeApi }, klein: { core: kleinCore, api: kleinApi },
   upscale: { core: upCore, api: upApi },
 };

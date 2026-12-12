@@ -40,6 +40,8 @@ This repository is **not open source**. See [LICENSE](LICENSE) for the full text
 
 - **Kandinsky ImageSR 2.0** (MIT, 이 저장소에 포함하지 않음): https://github.com/kandinskylab/kandinsky-image-sr · 모델: https://huggingface.co/kandinskylab (각 모델 카드 참고). UPSCALE 탭이 설치된 노드를 호출하며, 설치 배치는 TJ_NODE_STUDIO_ONE의 `tools/setup_kandinsky.py`를 실행합니다.
 
+- **Ideogram 4.6** (모델 가중치, 이 저장소에 포함하지 않음): **Ideogram 4.6 Non-Commercial** 라이선스 — 비상업 용도만. https://huggingface.co/ideogram-ai
+
 ## 문의 / Contact
 
 사용·복사·재배포 허가가 필요하면 저장소 소유자

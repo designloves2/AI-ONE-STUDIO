@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.50.0] — 2026-12-13
+
+### Added
+- Ideogram 4.6 (node v1.94.0, PORT_LEDGER 170): T2I with a box Layout editor, EDIT with turbo LoRA and Snapback, the model's own Magic Prompt (Prompt Enhance / Auto Prompt), Korean read view, its own gallery (`output/one_ideogram46`), Send to and picker tab. Model weights: Ideogram 4.6 Non-Commercial.
+
 ## [0.49.1] — 2026-12-13
 
 ### Fixed

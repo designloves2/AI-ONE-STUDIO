@@ -19,6 +19,7 @@ export const NEEDS_LOCAL = 'Needs the local server (not available with the Runni
 const TOOLS = {
   z_image_turbo: ['zimage', 'zimage', 'one_z-image'], flux_klein: ['klein', 'klein', 'one_flux2-klein'], krea2_one: ['krea2', 'krea2', 'one_krea2'],
   sdxl_one: ['sdxl', 'sdxl_one', 'one_sdxl'], qwen2511_one: ['qwen2511', 'qwen2511', 'one_qwen2511'], qwenimage21_one: ['qwen21', 'qwen21', 'one_qwen21'],
+  ideogram46_one: ['ideogram46', 'ideogram46', 'one_ideogram46'],
   anima_one: ['anima', 'anima', 'one_anima'], moss_one: ['moss', 'moss', 'one_moss'],
   minimax_h3_one: ['h3', 'minimax_h3', 'one_minimax_h3'],
   upscale_one: ['upscale', 'upscale', 'one_upscale'],

@@ -32,7 +32,7 @@
 - `src/identity.ts` — 공통 색/브랜드(`BRAND`, `C`).
 - `src/tools/<tool>/` — 도구별 폴더: `core.ts`(상태·기본값·헬퍼), `view.ts`(화면), `api.ts`/`comfyClient.ts`(서버 호출),
   `graphBuilder.ts`(ComfyUI 그래프), `settings.ts`, `galleryOverlay.ts` 등. 도구: `minimax_h3`(기준 모델), `ltx25`, `music`,
-  `krea2`, `zimage`, `klein`, `qwen21`, `qwen2511`, `sdxl`, `anima`, `moss`, `upscale`, `itda`.
+  `krea2`, `zimage`, `klein`, `qwen21`, `qwen2511`, `sdxl`, `anima`, `moss`, `upscale`, `ideogram46`, `itda`.
 - `src/shared/` — 도구 공용 모듈: `promptEditPopup.ts`(이미지 도구 Prompt Edit), `bilingual*.ts`·`translateConfig.ts`·`koSetting.ts`
   (한/영 토글과 번역), `llmSettings*.ts`·`llmBackendPanel.ts`(LLM 설정), `settingsTabs.ts`, `galleryLayout.ts`(Grid/Masonry),
   `leftResize.ts`, `livePreview.ts`, `comfyBase.ts`(서버 주소) 등.
@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.49.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.50.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-13 v0.50.0 (행 170, 노드 v1.94.0): Ideogram 4.6(`src/tools/ideogram46/`, `#ideogram46`, `/ideogram46_one`). core·graphBuilder·layout·left·promptEdit·koView·imageUpload는 노드 JS 복사본(`@ts-nocheck`) — 노드가 바뀌면 다시 복사. 모델은 비상업 라이선스. 미검증: 실제 생성, RunningHub. **알려진 문제: 노드 v1.93.0(Kandinsky 노드 교체, UPSCALE의 RunningHub)이 웹에 없음 — 서버에 `LoadKandinskyImageSR`가 없어 웹 Kandinsky 업스케일이 안 됨(스튜디오에 보고).**
 - 2026-12-13 v0.49.1 (행 169): RunningHub 백엔드에서 Kandinsky 노드는 로컬 실행(정규식 3곳: `local.mjs`·`runninghub.mjs`·`installDetect.ts`). VOSR2는 RunningHub에서 되므로 로컬 목록에 넣지 말 것. 미검증: 실제 업스케일.
 - 2026-12-12 v0.49.0 (행 168, 노드 v1.92.0): 통합 UPSCALE 탭(`src/tools/upscale/`, `#upscale`, 출력 `one_upscale`, `/upscale_one`). 이미지 6종의 UPSCALE 모드 제거, SDXL은 ESRGAN/Refiner만. 갤러리는 krea2 `createGalleryOverlay(..., opts)` 재사용. 실서버 화면 확인(실행 없이). 미검증: 실제 업스케일, 설치 배치, 설치 앱, RunningHub. 노드 `gallery_tools`에 upscale 미등록(폴더/Tools 400) — 스튜디오에 보고함.
 - 2026-12-11 v0.48.0 (행 167, 노드 v1.91.0): 프롬프트 히스토리에 모델 탭 + All(`shared/promptHistory.ts` `SOURCES`). 새 이미지 도구를 만들면 SOURCES에 추가. 미검증: 폰, 설치 앱.

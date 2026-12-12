@@ -21,6 +21,7 @@ import { buildClipGraph, buildPostprocessGraph, NODE_IDS, previewNodeKey } from 
 import { createSettingsOverlay } from "./settings";
 import { mountImagePanel } from "./uiImages";
 import { mountAssetBrowser } from "../../shared/reflibBrowser";
+import { registerAssetScreen, assetViewChanged } from "../../shared/studioScreens";
 import { assetRefActive } from "../../shared/reflibRefpanel";
 import { libraryRefFor, libraryContextCached } from "../../shared/reflibLlm";
 import { attachAtComplete } from "../../shared/reflibAt";
@@ -211,6 +212,7 @@ export function renderLtx25(container: HTMLElement) {
           persist(); renderPills(); renderLeft(); renderPrompts();
           restoreModeResult();
         }));
+        pillsWrap.firstElementChild?.firstElementChild?.classList.add("aos-top-owned"); // the Asset pill: in the menu row on desktop
 
         const issues = configIssues(state);
         const off = modes.filter(m => !m.enabled).map(m => m.label);
@@ -232,8 +234,12 @@ export function renderLtx25(container: HTMLElement) {
       topBar.appendChild(iconBtn("🗑", "Unload models / free VRAM", async () => {
         await freeMemory(); showPopup("VRAM freed.", false);
       }));
-      topBar.appendChild(iconBtn("⚙", "Settings", () => settingsOv?.show()));
-      topBar.appendChild(iconBtn("🖼", "Gallery — clips and stitched videos", () => galleryOv?.show()));
+      const setBtn = iconBtn("⚙", "Settings", () => settingsOv?.show());
+      setBtn.classList.add("aos-top-owned"); setBtn.dataset.aos = "settings";
+      topBar.appendChild(setBtn);
+      const galBtn = iconBtn("🖼", "Gallery — clips and stitched videos", () => galleryOv?.show());
+      galBtn.classList.add("aos-top-owned"); galBtn.dataset.aos = "gallery";
+      topBar.appendChild(galBtn);
       // Fills the monitor with this node alone, scaled but proportional. The button is the
       // only way back out, and it inverts to white-on-black while the view is open so the
       // mode is obvious at a glance.
@@ -247,6 +253,7 @@ export function renderLtx25(container: HTMLElement) {
         nodeFsBtn.style.border     = open ? "1px solid #ffffff" : nodeFsIdle.bd;
       };
       const fullscreen = createNodeFullscreen(root, (open) => {
+        root.classList.toggle("aos-fs", open); // fullscreen hides the menu row: the own buttons come back
         paintFsBtn(open);
         nodeFsBtn.title = open ? "Exit fullscreen" : "Fullscreen this node";
       });
@@ -1443,7 +1450,9 @@ export function renderLtx25(container: HTMLElement) {
         mainRow.style.display = on ? "none" : "flex";
         assetRow.style.display = on ? "block" : "none";
         if (on) assetBrowser.reload(); else assetBrowser.stop();
+        assetViewChanged();
       }
+      registerAssetScreen("ltx25", { isOpen: () => assetView, set: (on) => { setAssetView(on); renderPills(); } });
 
       // ══ LEFT PANEL ══════════════════════════════════════════════════════════
       function currentPlan() { return clipPlan(state); }

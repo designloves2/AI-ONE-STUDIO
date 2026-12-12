@@ -32,7 +32,7 @@ import * as upApi from "../tools/upscale/api";
 export type ImageKey = "krea2" | "moss" | "zimage" | "anima" | "sdxl" | "qwen21" | "ideogram46" | "qwen2511" | "klein" | "upscale";
 export interface SendTarget { mode: string; label: string; field: string; sub?: string }
 
-const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = [
+export const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = [
   { title: "Image Generation", models: [
     { key: "krea2", label: "Krea 2" },
     { key: "moss", label: "Moss" },
@@ -47,9 +47,9 @@ const GROUPS: { title: string; models: { key: ImageKey; label: string }[] }[] = 
     { key: "klein", label: "Flux 2 Klein" },
   ] },
 ];
-const MODELS = GROUPS.flatMap((g) => g.models);
+export const MODELS = GROUPS.flatMap((g) => g.models);
 // the UPSCALE tab: not a model, but a tab, a gallery and a Send to target
-const UP = { key: "upscale" as ImageKey, label: "Upscale" };
+export const UP = { key: "upscale" as ImageKey, label: "Upscale" };
 const TABS = [...MODELS, UP];
 
 // Send to: the picture modes of each model that take an input image (mode, state field; sub = Inpaint/Outpaint switch)
@@ -67,7 +67,7 @@ const SEND_TARGETS: Record<ImageKey, SendTarget[]> = {
   upscale:  [T("upscale", "Upscale", "upscaleImage")],
 };
 
-const SOURCES: Record<ImageKey, { core: any; api: any }> = {
+export const SOURCES: Record<ImageKey, { core: any; api: any }> = {
   krea2: { core: krea2Core, api: krea2Api }, moss: { core: mossCore, api: mossApi },
   zimage: { core: zimageCore, api: zimageApi }, anima: { core: animaCore, api: animaApi },
   sdxl: { core: sdxlCore, api: sdxlApi }, qwen21: { core: q21Core, api: q21Api },
@@ -88,7 +88,7 @@ export function registerImageScreen(key: ImageKey, screen: Screen) { screens[key
 const onGalleryPage = () => location.pathname.includes("gallery");
 
 /** Shows the model's screen (hash router redraws it before this resolves). */
-function goScreen(key: ImageKey): Promise<void> {
+export function goScreen(key: ImageKey): Promise<void> {
   const hash = "#" + key;
   if (toolFromHash(location.hash)?.id === key) return Promise.resolve();
   return new Promise((resolve) => {

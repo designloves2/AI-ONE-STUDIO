@@ -58,6 +58,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-13 · v0.50.0 · 릴리즈 커밋 · v0.50.0** — Ideogram 4.6 화면 추가, 새 경로 `/ideogram46_one`(`comfy_paths.json`). 맥 영향: 확인(번들 서버의 `comfy_paths.json` 갱신 필요)
 - **2026-12-13 · v0.51.0 · 릴리즈 커밋 · v0.51.0** — UPSCALE에 RunningHub 스위치, Kandinsky 새 노드. 맥 영향: 없음(웹 화면·번들 서버만)
 - **2026-12-13 · v0.52.0 · 릴리즈 커밋 · v0.52.0** — 터보 스텝 설정. 맥 영향: 없음(웹 화면만)
+- **2026-12-13 · v0.53.0 · 릴리즈 커밋 · v0.53.0** — 데스크톱 2줄 메뉴(Asset·도구·Gallery·Settings 통합), 터보 CFG 1. 맥 영향: 확인(재빌드 불필요, 맥 창 폭에서 메뉴 줄 표시와 버튼 확인)
 - **2026-12-13 · v0.49.1 · 릴리즈 커밋 · v0.49.1** — 번들 서버(`server-lib/cloud`): RunningHub 백엔드에서 Kandinsky는 로컬 실행. 맥 영향: 확인(번들 서버 파일 갱신 필요)
 - **2026-12-12 · v0.49.0 · 릴리즈 커밋 · v0.49.0** — UPSCALE 탭(Kandinsky/VOSR/SeedVR2) 추가, 새 경로 `/upscale_one`(`comfy_paths.json`). 맥 영향: 확인(번들 서버의 `comfy_paths.json` 갱신 필요)
 - **2026-12-11 · v0.48.0 · 릴리즈 커밋 · v0.48.0** — 프롬프트 히스토리를 모델 간에 보기. 맥 영향: 없음

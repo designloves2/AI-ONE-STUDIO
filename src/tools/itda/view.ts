@@ -70,6 +70,7 @@ export function renderItda(container: HTMLElement) {
 
   // ── App Settings (system-wide — Gallery Path + LLM backend/model) ────────
   const settingsOverlay = createItdaSettingsOverlay();
+  settingsOverlay.el.dataset.aosSettings = "1";
   root.appendChild(settingsOverlay.el);
 
   // ── header — purple gradient title strip with status dot, matching the node pack's
@@ -172,7 +173,7 @@ export function renderItda(container: HTMLElement) {
     menuItem("💾 Save Project", async () => { await state.save(); refreshStatus(); }),
     menuSep(),
     menuItem("⚙ Project Settings", () => projectSettingsOv.show()),
-    menuItem("🖥 App Settings", () => settingsOverlay.show())
+    ((b: HTMLElement) => { b.classList.add("aos-top-owned"); b.dataset.aos = "settings"; return b; })(menuItem("🖥 App Settings", () => settingsOverlay.show()))
   );
   const menuWrap = el("div", { style: { position: "relative" } });
   const menuBtn = ghostBtn("☰ Menu", () => {
@@ -197,7 +198,7 @@ export function renderItda(container: HTMLElement) {
     projectNameInput,
     el("div", { style: { flex: "1" } }),
     statusEl,
-    ghostBtn("🖼 Gallery", () => galleryOv.show()),
+    ((b: HTMLElement) => { b.classList.add("aos-top-owned"); b.dataset.aos = "gallery"; return b; })(ghostBtn("🖼 Gallery", () => galleryOv.show())),
     renderModeSelect,
     renderTopBtn,
     fullscreenBtn

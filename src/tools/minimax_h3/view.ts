@@ -142,6 +142,7 @@ import { ensureEnglish, fieldNeedsEnglish, fieldSetBoth } from "../../shared/bil
 import { translateLlm } from "../../shared/translateConfig";
 import { getUseKo } from "../../shared/koSetting";
 import { mountAssetBrowser } from "../../shared/reflibBrowser";
+import { registerAssetScreen, assetViewChanged } from "../../shared/studioScreens";
 import { normalizeRefMod, refModAvailable, refModNames, listRefMods, tokensOf, REFMOD_MAX_SLOTS, REFMOD_REPO } from "./refmod";
 import { assetRefActive } from "../../shared/reflibRefpanel";
 import { libraryRefFor, libraryContextCached } from "../../shared/reflibLlm";
@@ -453,8 +454,8 @@ export function renderMinimaxH3(container: HTMLElement) {
   subBar.append(
     pillsWrap,
     warnTag,
-    iconBtn("⚙", "Settings", () => settingsOv.show()),
-    iconBtn("🖼", "Gallery", () => { if (state.generationMode === "imagegen") imageGalleryOv.show(); else galleryOv.show(); }),
+    ((b: HTMLElement) => { b.classList.add("aos-top-owned"); b.dataset.aos = "settings"; return b; })(iconBtn("⚙", "Settings", () => settingsOv.show())),
+    ((b: HTMLElement) => { b.classList.add("aos-top-owned"); b.dataset.aos = "gallery"; return b; })(iconBtn("🖼", "Gallery", () => { if (state.generationMode === "imagegen") imageGalleryOv.show(); else galleryOv.show(); })),
     iconBtn("?", "Help", () => (helpOv.style.display = "flex"))
   );
 
@@ -485,6 +486,8 @@ export function renderMinimaxH3(container: HTMLElement) {
         restoreModeResult();
       })
     );
+
+    pillsWrap.firstElementChild?.firstElementChild?.classList.add("aos-top-owned"); // the Asset pill: in the menu row on desktop
 
     const issues = configIssues(state);
     const off = modes.filter((m) => !m.enabled).map((m) => m.label);
@@ -7534,7 +7537,9 @@ export function renderMinimaxH3(container: HTMLElement) {
     mainRow.style.display = on ? "none" : "";
     assetRow.style.display = on ? "block" : "none";
     if (on) assetBrowser.reload(); else assetBrowser.stop();
+    assetViewChanged();
   }
+  registerAssetScreen("minimax_h3", { isOpen: () => assetView, set: (on) => { setAssetView(on); renderPills(); } });
   ctx.refreshModes = () => { renderPills(); renderLeft(); renderPrompts(); };
 
   const promptEditOv = createPromptEditOverlay(

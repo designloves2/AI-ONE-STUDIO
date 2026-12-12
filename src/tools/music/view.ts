@@ -178,7 +178,9 @@ export function renderMusic(container: HTMLElement) {
   engSel.style.flex = "0 0 auto";
   top.appendChild(engSel);
   top.appendChild(el("div", { style: { flex: "1" } }));
-  top.appendChild(el("button", { className: "mmm-tb", text: "Settings", title: "Models / LLM", onclick: () => settingsOv.show() }));
+  const setBtn = el("button", { className: "mmm-tb aos-top-owned", text: "Settings", title: "Models / LLM", onclick: () => settingsOv.show() }) as HTMLElement;
+  setBtn.dataset.aos = "settings";
+  top.appendChild(setBtn);
   root.appendChild(top);
 
   // ── main split: compose | playlist ─────────────────────────────────────
@@ -1709,6 +1711,7 @@ export function renderMusic(container: HTMLElement) {
 
   // ── settings overlay — 3 tabs, batch "Save All" ────────────────────────
   const settingsEl: any = el("div", { className: "mmm-ov", style: { display: "none" } });
+  settingsEl.dataset.aosSettings = "1";
   const settingsOv = { el: settingsEl, show() { settingsEl.style.display = "flex"; renderSettings(); }, hide() { settingsEl.style.display = "none"; } };
   let setTab = "minimax";
   let pending: any = {};

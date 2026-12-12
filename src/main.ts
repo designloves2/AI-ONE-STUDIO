@@ -21,6 +21,7 @@ import { renderMusic } from "./tools/music/view";
 import { renderLtx25 } from "./tools/ltx25/view";
 import { renderItda } from "./tools/itda/view";
 import { renderUpscale } from "./tools/upscale/view";
+import { mountStudioMenu } from "./shared/studioMenu";
 
 registerTool("minimax_h3", renderMinimaxH3);
 registerTool("music", renderMusic);
@@ -51,6 +52,7 @@ content.className = "flex-1 min-h-0 flex flex-col overflow-y-auto";
 app.appendChild(content);
 
 startRouter(content, renderLanding);
+mountStudioMenu(app, content); // desktop: the Image Studio ONE menu row
 
 // 모바일 가로모드 차단 — 터치 기기이면서 실제 화면이 휴대폰 크기(짧은 변 <=767px)일 때만
 // 세로모드로 돌리라는 전체 화면 안내를 띄운다. 데스크톱 창을 옆으로 늘리는 것과는 무관.

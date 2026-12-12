@@ -144,6 +144,7 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
       ctx.appConfig.output_mode_visible = visChk.checked;
       ctx.onOutputVisibilityChanged?.();
       ctx.persist();
+      (ctx as any).refreshTurbo?.(); // the Turbo LoRA from config arrives after the switch was built
       return getModels().then((d) => {
         rebuildModels(d);
         ctx.availableLoras = d.loras || [];

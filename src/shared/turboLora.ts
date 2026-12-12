@@ -13,7 +13,7 @@ import { getComfyBase } from "./comfyBase";
 const BRAND = "#7612DA";
 const T = { bg2: "#181818", border: "#2a2a2a", text: "#dedede", muted: "#8a8a8a", warn: "#ffb347" };
 
-type TurboState = { turboLora?: string; turboStrength?: number; turboMode?: boolean; loras?: any[]; turboSteps?: number; stepsBeforeTurbo?: Record<string, number | null> | null; steps?: number; editSteps?: number };
+type TurboState = { turboLora?: string; turboStrength?: number; turboMode?: boolean; loras?: any[]; turboSteps?: number; stepsBeforeTurbo?: Record<string, number | null> | null; steps?: number; editSteps?: number; cfg?: number; editCfg?: number };
 type TurboCtx = { persist?: () => void; refreshTurbo?: () => void; rerender?: () => void };
 
 export const hasTurbo = (s?: TurboState | null) => !!s && !!s.turboLora && s.turboLora !== "none";
@@ -24,18 +24,24 @@ export function turboEntry(s?: TurboState | null) {
   return { name: s.turboLora as string, strength: strength > 0 ? strength : 1, triggerWord: "", enabled: true };
 }
 
-// Turbo Mode on: the step fields show and use the Turbo step count; off: the earlier counts come back.
+// Turbo Mode on: the step fields show the Turbo step count and CFG is 1; off: the earlier values come back.
 const STEP_KEYS = ["steps", "editSteps"] as const;
+const CFG_KEYS = ["cfg", "editCfg"] as const;
 export const turboStepsOf = (s: TurboState) => s.turboSteps || 8;
 function stepsOn(s: TurboState) {
-  if (s.stepsBeforeTurbo) return;
-  s.stepsBeforeTurbo = Object.fromEntries(STEP_KEYS.map((k) => [k, s[k] ?? null]));
-  for (const k of STEP_KEYS) if (k === "steps" || s[k] != null) s[k] = turboStepsOf(s);
+  const prev = s.stepsBeforeTurbo || (s.stepsBeforeTurbo = {});
+  for (const k of [...STEP_KEYS, ...CFG_KEYS]) {
+    if (k in prev) continue; // already switched: keep what the user typed since
+    prev[k] = s[k] ?? null;
+    if (k === "steps") s[k] = turboStepsOf(s);
+    else if (k === "cfg") s[k] = 1;
+    else if (s[k] != null) s[k] = k === "editSteps" ? turboStepsOf(s) : 1;
+  }
 }
 function stepsOff(s: TurboState) {
   const prev = s.stepsBeforeTurbo;
   if (!prev) return;
-  for (const k of STEP_KEYS) { if (prev[k] != null) s[k] = prev[k] as number; }
+  for (const k of [...STEP_KEYS, ...CFG_KEYS]) { if (prev[k] != null) s[k] = prev[k] as number; }
   s.stepsBeforeTurbo = null;
 }
 
@@ -139,7 +145,7 @@ export function mountTurboSettings(ov: HTMLElement, state: TurboState, ctx: Turb
   } }) as HTMLInputElement;
   strength.value = String(state.turboStrength ?? 1);
   const note = h("div", { style: { fontSize: "10px", color: T.muted, lineHeight: "1.5" } });
-  note.textContent = "Used by the Turbo Mode switch above SEED in the left menu: while it is ON this LoRA is added in front of your LoRA slots. Leave it on none to disable the switch. While ON the step fields show the Turbo step count; set a low CFG in the panel yourself if the LoRA wants it.";
+  note.textContent = "Used by the Turbo Mode switch above SEED in the left menu: while it is ON this LoRA is added in front of your LoRA slots. Leave it on none to disable the switch. While ON the step fields show the Turbo step count; CFG is set to 1 while ON and comes back when OFF.";
 
   function fill(names: string[]) {
     const list = ["none", ...names.filter((n) => n && n !== "none")];

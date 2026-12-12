@@ -3,6 +3,15 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.53.0] — 2026-12-13
+
+### Changed
+- Desktop (node Image Studio ONE layout, PORT_LEDGER 173): a second menu row — Asset · video tools · image models · UPSCALE · Gallery · Settings. The screens' own Asset / Settings / Gallery buttons move there; Settings is one window with tabs (tools, LLM, Translation, Common, OUTPUT) and an Unsaved changes popup. The phone layout is unchanged.
+
+### Fixed
+- Turbo Mode sets CFG to 1 while on and puts the earlier value back when off.
+- Anima: the Turbo switch stayed "no Turbo LoRA" when the LoRA arrived late from the server settings.
+
 ## [0.52.0] — 2026-12-13
 
 ### Added

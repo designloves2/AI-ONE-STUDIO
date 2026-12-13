@@ -2972,6 +2972,8 @@ export function renderLtx25(container: HTMLElement) {
                 res = await queuePrompt(built.graph, {
                   onProgress: onClipProgress,
                   samplerNode: progressNodes,
+                  // kept so a reload after the render finished takes the result instead of rendering it again
+                  onQueued: (pid: string) => { if (state._relay) { state._relay.promptId = pid; persist(); } },
                 });
               } finally { mem.stop(); }
             }
@@ -3448,6 +3450,12 @@ export function renderLtx25(container: HTMLElement) {
           const hit = [...(d.queue_running || []), ...(d.queue_pending || [])]
             .find(item => item[2] && Object.prototype.hasOwnProperty.call(item[2], key));
           if (hit) inFlightPromptId = hit[1];
+          // not in the queue any more: it may have finished while nobody was watching
+          if (!inFlightPromptId && saved.promptId) {
+            const h = await (await api.fetchApi(`/history/${saved.promptId}`)).json();
+            const st = h?.[saved.promptId]?.status;
+            if (st?.completed && st.status_str !== "error") inFlightPromptId = saved.promptId;
+          }
         } catch {}
         setStatus(`Resuming clip ${saved.pos + 1}/${saved.totClip} after reload…`);
         runGeneration({

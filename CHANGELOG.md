@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.54.1] — 2026-12-13
+
+### Fixed
+- LTX 2.5: a clip that finished while the page was closed is taken over after the reload instead of being rendered again (node v1.96.3, PORT_LEDGER 177).
+
 ## [0.54.0] — 2026-12-13
 
 ### Added

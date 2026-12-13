@@ -21,7 +21,7 @@ export function createSettingsOverlay(state: any, ctx: any) {
   const topRow = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   topRow.appendChild(el("div", { text: "Settings — Ideogram 4.6 ONE STUDIO (TJ)", style: { color: "#ffffff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
   const saveAllBtn = button("Save All", () => saveAll(), "primary");
-  topRow.append(saveAllBtn, button("✕", () => (ov.style.display = "none"), "danger"));
+  topRow.append(saveAllBtn, button("Close", () => (ov.style.display = "none"), "danger"));
   ov.appendChild(topRow);
 
   const wraps = FIELDS.map(() => el("div"));

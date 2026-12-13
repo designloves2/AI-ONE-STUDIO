@@ -1,6 +1,6 @@
 // router.ts — 해시 기반 수동 화면 전환 (SPA 라우터 불필요, 도구 6개뿐)
 import { TOOLS, toolFromHash, type ToolId } from "./shared/tools";
-import { disposeView } from "./shared/viewScope";
+import { createScope, disposeScope, inScope, setCurrentScope, type ViewScope } from "./shared/viewScope";
 
 export type RenderFn = (container: HTMLElement) => void;
 
@@ -24,32 +24,88 @@ function renderItdaMobileBlock(container: HTMLElement) {
   container.appendChild(div);
 }
 
+// Screens: one host per drawn tool. A pinned one (it generated, or the queue runs it) is hidden instead of redrawn.
+interface Screen { host: HTMLElement; scope: ViewScope; pinned: boolean }
+const screens = new Map<ToolId, Screen>();
+let root: HTMLElement | null = null;
+let shown: ToolId | null = null;
+
+/** The tool screen that is on top (queries for "the button on this screen" must stay inside it). */
+export const activeScreen = (): HTMLElement | null => (shown ? screens.get(shown)?.host ?? null : null);
+
+export function pinScreen(id: ToolId): void {
+  const s = screens.get(id);
+  if (s) s.pinned = true;
+}
+
+function draw(id: ToolId, hidden: boolean): Screen {
+  const host = document.createElement("div");
+  host.dataset.screen = id;
+  host.className = "flex-1 min-h-0 flex flex-col overflow-y-auto";   // stands in for the content area
+  if (hidden) host.style.display = "none";
+  root!.appendChild(host);
+  const scope = createScope(host);
+  const s: Screen = { host, scope, pinned: false };
+  screens.set(id, s);
+  inScope(scope, () => registry.get(id)?.(host));
+  if (hidden) host.style.display = "none";   // a view sets its own classes / styles on the host
+  return s;
+}
+
+/** Draws a tool without showing it, for the queue (node: mount()). */
+export function ensureScreen(id: ToolId): void {
+  if (!screens.has(id) && root) { draw(id, true).pinned = true; }
+  pinScreen(id);
+}
+
 export function startRouter(container: HTMLElement, renderLanding: RenderFn) {
+  root = container;
+  let other: HTMLElement | null = null;   // landing page / notices
+  let otherScope: ViewScope | null = null;
+
+  function leave() {
+    if (otherScope) disposeScope(otherScope);
+    other?.remove(); other = null; otherScope = null;
+    const s = shown ? screens.get(shown) : null;
+    if (s) {
+      if (s.pinned) s.host.style.display = "none";
+      else { disposeScope(s.scope); s.host.remove(); screens.delete(shown!); }
+    }
+    shown = null;
+  }
+
+  function page(fn: RenderFn) {
+    other = document.createElement("div");
+    other.className = "flex-1 min-h-0 flex flex-col";
+    other.style.overflowY = "auto";
+    container.appendChild(other);
+    otherScope = createScope(other);
+    setCurrentScope(otherScope);
+    fn(other);
+  }
+
   function render() {
-    const hash = location.hash || "";
-    const tool = toolFromHash(hash);
-    disposeView();   // timers / global listeners of the screen that is being replaced
-    container.innerHTML = "";
-
-    if (!tool) {
-      renderLanding(container);
+    const tool = toolFromHash(location.hash || "");
+    if (tool && tool.id === shown && !(tool.id === "itda" && isMobileWidth())) return;
+    leave();
+    if (!tool) { page(renderLanding); return; }
+    if (tool.id === "itda" && isMobileWidth()) { page(renderItdaMobileBlock); return; }
+    if (!registry.get(tool.id)) {
+      page((c) => {
+        const div = document.createElement("div");
+        div.className = "p-8 text-muted";
+        div.textContent = `${tool.label} — not ported yet`;
+        c.appendChild(div);
+      });
       return;
     }
-
-    if (tool.id === "itda" && isMobileWidth()) {
-      renderItdaMobileBlock(container);
-      return;
-    }
-
-    const renderFn = registry.get(tool.id);
-    if (!renderFn) {
-      const div = document.createElement("div");
-      div.className = "p-8 text-muted";
-      div.textContent = `${tool.label} — not ported yet`;
-      container.appendChild(div);
-      return;
-    }
-    renderFn(container);
+    shown = tool.id;
+    let s = screens.get(tool.id);
+    if (s) {
+      s.host.style.display = "";
+      window.setTimeout(() => window.dispatchEvent(new Event("resize")), 0);
+    } else s = draw(tool.id, false);
+    setCurrentScope(s.scope);
   }
 
   window.addEventListener("hashchange", render);
@@ -59,7 +115,7 @@ export function startRouter(container: HTMLElement, renderLanding: RenderFn) {
   window.addEventListener("resize", () => {
     if (toolFromHash(location.hash)?.id !== "itda") return;
     clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(render, 150);
+    resizeTimer = window.setTimeout(() => { const mobile = isMobileWidth(); if (mobile !== !!other) { leave(); render(); } }, 150);
   });
   render();
 }

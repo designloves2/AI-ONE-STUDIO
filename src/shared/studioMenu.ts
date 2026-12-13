@@ -1,3 +1,4 @@
+import { activeScreen } from "../router";
 // studioMenu.ts — desktop only: the Image Studio ONE menu row under the top bar.
 // Port of node web/one_node_image_studio.js (tab bar, Asset screen, settings strip, Unsaved changes popup).
 // Asset · Media Generator [video tools, web only] · Image Generation [..] · Image Editing [..] · UPSCALE · Gallery · Settings.
@@ -34,7 +35,12 @@ const isVideo = (k: string) => VIDEO.some((v) => v.key === k);
 const labelOf = (k: string) => [...VIDEO, ...MODELS].find((m) => m.key === k)?.label || k;
 
 /** Puts the menu row and the settings strip above `content`, and the Asset screen beside it. */
+// the screen on top: hidden (kept) screens must not be found
+let contentRoot: HTMLElement;
+const scope = (): HTMLElement => activeScreen() || contentRoot;
+
 export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
+  contentRoot = content;
   const bar = mk("div", `display:flex;align-items:center;gap:6px;padding:4px 16px;flex-shrink:0;background:${C.bg1};border-bottom:1px solid ${C.border};flex-wrap:wrap;row-gap:4px;`) as HTMLElement;
   bar.className = "aos-studio-menu";
   const strip = mk("div", `display:none;align-items:center;gap:6px;padding:4px 16px;flex-shrink:0;background:${C.bg1};border-bottom:1px solid ${C.border};flex-wrap:wrap;`) as HTMLElement;
@@ -109,7 +115,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
   const galBtn = button(btnCss(false) + "margin-left:auto;", "🖼 Gallery", () => askIfDirty(() => {
     closeSettings(); hideAsset();
     const now = current() || "";
-    if (isVideo(now)) { content.querySelector<HTMLElement>('[data-aos="gallery"]')?.click(); return; }
+    if (isVideo(now)) { scope().querySelector<HTMLElement>('[data-aos="gallery"]')?.click(); return; }
     openGallery(now === UP.key ? UP.key : lastModel());
   }));
   const gearBtn = button(btnCss(false), "⚙ Settings", () => {
@@ -143,26 +149,26 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
   let panelEl: HTMLElement | null = null;
   const dropPanel = () => { panelEl?.remove(); panelEl = null; };
 
-  const saveAllBtn = () => Array.from(content.querySelectorAll<HTMLButtonElement>("button"))
+  const saveAllBtn = () => Array.from(scope().querySelectorAll<HTMLButtonElement>("button"))
     .find((b) => (b.dataset.tjSave || /Save All/.test(b.textContent || "")) && b.offsetParent !== null) || null;
   const settingsWindow = () => saveAllBtn()?.parentElement?.parentElement || null;
   // Music / ITDA mark their settings window with data-aos-settings; the others are found by their Save All button
-  const markedWindow = () => Array.from(content.querySelectorAll<HTMLElement>("[data-aos-settings]")).find((e) => e.style.display !== "none") || null;
+  const markedWindow = () => Array.from(scope().querySelectorAll<HTMLElement>("[data-aos-settings]")).find((e) => e.style.display !== "none") || null;
   const innerShown = () => !!(markedWindow() || saveAllBtn());
   const openInner = () => {
-    if (!innerShown()) content.querySelector<HTMLElement>('[data-aos="settings"], button[title="Settings"]')?.click();
+    if (!innerShown()) scope().querySelector<HTMLElement>('[data-aos="settings"], button[title="Settings"]')?.click();
   };
   const innerClose = () => {
     const marked = markedWindow();
     if (marked) { Array.from(marked.querySelectorAll("button")).find((b) => /^(Close|✕)$/.test(b.textContent || ""))?.click(); return; }
     const sa = saveAllBtn();
-    const x = sa && Array.from(sa.parentElement!.querySelectorAll("button")).find((b) => b.textContent === "✕");
+    const x = sa && Array.from(sa.parentElement!.querySelectorAll("button")).find((b) => /^(Close|✕)$/.test(b.textContent || ""));
     x?.click();
   };
   function innerTab(name: string) {
     openInner();
     // (the window's own tab bar is hidden, so no visibility test here)
-    const all = Array.from((settingsWindow() || content).querySelectorAll<HTMLButtonElement>("button"));
+    const all = Array.from((settingsWindow() || scope()).querySelectorAll<HTMLButtonElement>("button"));
     const tb = all.find((x) => x.textContent === name && Array.from(x.parentElement!.children).some((c) => c.textContent === "LLM"));
     tb?.click();
   }
@@ -183,7 +189,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
     if (!sa) { if (!isVideo(key)) innerTab(sTab === "LLM" ? "LLM" : sTab === "Translation" ? "Translation" : "Model"); return; }
     sa.dataset.tjSave = "1";
     if (/Save All/.test(sa.textContent || "")) sa.textContent = "💾 Save Current Setting";
-    for (const b of Array.from(sa.parentElement!.querySelectorAll("button"))) if (b.textContent === "✕") b.style.display = "none";
+    for (const b of Array.from(sa.parentElement!.querySelectorAll("button"))) if (/^(Close|✕)$/.test(b.textContent || "")) b.style.display = "none";
     if (!sa.dataset.tjKeep) { sa.dataset.tjKeep = "1"; sa.addEventListener("click", () => { dirty[key] = false; }); }
     const win = settingsWindow()!;
     if (isModel(key)) for (const b of Array.from(win.querySelectorAll<HTMLButtonElement>("button"))) {
@@ -265,7 +271,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
       await goScreen(k);
       openInner();
       await sleep(2000); // the window reads the model's server config first; saving before that would write older values
-      const lab = Array.from(content.querySelectorAll<HTMLElement>("div,span,label"))
+      const lab = Array.from(scope().querySelectorAll<HTMLElement>("div,span,label"))
         .find((e) => e.childElementCount === 0 && /^(Save Folder|SAVE SUBFOLDER)/i.test((e.textContent || "").trim()));
       const inp = lab?.parentElement?.querySelector<HTMLInputElement>('input[type="text"]');
       if (inp) { inp.value = value.trim(); inp.dispatchEvent(new Event("input", { bubbles: true })); saveAllBtn()?.click(); }
@@ -278,7 +284,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
     sbtn[k] = button("", t, () => void sPick(k));
     strip.append(sbtn[k]);
   }
-  const x = button(btnCss(false) + "margin-left:auto;", "✕", () => askIfDirty(() => { innerClose(); closeSettings(); }));
+  const x = button(btnCss(false) + "margin-left:auto;", "Close", () => askIfDirty(() => { innerClose(); closeSettings(); }));
   x.title = "Close settings";
   strip.append(x);
 

@@ -2232,7 +2232,7 @@ export function createPromptEditOverlay(
   const evenBtn = splitCtlBtn("↔ Even", "Spread the shots evenly over the planned clip count");
   const onePerBtn = splitCtlBtn("1 shot / clip");
   const noneBtn = splitCtlBtn("All in one");
-  splitHdr.append(evenBtn, onePerBtn, noneBtn, button("✕", () => (splitOv.style.display = "none"), "danger"));
+  splitHdr.append(evenBtn, onePerBtn, noneBtn, button("Close", () => (splitOv.style.display = "none"), "danger"));
 
   const splitBody = el("div", { class: "flex-1 overflow-y-auto flex flex-col gap-0" });
   const splitFoot = el("div", { class: "flex items-center gap-2 shrink-0" });
@@ -2337,7 +2337,7 @@ export function createPromptEditOverlay(
   const mergeInfo = el("div", { style: { fontSize: "10.5px", color: C.muted, flex: "1" } });
   const mergeAllSepBtn = el("button", { type: "button", text: "All separate", style: mergeBtnStyle });
   const mergeAllOneBtn = el("button", { type: "button", text: "Merge all", style: mergeBtnStyle });
-  mergeHdr.append(mergeInfo, mergeAllSepBtn, mergeAllOneBtn, button("✕", () => closeMerge(), "danger"));
+  mergeHdr.append(mergeInfo, mergeAllSepBtn, mergeAllOneBtn, button("Close", () => closeMerge(), "danger"));
   const mergeBody = el("div", { style: { flex: "1", overflowY: "auto", display: "flex", flexDirection: "column", gap: "0" } });
   const mergeFoot = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   const mergeSummary = el("div", { style: { fontSize: "11px", color: C.text, flex: "1", lineHeight: "1.5" } });

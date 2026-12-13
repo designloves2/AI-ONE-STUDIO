@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.53.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.54.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-13 v0.54.0 (행 176, 노드 v1.96.x): 영상·이미지·업스케일 공용 Next Gen 대기열(`src/shared/studioQueue.ts`, 화면은 `registerQueueScreen`; 새 생성 화면도 등록할 것, 라우터가 도구 화면을 숨겨서 유지하므로 `activeScreen`/`data-screen` 범위로 찾을 것), 백엔드 잠금 🔒, 창 닫기 ✕→Close, UPSCALE 버튼 왼쪽 아래. Next Gen은 칠한 마스크를 먼저 저장(`data-tj-mask`/`_tjFlush`, 새 마스크 편집기에도 붙일 것). 알려진 제한: 새로고침 때 LTX 직접 실행분이 한 번 더 생성될 수 있음. 미검증: R2I 일부, Kandinsky·SeedVR2 업스케일, 폰, 설치 앱, RunningHub.
 - 2026-12-13 v0.53.2 (행 175, 노드 v1.95.3): 라이브 프리뷰를 Guider에도 연결 + `cache_tag`(캐시된 남의 프리뷰 노드 재사용 방지). Ideogram T2I·EDIT 실제 확인. 미검증: H3 Image 프리뷰, 설치 앱.
 - 2026-12-13 v0.53.1 (행 174): 메뉴 줄 구분선 수정. v0.53.0은 태그만(릴리즈 없음).
 - 2026-12-13 v0.53.0 (행 173): 데스크톱 2줄 메뉴(`shared/studioMenu.ts`) — 화면 안의 Asset/⚙/🖼 버튼은 PC에서 숨기고 상단 줄이 그 버튼을 대신 누름. 새 도구를 만들면 영상은 버튼에 `aos-top-owned` + `data-aos=settings|gallery`(설정 창은 Save All 버튼 또는 `data-aos-settings`), 이미지 도구는 버튼 title `Settings`/`Gallery` 유지, 자체 Asset 보기는 `registerAssetScreen`. 터보 ON = CFG 1. 미검증: 설정·OUTPUT 저장, Use in RefMod, 전체화면, CFG 1 실제 생성, 설치 앱, 맥.

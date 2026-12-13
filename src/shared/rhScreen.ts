@@ -309,7 +309,14 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
   const box = document.createElement("div");
   box.style.cssText = "display:flex;gap:6px;width:100%;flex-shrink:0";
   line.style.flex = "1";
-  box.append(line, gpu);
+  // 🔒 / 🔓: a locked backend does not switch by accident (node runninghub_image.js rhLock)
+  const lockKey = () => "tj_rh_lock_" + screenKey();
+  const locked = () => localStorage.getItem(lockKey()) === "1";
+  const lock = document.createElement("span");
+  lock.style.cssText = "cursor:pointer;font-size:12px;padding:0 4px;user-select:none;flex-shrink:0;align-self:center";
+  const paintLock = () => { lock.textContent = locked() ? "🔒" : "🔓"; lock.title = locked() ? "백엔드 잠김 — 눌러서 풀기" : "백엔드 잠그기 (실수로 바뀌지 않게)"; lock.style.opacity = locked() ? "1" : "0.5"; };
+  lock.onclick = (e) => { e.stopPropagation(); localStorage.setItem(lockKey(), locked() ? "0" : "1"); paintLock(); };
+  box.append(lock, line, gpu);
   const paint = () => {
     if (!line.isConnected && lines.has(paint) && line.dataset.mounted) { lines.delete(paint); return; }
     const on = isCloud() || rhOn();
@@ -320,10 +327,12 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     if (on && !why) askCoins();
     gpu.style.display = screenKey() === "minimax_h3" && on && !why ? "" : "none";
     gpu.value = rhGpu();
+    paintLock();
     line.style.color = on ? "#ffb347" : "#9aa0a6";
     line.style.cursor = isCloud() && !comfy && !missing ? "default" : "pointer";
   };
   line.onclick = async () => {
+    if (locked()) return;
     const store = "tj_rh_" + screenKey();
     if (isCloud() && missing) return openKeyBox();
     if (isCloud()) {
@@ -348,9 +357,13 @@ export function mountRhSwitch(buttonRow: HTMLElement) {
     window.dispatchEvent(new Event("tj-rh-changed"));
   };
   queueMicrotask(() => {
-    buttonRow.before(box);
-    // other rows (Turbo, Seed) are added later: stay directly above Generate
-    if (buttonRow.parentElement) new MutationObserver(() => { if (buttonRow.isConnected && box.nextSibling !== buttonRow) buttonRow.before(box); }).observe(buttonRow.parentElement, { childList: true });
+  // the switch sits above the Generate button; with Next Gen, above the queue line (switch -> queue line -> Generate row)
+  const anchor = () => buttonRow.closest("[data-gen-row]")?.previousElementSibling ?? buttonRow;
+  const place = () => { const a = anchor(); if (buttonRow.isConnected && box.nextSibling !== a) a.before(box); };
+  place();
+  // a screen that rebuilds its bottom bar drops the switch: put it back
+  const host = anchor().parentElement;
+  if (host) new MutationObserver(place).observe(host, { childList: true });
     line.dataset.mounted = "1";
     lines.add(paint);
     paint();

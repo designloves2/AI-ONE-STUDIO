@@ -213,5 +213,8 @@ export function createMaskEditor(state: MossState, persist: () => void, imageFie
   }
 
   void imageField;
+  // the Next Gen queue saves the painted mask before it takes the panel
+  editorPanel.dataset.tjMask = "1";
+  (editorPanel as any)._tjFlush = autoSaveIfNeeded;
   return { editorPanel, loadSourceImage, autoSaveIfNeeded };
 }

@@ -238,7 +238,7 @@ export function mountAssetBrowser({ height, mods = null, imageOnly = false }: { 
       await reload();
     } }), { width: "100%" })));
   // Web-only: on phones the viewer opens as a full-screen sheet over the list; this closes it (the node has no such control).
-  const closeSheet = btn("✕", () => { S.id = null; S.detail = null; drawList(); drawView(); }, {
+  const closeSheet = btn("Close", () => { S.id = null; S.detail = null; drawList(); drawView(); }, {
     position: "absolute", top: "4px", right: "6px", zIndex: "2", display: "none", background: "#c0392b", color: "#fff", border: "none", padding: "5px 12px" });
   view.box.style.position = "relative";
   // Web-only: on phones the category list (Assets tab) / project list (Projects tab) is a combo box, not a row of chips.

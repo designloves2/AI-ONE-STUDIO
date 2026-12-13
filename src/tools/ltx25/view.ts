@@ -3,6 +3,7 @@
 // the node's whole `_buildUI` body, kept as it is (relay loop, Postprocess, Asset tab, gallery, prompt editor, queue
 // handling, resume). Only the ComfyUI-node plumbing is replaced: no LiteGraph widget, the persisted state is the
 // browser copy, the preview events come from comfyClient, the layout is fluid (stacked on small screens).
+import { registerQueueScreen } from "../../shared/studioQueue";
 import {
   C, BRAND, NODE_W, PREVIEW_SIZE, LEFT_W, PAD, SUBFOLDER, TEMP_PREVIEW_SUBFOLDER, el, clear, loadState, saveState, lastUsedAt, defaultState,
   randomSeed, CLIP_LENGTHS, ASPECTS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, attnBlockedReason, attnForwardBlockedReason,
@@ -142,7 +143,9 @@ export function renderLtx25(container: HTMLElement) {
           im.src = `${api.base}/view?filename=${encodeURIComponent(file)}&type=input`;
         });
       }
+      let lastError = "";
       function showPopup(msg, isError = true) {
+        if (isError) lastError = msg;
         let pop = root.querySelector(".ltx25-pop");
         if (!pop) {
           pop = el("div", { style: {
@@ -2529,99 +2532,19 @@ export function renderLtx25(container: HTMLElement) {
         setStatus("Stopping after the current clip…");
       });
       stopBtn.style.flexShrink = "0";
-      // Offered for any run, any clip count: runGeneration() freezes the whole panel into
-      // its own snapshot (`rs`) the moment it starts, so editing the live panel afterward
-      // — to prep this queue entry, or just because a run takes a while — can never leak
-      // into a clip the running snapshot hasn't rendered yet, no matter how many clips are
-      // still ahead of it.
-      //
-      // Like ComfyUI's own queue: every click snapshots the whole panel as-is and appends
-      // it as one more entry. When the current run finishes cleanly, entry #1 takes over
-      // the panel and restarts; when THAT one finishes, #2 takes over, and so on — a plain
-      // FIFO, not a single toggle.
-      const nextGenBtn = button("⏭ Next Gen", null);
-      nextGenBtn.style.cssText += "flexShrink:0;";
-      nextGenBtn.style.display = "none";
-      nextGenBtn.title = "Snapshot this exact panel and append it to the queue — takes over once everything ahead of it finishes.";
-      // Small badge button next to it opens the full list — same idea as ComfyUI's own
-      // queue button, just scoped to this node's Next Gen entries.
-      const queueListBtn = el("button", { type: "button", text: "📋", title: "View queued runs", style: {
-        cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "0 8px",
-        borderRadius: "6px", background: C.bg3, color: C.text, border: `1px solid ${C.border}`,
-        display: "none", flexShrink: "0", position: "relative",
-      }});
-      const queueCountDot = el("div", { style: {
-        position: "absolute", top: "-5px", right: "-5px", minWidth: "14px", height: "14px",
-        borderRadius: "7px", background: BRAND, color: "#fff", fontSize: "9px", fontWeight: "700",
-        display: "flex", alignItems: "center", justifyContent: "center", padding: "0 2px",
-      }});
-      queueListBtn.appendChild(queueCountDot);
-      let nextQueue = [];
-      function summarizeQueued(snap) {
-        const active = (snap.prompts || []).filter(p => p && p.enabled !== false && (p.text || "").trim());
-        const first = active[0]?.text || "(no prompt text)";
-        return `${active.length} clip${active.length === 1 ? "" : "s"} · ${String(first).slice(0, 40)}${first.length > 40 ? "…" : ""}`;
-      }
-      function renderNextQueue() {
-        nextGenBtn.textContent = nextQueue.length ? `⏭ Next Gen (${nextQueue.length})` : "⏭ Next Gen";
-        nextGenBtn.style.background = nextQueue.length ? BRAND : "";
-        queueListBtn.style.display = nextQueue.length ? "flex" : "none";
-        queueCountDot.textContent = String(nextQueue.length);
-        if (queueListOv.el.style.display !== "none") renderQueueListPopup();
-      }
-      nextGenBtn.onclick = () => {
-        nextQueue.push(JSON.parse(JSON.stringify(state)));
-        renderNextQueue();
-      };
-      queueListBtn.addEventListener("click", () => {
-        renderQueueListPopup();
-        queueListOv.el.style.display = "flex";
+      const genRow = row([genBtn, stopBtn]);
+      seedGenWrap.appendChild(genRow);
+      let running = false, stopRequested = false;
+      // Next Gen: the queue puts a snapshot on this panel and runs the same Generate.
+      registerQueueScreen("ltx25", {
+        snapshot: () => { const c = JSON.parse(JSON.stringify(state)); c._relay = null; return c; },
+        apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); renderPills(); renderLeft(); },
+        run: async () => { lastError = ""; await runGeneration(); return lastError; },
+        busy: () => running,
+        genBtn, stopBtn, previewBox,
       });
-      seedGenWrap.appendChild(row([genBtn, stopBtn, nextGenBtn, queueListBtn]));
-
-      // ── Queued-runs popup ──────────────────────────────────────────────────
-      const queueListOv = { el: el("div", { style: {
-        position: "absolute", inset: "0", zIndex: "9998", background: "rgba(11,11,11,0.97)",
-        borderRadius: "inherit", display: "none", flexDirection: "column", padding: "14px", boxSizing: "border-box",
-      }})};
-      const queueListTop = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0", marginBottom: "10px" } });
-      queueListTop.appendChild(el("div", { text: "Next Gen queue", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
-      const queueListClose = el("button", { type: "button", text: "✕", style: {
-        cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px",
-        borderRadius: "6px", border: "none", background: "#c0392b", color: "#fff",
-      }});
-      queueListClose.addEventListener("click", () => { queueListOv.el.style.display = "none"; });
-      queueListTop.appendChild(queueListClose);
-      const queueListBody = el("div", { style: { flex: "1", overflowY: "auto", display: "flex", flexDirection: "column", gap: "6px" } });
-      queueListOv.el.append(queueListTop, queueListBody);
-      function renderQueueListPopup() {
-        clear(queueListBody);
-        if (!nextQueue.length) {
-          queueListBody.appendChild(el("div", { text: "Nothing queued.", style: { color: C.muted, fontSize: "11px" } }));
-          return;
-        }
-        nextQueue.forEach((snap, idx) => {
-          const row_ = el("div", { style: {
-            display: "flex", alignItems: "center", gap: "8px", background: C.bg1,
-            border: `1px solid ${C.border}`, borderRadius: "8px", padding: "8px 10px",
-          }});
-          row_.appendChild(el("div", { text: `#${idx + 1}`, style: { color: BRAND, fontSize: "12px", fontWeight: "700", flexShrink: "0" } }));
-          row_.appendChild(el("div", { text: summarizeQueued(snap), style: { flex: "1", fontSize: "11px", color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }));
-          const cancelBtn = el("button", { type: "button", text: "✕ Cancel", style: {
-            cursor: "pointer", fontFamily: "inherit", fontSize: "10px", padding: "4px 8px",
-            borderRadius: "5px", background: "#c0392b", color: "#fff", border: "none", flexShrink: "0",
-          }});
-          cancelBtn.addEventListener("click", () => {
-            nextQueue.splice(idx, 1);
-            renderNextQueue(); renderQueueListPopup();
-          });
-          row_.appendChild(cancelBtn);
-          queueListBody.appendChild(row_);
-        });
-      }
 
       // ══ RELAY LOOP ══════════════════════════════════════════════════════════
-      let running = false, stopRequested = false;
 
       // Keeps a near-silent tone playing for the whole run (across Next Gen chaining too),
       // same trick the web version uses. A backgrounded/minimized tab gets throttled by the
@@ -2661,7 +2584,7 @@ export function renderLtx25(container: HTMLElement) {
       // scoped to its own `running`/`nextQueue`, so one busy node warns without implicating
       // any other node or queue.
       const onBeforeUnload = (e) => {
-        if (!running && !nextQueue.length) return;
+        if (!running) return;
         e.preventDefault();
         e.returnValue = "";
       };
@@ -2811,7 +2734,6 @@ export function renderLtx25(container: HTMLElement) {
         startWakeAudio();
         startQueueWatch();
         genBtn.disabled = true; genBtn.textContent = "⏳ Preparing…";
-        nextGenBtn.style.display = "none";
         resetPreview(); barInner.style.width = "0%"; startClock();
 
         try {
@@ -2890,7 +2812,6 @@ export function renderLtx25(container: HTMLElement) {
           const active = resume ? (resume.activeIdx || []).map(i => ({ i })) : activePrompts(rs);
           if (!active.length) throw new Error("No prompts are switched on.");
           totClip = active.length;
-          nextGenBtn.style.display = "";
           const clipRecords = resume ? resume.clipRecords.slice() : [];
           // Only Image to Video takes the panel's frames; Director places its images on the timeline.
           const framesFromPanel = rs.generationMode === "firstlast";
@@ -3248,26 +3169,12 @@ export function renderLtx25(container: HTMLElement) {
           // otherwise sit on the whole card until the next one. The run is over here —
           // nothing in this node still needs the weights.
           try { await freeMemory(); } catch {}
-          // Entry #1 of the Next Gen queue takes over the live panel and restarts, but
-          // only on a clean finish — a stopped or errored run shouldn't silently barrel
-          // into whatever's queued, so Stop drops the whole queue, not just this run.
-          const queued = (!stopRequested && nextQueue.length) ? nextQueue.shift() : null;
-          if (stopRequested) nextQueue = [];
-          if (!queued && lastResultURL) showResultVideo(lastResultURL, { final: true });
-          // Truly idle now (nothing queued to hand off to) — Next Gen only makes sense
-          // while a run is live to append behind, so hide it instead of leaving it sitting
-          // there forever after the first Generate of the session.
-          if (!queued) { stopWakeAudio(); stopQueueWatch(); nextGenBtn.style.display = "none"; }
+          if (lastResultURL) showResultVideo(lastResultURL, { final: true });
+          stopWakeAudio(); stopQueueWatch();
           running = false; stopRequested = false;
           genBtn.disabled = false; genBtn.textContent = "▶ Generate";
-          renderNextQueue();
           badge.textContent = badge.textContent.replace("● LIVE", "").trim() || badge.textContent;
           stopClock();
-          if (queued) {
-            Object.assign(state, queued);
-            persist(); renderPills(); renderLeft();
-            setTimeout(() => runGeneration(), 50);
-          }
         }
       }
       // Not `genBtn.onclick = runGeneration` — onclick hands the handler the click Event
@@ -3283,7 +3190,7 @@ export function renderLtx25(container: HTMLElement) {
       }});
       const helpTop = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0", marginBottom: "10px" } });
       helpTop.appendChild(el("div", { text: "LTX 2.5 ONE STUDIO — Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
-      helpTop.appendChild(button("✕", () => helpEl.style.display = "none", "danger"));
+      helpTop.appendChild(button("Close", () => helpEl.style.display = "none", "danger"));
       helpEl.appendChild(helpTop);
       const helpBody = el("div", { style: { flex: "1", overflowY: "auto", display: "flex", flexDirection: "column", gap: "10px" } });
       helpBody.className = "ltx25-lp";
@@ -3464,7 +3371,6 @@ export function renderLtx25(container: HTMLElement) {
       ctx.pickVideoFromGallery = (onPick, opts) => galleryOv.showPicker(onPick, opts);
 
       root.appendChild(helpEl);
-      root.appendChild(queueListOv.el);
 
       document.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
@@ -3473,7 +3379,6 @@ export function renderLtx25(container: HTMLElement) {
         if (promptEditOv?.isOpen()) { promptEditOv.hide(); return; }
         if (galleryOv?.isOpen())   { galleryOv.hide(); return; }
         if (helpEl.style.display !== "none") { helpEl.style.display = "none"; return; }
-        if (queueListOv.el.style.display !== "none") { queueListOv.el.style.display = "none"; return; }
         if (settingsOv?.el.style.display !== "none") { settingsOv.hide(); return; }
       });
 

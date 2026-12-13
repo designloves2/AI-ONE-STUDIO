@@ -41,6 +41,7 @@ import { withCurrent } from "../../shared/samplerLists";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
 import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
+import { registerQueueScreen } from "../../shared/studioQueue";
 import { mountRhSwitch } from "../../shared/rhScreen";
 
 export function renderSDXL(root: HTMLElement) {
@@ -353,6 +354,24 @@ export function renderSDXL(root: HTMLElement) {
   } as any);
   wrap.style.position = "relative";
   wrap.appendChild(settingsOv.el);
+
+  // Next Gen: the queue puts a snapshot on this panel and runs the same Generate.
+  let runError = "";
+  registerQueueScreen("sdxl", {
+    snapshot: () => JSON.parse(JSON.stringify(state)),
+    apply: (snap) => {
+      Object.assign(state, JSON.parse(JSON.stringify(snap)));
+      persist(); renderModeBar(); renderLeftPanel(); refreshPromptBox(); seedInput.value = String(state.seed ?? 0);
+      turboCtx.refreshTurbo?.(); renderSendTo(); restorePreviewForMode();
+    },
+    run: async () => {
+      runError = warnTag.textContent = "";
+      await runGen("sdxl", generate);
+      return runError || warnTag.textContent || "";
+    },
+    busy: () => samplingActive,
+    genBtn, stopBtn, previewBox,
+  });
 
   const sendCb = (mode: string, field: string, _extra: string | undefined, filename: string) => {
     (state as any)[field] = filename;
@@ -683,6 +702,7 @@ export function renderSDXL(root: HTMLElement) {
     else if (state.seedMode === "increment") { state.seed = (state.seed || 0) + 1; seedInput.value = String(state.seed); }
     else if (state.seedMode === "decrement") { state.seed = Math.max(0, (state.seed || 0) - 1); seedInput.value = String(state.seed); }
     persist();
+    const runMode = state.mode;   // results belong to this tab, even if another is open when they arrive
 
     samplingActive = true;
     genBtn.style.display = "none";
@@ -732,17 +752,18 @@ export function renderSDXL(root: HTMLElement) {
       const out = Object.values(result.byNode).find((o: any) => o.images?.length) as any;
       if (out) {
         const im = out.images[0];
-        modeResults[state.mode] = { filename: im.filename, subfolder: im.subfolder || "", type: im.type || "output" };
+        modeResults[runMode] = { filename: im.filename, subfolder: im.subfolder || "", type: im.type || "output" };
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, prompt: getModePrompt(state, state.mode), ...(cam?.meta || {}) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...state, mode: runMode, prompt: getModePrompt(state, runMode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";
       progressInner.style.width = "100%";
     } catch (e: any) {
       statusText.textContent = `Error: ${e.message || e}`;
+      runError = e.message || String(e);
       restorePreviewForMode();
     } finally {
       samplingActive = false;
@@ -781,7 +802,7 @@ function createHelpOverlay() {
   const ov = el("div", { style: { position: "fixed", inset: "0", zIndex: "10001", background: "rgba(0,0,0,0.85)", display: "none", alignItems: "center", justifyContent: "center" } });
   const box = el("div", { style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", padding: "16px", width: "min(640px, 92vw)", maxHeight: "85vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: "10px" } });
   const hdr = el("div", { style: { display: "flex", alignItems: "center", gap: "8px" } });
-  hdr.append(el("div", { text: "❔ SDXL Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (ov.style.display = "none"), "danger"));
+  hdr.append(el("div", { text: "❔ SDXL Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("Close", () => (ov.style.display = "none"), "danger"));
   const body = el("div", { style: { color: C.text, fontSize: "12px", lineHeight: "1.7" } });
   body.innerHTML = `
     <b>Modes</b>: T2I, I2I, Inpaint, Outpaint, Upscale (ESRGAN / Refiner submodes).<br>

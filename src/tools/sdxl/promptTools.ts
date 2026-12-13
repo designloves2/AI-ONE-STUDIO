@@ -36,7 +36,7 @@ export function createPromptExpandOverlay(getPrompt: () => string, setPrompt: (t
   const box = el("div", { class: "aos-llm-box", style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", padding: "12px", width: "min(980px, 94vw)", height: "min(660px, 88vh)", display: "flex", flexDirection: "column", gap: "8px" } });
 
   const hdr = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
-  hdr.append(el("div", { text: "Edit Prompt", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (ov.style.display = "none"), "danger"));
+  hdr.append(el("div", { text: "Edit Prompt", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("Close", () => (ov.style.display = "none"), "danger"));
 
   const tabBar = el("div", { style: { display: "flex", gap: "4px", flexShrink: "0" } });
   function mkTab(text: string) {

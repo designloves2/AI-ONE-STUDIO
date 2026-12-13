@@ -151,6 +151,7 @@ import { ltxUpscaleReady, ltxUpscaleMissing, type LtxLoraEntry } from "./core";
 import { faceRefineReady, faceRefineMissing } from "./core";
 import { attachLeftResize } from "../../shared/leftResize";
 import { mountRhSwitch, rhOn, rhActive } from "../../shared/rhScreen";
+import { registerQueueScreen } from "../../shared/studioQueue";
 import { viewListener } from "../../shared/viewScope";
 import { applyRhMemory } from "../../shared/rhModelSearch";
 
@@ -238,7 +239,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       maxWidth: "80%", textAlign: "center", pointerEvents: "none", transition: "opacity .3s", opacity: "0",
     },
   });
+  let lastError = "";
   function showPopup(msg: string, isError = true) {
+    if (isError) lastError = msg;
     pop.textContent = msg;
     pop.style.color = isError ? C.err : BRAND;
     pop.style.opacity = "1";
@@ -279,7 +282,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     const box = el("div", { class: "flex flex-col gap-2", style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", padding: "16px 18px", width: "380px", maxWidth: "94%", maxHeight: "80vh", boxShadow: "0 16px 50px rgba(0,0,0,0.6)" } });
     const hdr = el("div", { class: "flex items-center gap-2" }, [
       el("div", { text: "Manage saved presets", class: "flex-1", style: { color: "#fff", fontSize: "13px", fontWeight: "700" } }),
-      button("✕", () => ov.remove(), "danger"),
+      button("Close", () => ov.remove(), "danger"),
     ]);
     // Export/Import the whole saved-preset list as a plain JSON file — for sharing a set with
     // someone else or backing it up outside the server's own storage. Mirrors node 3dfe3e2.
@@ -435,7 +438,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     style: { display: "none", background: "rgba(11,11,11,0.98)" },
   });
   const helpTop = el("div", { class: "flex items-center gap-2 shrink-0" });
-  helpTop.append(el("div", { text: "MiniMax H3 ONE STUDIO — Help", class: "text-white text-sm font-bold flex-1" }), button("✕", () => (helpOv.style.display = "none"), "danger"));
+  helpTop.append(el("div", { text: "MiniMax H3 ONE STUDIO — Help", class: "text-white text-sm font-bold flex-1" }), button("Close", () => (helpOv.style.display = "none"), "danger"));
   const helpBody = el("div", { class: "flex-1 overflow-y-auto flex flex-col gap-2.5" });
   ([
     ["How the relay works", "A clip's length is capped by the model's frame grid, so a long video is rendered as several clips, one queue submission each. Every clip is saved on its own, and when the run finishes they're concatenated into one file. ComfyUI unloads models between submissions, which is what keeps a 16GB card from spilling into system memory on a long run."],
@@ -3951,7 +3954,6 @@ export function renderMinimaxH3(container: HTMLElement) {
 
     running = true; stopRequested = false;
     genBtn.disabled = true; genBtn.textContent = "⏳ Face Refine…";
-    nextGenBtn.style.display = "none";
     setLeftLocked(true);
     resetPreview(); barInner.style.width = "0%";
     startClock();
@@ -4484,7 +4486,6 @@ export function renderMinimaxH3(container: HTMLElement) {
     genBtn.disabled = true;
     const genLabel = genBtn.textContent;
     genBtn.textContent = "⏳ Running…";
-    if (opts.final) nextGenBtn.style.display = "";   // Next Gen: queue the panel as it is now (final runs only)
     setStatus(opts.final ? "Image Generator — rendering…" : "Image Generator — preview…");
     resetPreview();
     startClock();
@@ -4582,23 +4583,11 @@ export function renderMinimaxH3(container: HTMLElement) {
       setStatus(`Error: ${why || e.message}`);
       showPopup(why || e.message, true);
     } finally {
-      // Next Gen (final runs only): entry #1 takes over the panel once this run finished cleanly; Stop drops the whole queue.
-      const queued = (opts.final && !stopRequested && nextQueue.length) ? nextQueue.shift() : null;
-      if (opts.final && stopRequested) nextQueue = [];
-      if (opts.final && !queued) nextGenBtn.style.display = "none";
       running = false;
       if (opts.final) stopRequested = false;
       genBtn.disabled = false; genBtn.textContent = genLabel || "▶ Generate";
       try { await freeMemory(); } catch {}
-      renderNextQueue();
       stopClock();
-      if (queued) {
-        Object.assign(state, queued);
-        persist();
-        renderPills();
-        renderLeft();
-        setTimeout(() => dispatchGenerate(), 50);
-      }
     }
   }
 
@@ -6365,98 +6354,23 @@ export function renderMinimaxH3(container: HTMLElement) {
   // 보냈는데 연결이 끊겨서 이 세션은 running=false인 채 새로고침됐다" 같은 경우 Stop을 아예
   // 누를 수가 없었다. /interrupt는 어차피 ComfyUI 전역 인터럽트라 누가 큐를 넣었는지와 무관하게
   // 항상 보낼 수 있어야 한다 — 그래서 상시 활성화로 바꾼다.
-  // Only offered for a single-prompt run: with one prompt, the whole clip's graph is
-  // already built and queued by the time this could be clicked, so editing the panel
-  // afterward (to prepare the next run) can never leak into the one in flight. A
-  // multi-clip run reads state.prompts live per clip on purpose, and that's exactly
-  // what this queue would corrupt if it were allowed there too.
-  //
-  // Like ComfyUI's own queue: every click snapshots the whole panel as-is and appends
-  // it as one more entry. When the current run finishes cleanly, entry #1 takes over
-  // the panel and restarts; when THAT one finishes, #2 takes over, and so on — a plain
-  // FIFO, not a single toggle.
-  const nextGenBtn = button("⏭ Next Gen", null);
-  nextGenBtn.style.flexShrink = "0";
-  nextGenBtn.style.display = "none";
-  nextGenBtn.title = "Snapshot this exact panel and append it to the queue — takes over once everything ahead of it finishes.";
-  const queueListBtn = el("button", {
-    type: "button", text: "📋", title: "View queued runs",
-    style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "0 8px", borderRadius: "6px", background: C.bg3, color: C.text, border: `1px solid ${C.border}`, display: "none", flexShrink: "0", position: "relative" },
-  });
-  const queueCountDot = el("div", {
-    style: { position: "absolute", top: "-5px", right: "-5px", minWidth: "14px", height: "14px", borderRadius: "7px", background: BRAND, color: "#fff", fontSize: "9px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 2px" },
-  });
-  queueListBtn.appendChild(queueCountDot);
-  let nextQueue: MinimaxState[] = [];
-  function summarizeQueued(snap: MinimaxState) {
-    if (snap.generationMode === "imagegen") {
-      const kind = snap.imageGenMode === "charsheet" ? "Character Sheet" : snap.imageGenMode === "ref2i" ? "R2I" : "T2I";
-      const t = String(snap.imgPrompt || "");
-      return `${kind} · ${t.slice(0, 40)}${t.length > 40 ? "…" : ""}`;
-    }
-    const active = (snap.prompts || []).filter((p) => p && p.enabled !== false && (p.text || "").trim());
-    const first = active[0]?.text || "(no prompt text)";
-    return `${active.length} clip${active.length === 1 ? "" : "s"} · ${String(first).slice(0, 40)}${first.length > 40 ? "…" : ""}`;
-  }
-  function renderNextQueue() {
-    nextGenBtn.textContent = nextQueue.length ? `⏭ Next Gen (${nextQueue.length})` : "⏭ Next Gen";
-    nextGenBtn.style.background = nextQueue.length ? BRAND : "";
-    queueListBtn.style.display = nextQueue.length ? "flex" : "none";
-    queueCountDot.textContent = String(nextQueue.length);
-    if (queueListOv.style.display !== "none") renderQueueListPopup();
-  }
-  nextGenBtn.addEventListener("click", () => {
-    nextQueue.push(JSON.parse(JSON.stringify(state)));
-    renderNextQueue();
-  });
-  queueListBtn.addEventListener("click", () => {
-    renderQueueListPopup();
-    queueListOv.style.display = "flex";
-  });
-  const genRow = row([genBtn, stopBtn, nextGenBtn, queueListBtn]);
+  const genRow = row([genBtn, stopBtn]);
   seedGenWrap.appendChild(genRow);
   mountRhSwitch(genRow);
   viewListener(window, "tj-rh-changed", () => renderLeft());
   viewListener(window, "tj-local-changed", () => { if (state.generationMode === "facerefine") renderLeft(); });
 
-  // ── Next Gen queue popup ──────────────────────────────────────────
-  const queueListOv = el("div", {
-    class: "fixed inset-0 z-[9998] flex-col p-3.5 gap-2.5 box-border",
-    style: { display: "none", background: "rgba(11,11,11,0.97)" },
-  });
-  const queueListTop = el("div", { class: "flex items-center gap-2 shrink-0" });
-  queueListTop.append(
-    el("div", { text: "Next Gen queue", class: "text-white text-sm font-bold flex-1" }),
-    button("✕", () => { queueListOv.style.display = "none"; }, "danger")
-  );
-  const queueListBody = el("div", { class: "flex-1 overflow-y-auto flex flex-col gap-1.5" });
-  queueListOv.append(queueListTop, queueListBody);
-  function renderQueueListPopup() {
-    clear(queueListBody);
-    if (!nextQueue.length) {
-      queueListBody.appendChild(el("div", { text: "Nothing queued.", style: { color: C.muted, fontSize: "11px" } }));
-      return;
-    }
-    nextQueue.forEach((snap, idx) => {
-      const rowEl = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "8px 10px" } });
-      rowEl.appendChild(el("div", { text: `#${idx + 1}`, style: { color: BRAND, fontSize: "12px", fontWeight: "700", flexShrink: "0" } }));
-      rowEl.appendChild(el("div", { text: summarizeQueued(snap), style: { flex: "1", fontSize: "11px", color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }));
-      const cancelBtn = el("button", { type: "button", text: "✕ Cancel", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "10px", padding: "4px 8px", borderRadius: "5px", background: "#c0392b", color: "#fff", border: "none", flexShrink: "0" } });
-      cancelBtn.addEventListener("click", () => {
-        nextQueue.splice(idx, 1);
-        renderNextQueue();
-        renderQueueListPopup();
-      });
-      rowEl.appendChild(cancelBtn);
-      queueListBody.appendChild(rowEl);
-    });
-  }
-
-  // ══ 생성 릴레이 루프 ═══════════════════════════════════════════════
-  // 원본: one_node_minimax_h3.js의 genBtn.onclick — 클립 하나당 그래프 하나를 큐잉하고,
-  // 완료를 기다린 뒤 다음 클립으로 넘어간다(모델을 계속 들고 있지 않도록 클립 사이 VRAM 해제).
   let running = false;
   let stopRequested = false;
+  // Next Gen: the queue puts a snapshot on this panel and runs the same Generate.
+  registerQueueScreen("minimax_h3", {
+    snapshot: () => JSON.parse(JSON.stringify(state)),
+    apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); renderPills(); renderLeft(); renderPrompts(); },
+    run: async () => { lastError = ""; await dispatchGenerate(); return lastError; },
+    busy: () => running,
+    genBtn, stopBtn, previewBox,
+  });
+
 
   // 브라우저가 백그라운드 탭을 스스로 디스카드했다가 다시 그리면(사용자가 새로고침을
   // 누른 게 아님) 이 클로저 전체가 사라지고 릴레이 루프도 완전히 끊긴다 — 서버(ComfyUI)는
@@ -6620,7 +6534,6 @@ export function renderMinimaxH3(container: HTMLElement) {
 
     running = true; stopRequested = false;
     genBtn.disabled = true; genBtn.textContent = "⏳ LTX Upscale…";
-    nextGenBtn.style.display = "none";
     setLeftLocked(true);
     renderPrompts();
     if (!resume) resetPreview();
@@ -6795,7 +6708,7 @@ export function renderMinimaxH3(container: HTMLElement) {
 
   genBtn.addEventListener("click", () => dispatchGenerate());
   const cloudIds = new Set<string>(); // RunningHub tasks of this run, so Stop cancels exactly these
-  function dispatchGenerate() {
+  async function dispatchGenerate(): Promise<void> {
     if (isCloud() && state.generationMode === "ltxupscale") {
       showPopup(RH_NO, true);
       return;
@@ -6807,14 +6720,13 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (on.length) { showPopup(`${RH_NO}. 먼저 꺼 주세요: ${on.join(", ")}`, true); return; }
     }
     if (isCloud() && state.generationMode === "facerefine" && ["larryvrh", "lightx2v"].includes(state.frTurboMode)) { showPopup(`${RH_NO}. 먼저 꺼 주세요: Turbo`, true); return; }
-    if (state.generationMode === "ltxupscale") { runLtxUpscale(); return; }
-    if (state.generationMode === "facerefine") { runFaceRefine(); return; }
+    if (state.generationMode === "ltxupscale") { return runLtxUpscale(); }
+    if (state.generationMode === "facerefine") return runFaceRefine();
     if (state.generationMode === "imagegen") {
-      if (state.imageGenMode === "charsheet") runCharacterSheet(); else runImageGen({ final: true });
-      return;
+      return state.imageGenMode === "charsheet" ? runCharacterSheet() : runImageGen({ final: true });
     }
-    if (state.generationMode === "postprocess") { runPostprocess({ full: true }); return; }
-    runGenerate();
+    if (state.generationMode === "postprocess") { await runPostprocess({ full: true }); return; }
+    return runGenerate();
   }
 
   async function runGenerate(resume?: RunProgress) {
@@ -6824,7 +6736,6 @@ export function renderMinimaxH3(container: HTMLElement) {
     stopRequested = false;
     genBtn.disabled = true;
     genBtn.textContent = resume ? "⏳ Reconnecting to previous run…" : "⏳ Preparing…";
-    nextGenBtn.style.display = "none";
     if (!resume) resetPreview();
     barInner.style.width = "0%";
     startClock();
@@ -6882,7 +6793,6 @@ export function renderMinimaxH3(container: HTMLElement) {
       // 예전엔 "활성 프롬프트 1개일 때만" 노출했는데, 런 시작 시 패널 전체를 스냅샷
       // 고정(위 rs)하는 지금은 그 제약이 필요 없다 — 몇 클립짜리 런이든 실행 중이면
       // 항상 노출해서 다음 런을 계속 대기열에 쌓을 수 있게 한다.
-      nextGenBtn.style.display = "";
       const clipRecords: any[] = resume ? [...resume.clipRecords] : [];
       let chainFrame: string | null = resume ? resume.chainFrame : (rs.generationMode === "reference" ? null : rs.firstFrameImage || null);
       let prevCheckpointName: string | null = resume ? resume.prevCheckpointName : null;
@@ -7197,12 +7107,6 @@ export function renderMinimaxH3(container: HTMLElement) {
     } finally {
       delete (state as any)._extendFrom; // one-shot: never let a stale flag stitch a later run
       try { await freeMemory(); } catch {}
-      // Entry #1 of the Next Gen queue takes over the live panel and restarts, but only
-      // on a clean finish — a stopped or errored run shouldn't silently barrel into
-      // whatever's queued, so Stop drops the whole queue, not just this run.
-      const queued = !stopRequested && nextQueue.length ? nextQueue.shift() : null;
-      if (stopRequested) nextQueue = [];
-      renderNextQueue();
       running = false;
       stopRequested = false;
       genBtn.disabled = false;
@@ -7210,13 +7114,6 @@ export function renderMinimaxH3(container: HTMLElement) {
       stopClock();
       keepTabAlive(false);
       saveRunProgress(null);
-      if (queued) {
-        Object.assign(state, queued);
-        persist();
-        renderPills();
-        renderLeft();
-        setTimeout(() => dispatchGenerate(), 50);
-      }
     }
   }
 
@@ -7617,7 +7514,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   commonBtn.addEventListener("click", () => commonPromptOv.show());
 
   wrap.dataset.tjNode = "minimax_h3";
-  wrap.append(depBannerEl, subBar, mainRow, assetRow, pop, promptEditOv.el, imgTemplateOv.el, commonPromptOv.el, galleryOv.el, imageGalleryOv.el, settingsOv.el, helpOv, queueListOv);
+  wrap.append(depBannerEl, subBar, mainRow, assetRow, pop, promptEditOv.el, imgTemplateOv.el, commonPromptOv.el, galleryOv.el, imageGalleryOv.el, settingsOv.el, helpOv);
   container.appendChild(wrap);
   document.body.appendChild(galleryOv.playerEl); // 풀스크린 플레이어는 다른 모든 것 위에 떠야 하므로 body 직속
 

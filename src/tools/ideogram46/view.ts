@@ -9,6 +9,7 @@ import { createTurboToggle } from "../../shared/turboLora";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
 import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { createAssetTab } from "../../shared/assetTab";
+import { registerQueueScreen } from "../../shared/studioQueue";
 import { openGallery, previewSendRow, registerImageScreen } from "../../shared/unifiedGallery";
 import { createTemplateOverlay } from "../../shared/promptTemplateOverlay";
 import { recordPrompt } from "../../shared/promptHistory";
@@ -299,6 +300,7 @@ export function renderIdeogram46(root: HTMLElement) {
       statusText.textContent = "Done";
     } catch (e: any) {
       statusText.textContent = e?.message === "cancelled" ? "Stopped" : `Error: ${e.message || e}`;
+      if (e?.message !== "cancelled") runError = e.message || String(e);
       restorePreview();
     } finally { done(); }
   }
@@ -313,12 +315,21 @@ export function renderIdeogram46(root: HTMLElement) {
   });
   wrap.appendChild(galleryOv.el);
   registerImageScreen("ideogram46", { gallery: galleryOv, apply: (t, name) => { state[t.field] = name; state.mode = t.mode; persist(); renderModeBar(); renderMode(); } });
+  // Next Gen: the queue puts a snapshot on this panel and runs the same Generate.
+  let runError = "";
+  registerQueueScreen("ideogram46", {
+    snapshot: () => JSON.parse(JSON.stringify(state)),
+    apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); seedField.value = String(state.seed); renderModeBar(); renderMode(); },
+    run: async () => { runError = ""; await runGen("ideogram46", generate); return runError; },
+    busy: () => running,
+    genBtn, stopBtn, previewBox,
+  });
   const templateOv = createTemplateOverlay("ideogram46", () => state.mode, (t) => magic.loadPrompt(t));
   wrap.appendChild(templateOv.el);
   wrap.appendChild(magic.el);
 
   const helpEl = el("div", { style: { position: "absolute", inset: "0", zIndex: "10002", background: "rgba(11,11,11,0.98)", display: "none", flexDirection: "column", padding: "14px", gap: "10px", boxSizing: "border-box" } });
-  helpEl.append(row([el("div", { text: "Manual — Ideogram 4.6 ONE STUDIO", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("✕", () => (helpEl.style.display = "none"), "danger")]),
+  helpEl.append(row([el("div", { text: "Manual — Ideogram 4.6 ONE STUDIO", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("Close", () => (helpEl.style.display = "none"), "danger")]),
     el("div", { text: MANUAL_TEXT, style: { flex: "1", overflowY: "auto", fontSize: "11.5px", lineHeight: "1.7", color: C.text, whiteSpace: "pre-wrap" } }));
   wrap.appendChild(helpEl);
 

@@ -273,9 +273,9 @@ export function openFullscreen(url: string, kind: "image" | "video" = "image") {
       ? el("video", { src: url, controls: "", autoplay: "", style: { maxWidth: "95vw", maxHeight: "95vh", objectFit: "contain", borderRadius: "6px" } })
       : el("img", { src: url, style: { maxWidth: "95vw", maxHeight: "95vh", objectFit: "contain", borderRadius: "6px", userSelect: "none" } });
   const closeBtn = el("button", {
-    text: "✕",
+    text: "Close",
     type: "button",
-    style: { position: "fixed", top: "16px", right: "16px", background: "rgba(40,40,40,0.9)", color: "#fff", border: "none", borderRadius: "50%", width: "40px", height: "40px", fontSize: "18px", cursor: "pointer", zIndex: "1" },
+    style: { position: "fixed", top: "16px", right: "16px", background: "rgba(40,40,40,0.9)", color: "#fff", border: "none", borderRadius: "8px", padding: "5px 12px", fontSize: "13px", cursor: "pointer", zIndex: "1" },
   });
   function close() {
     if (kh) document.removeEventListener("keydown", kh);

@@ -39,7 +39,7 @@ export function createPromptExpandOverlay(getPrompt: () => string, setPrompt: (t
     // Edit 탭엔 자체 적용 버튼이 없어서(Enhance/Image→Prompt 탭만 있었음), 직접 편집한 내용을
     // 반영할 방법이 없었다 — 헤더에 상시 노출되는 완료 버튼으로 어느 탭에 있든 editTA 내용을 반영.
     button("✓ Done", () => { setPrompt(editTA.value); ov.style.display = "none"; }, "primary"),
-    button("✕", () => (ov.style.display = "none"), "danger")
+    button("Close", () => (ov.style.display = "none"), "danger")
   );
 
   const tabBar = el("div", { style: { display: "flex", gap: "4px", flexShrink: "0" } });

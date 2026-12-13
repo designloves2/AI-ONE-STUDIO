@@ -1293,7 +1293,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   const pTop = el("div", { class: "shrink-0 flex items-center gap-2.5 text-white", style: { padding: "10px 14px" } });
   const pTitle = el("div", { class: "text-[13px] font-semibold flex-1 overflow-hidden text-ellipsis whitespace-nowrap" });
   const pPos = el("div", { class: "text-[11px]", style: { color: "#9a9a9a" } });
-  const pClose = el("button", { type: "button", text: "✕", title: "Close (Esc)", style: { cursor: "pointer", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none", borderRadius: "6px", width: "30px", height: "30px", fontSize: "14px" } });
+  const pClose = el("button", { type: "button", text: "Close", title: "Close (Esc)", style: { cursor: "pointer", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none", borderRadius: "6px", padding: "5px 12px", fontSize: "14px" } });
   // Video Download (button + right-click menu on the clip; the app has no browser menu)
   const pDown = el("button", { type: "button", text: "⬇ Video Download", title: "Save this clip to your computer", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "0 12px", height: "30px", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none", borderRadius: "6px" } });
   pDown.addEventListener("click", async () => {
@@ -1732,7 +1732,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       footBtn("⧉ Prompt Copy", "Copy the prompt to the clipboard", () => doCopyPrompt(promptText)),
     ]);
 
-    const closeBtn = el("button", { type: "button", text: "✕", style: { position: "absolute", top: "8px", right: "8px", width: "26px", height: "26px", border: "none", borderRadius: "6px", background: "rgba(255,255,255,0.08)", color: C.text, cursor: "pointer", fontSize: "13px" } });
+    const closeBtn = el("button", { type: "button", text: "Close", style: { position: "absolute", top: "8px", right: "8px", padding: "5px 12px", border: "none", borderRadius: "6px", background: "rgba(255,255,255,0.08)", color: C.text, cursor: "pointer", fontSize: "13px" } });
 
     const box = el("div", { class: "flex flex-col gap-3", style: { position: "relative", background: "#141414", border: `1px solid ${C.border}`, borderRadius: "10px", width: "760px", maxWidth: "94%", padding: "16px", boxShadow: "0 16px 50px rgba(0,0,0,0.65)" } }, [
       el("div", { text: "Prompt", style: { color: "#fff", fontSize: "13px", fontWeight: "700" } }),

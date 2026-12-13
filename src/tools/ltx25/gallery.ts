@@ -1301,9 +1301,9 @@ export function createGalleryOverlay(state, ctx) {
   }});
   const pTitle = el("div", { style: { fontSize: "13px", fontWeight: "600", flex: "1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } });
   const pPos = el("div", { style: { fontSize: "11px", color: "#9a9a9a" } });
-  const pClose = el("button", { type: "button", text: "✕", title: "Close (Esc)", style: {
+  const pClose = el("button", { type: "button", text: "Close", title: "Close (Esc)", style: {
     cursor: "pointer", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none",
-    borderRadius: "6px", width: "30px", height: "30px", fontSize: "14px",
+    borderRadius: "6px", padding: "5px 12px", fontSize: "14px",
   }});
   // Video Download (button + right-click menu on the clip; the app has no browser menu)
   const pDown = el("button", { type: "button", text: "⬇ Video Download", title: "Save this clip to your computer", style: {
@@ -1808,8 +1808,8 @@ export function createGalleryOverlay(state, ctx) {
       footBtn("⧉ Prompt Copy", "Copy the prompt to the clipboard", () => doCopyPrompt(promptText)),
     ]);
 
-    const closeBtn = el("button", { type: "button", text: "✕", style: {
-      position: "absolute", top: "8px", right: "8px", width: "26px", height: "26px",
+    const closeBtn = el("button", { type: "button", text: "Close", style: {
+      position: "absolute", top: "8px", right: "8px", padding: "5px 12px",
       border: "none", borderRadius: "6px", background: "rgba(255,255,255,0.08)", color: C.text,
       cursor: "pointer", fontSize: "13px",
     }});

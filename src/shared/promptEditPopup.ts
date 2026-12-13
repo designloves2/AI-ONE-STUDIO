@@ -287,7 +287,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   hdr.append(el("div", { text: cfg.title || "Prompt Edit", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
   const doneBtn = purpleBtn("✓ Done");
   doneBtn.addEventListener("click", () => { applyNow(); hide(); });
-  const closeBtn = el("button", { type: "button", text: "✕", style: { background: C.bg2, color: C.err, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "9px 12px", cursor: "pointer", fontSize: "13px" } });
+  const closeBtn = el("button", { type: "button", text: "Close", style: { background: C.bg2, color: C.err, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "9px 12px", cursor: "pointer", fontSize: "13px" } });
   closeBtn.addEventListener("click", () => hide());
   hdr.append(doneBtn, closeBtn);
 

@@ -83,7 +83,7 @@ export function createSettingsOverlay(state: QEState, ctx: SettingsCtx) {
   const topRow = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   topRow.appendChild(el("div", { text: "⚙ Settings — Qwen Image Edit 2511", style: { color: "#ffffff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
   const saveAllBtn = button("💾 Save All", () => saveAll(), "primary");
-  const closeBtn = button("✕", () => (ov.style.display = "none"), "danger");
+  const closeBtn = button("Close", () => (ov.style.display = "none"), "danger");
   topRow.append(saveAllBtn, closeBtn);
   ov.appendChild(topRow);
 

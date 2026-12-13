@@ -215,7 +215,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
 
   const topRow = el("div", { class: "aos-gallery-hdr", style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   topRow.appendChild(el("div", { text: "🖼 Pick an image from the gallery", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
-  const closeBtn = el("button", { type: "button", text: "✕", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: "none", background: "#c0392b", color: "#fff" } });
+  const closeBtn = el("button", { type: "button", text: "Close", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "5px 10px", borderRadius: "6px", border: "none", background: "#c0392b", color: "#fff" } });
   closeBtn.addEventListener("click", () => close());
   const cacheBtn = createCacheButton(() => (
     activeTool.id === INPUT_TOOL.id ? { root: "input" as const, subfolder: activeFolder, recursive: false }

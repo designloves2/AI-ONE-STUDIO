@@ -25,7 +25,7 @@ export function createTemplateOverlay(
 
   const hdr = el("div", { style: { display: "flex", alignItems: "center", gap: "8px" } });
   hdr.appendChild(el("div", { text: "📋 Prompt Templates", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }));
-  const closeBtn = button("✕", () => (ov.style.display = "none"), "danger");
+  const closeBtn = button("Close", () => (ov.style.display = "none"), "danger");
   hdr.appendChild(closeBtn);
   box.appendChild(hdr);
   ov.appendChild(box);

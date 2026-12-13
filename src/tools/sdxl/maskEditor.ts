@@ -211,5 +211,8 @@ export function createMaskEditor(state: SDXLState, persist: () => void) {
     return saveMask();
   }
 
+  // the Next Gen queue saves the painted mask before it takes the panel
+  editorPanel.dataset.tjMask = "1";
+  (editorPanel as any)._tjFlush = autoSaveIfNeeded;
   return { editorPanel, loadSourceImage, autoSaveIfNeeded };
 }

@@ -3,6 +3,20 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.54.0] — 2026-12-13
+
+### Added
+- Next Gen queue shared by video (MiniMax H3, LTX 2.5) and every image model and UPSCALE: add from any screen, runs one at a time, results stay on the screen they came from, survives a reload, Stop pauses (node v1.96.x, PORT_LEDGER 176).
+- Backend lock (🔒) next to the local / RunningHub switch.
+
+### Changed
+- Next Gen saves a painted mask first, so Save Mask is not needed.
+- Window close buttons read "Close" instead of ✕.
+- UPSCALE: the run buttons sit at the bottom of the left column, like the other screens.
+
+### Known limitations
+- After a reload, an LTX 2.5 render that was started directly (not from the queue) may be generated once more.
+
 ## [0.53.2] — 2026-12-13
 
 ### Fixed

@@ -213,6 +213,9 @@ export function createMaskEditor(state: AnimaState, persist: () => void, imageFi
     return saveMask();
   }
 
+  // the Next Gen queue saves the painted mask before it takes the panel
+  editorPanel.dataset.tjMask = "1";
+  (editorPanel as any)._tjFlush = autoSaveIfNeeded;
   void imageField;
   return { editorPanel, loadSourceImage, autoSaveIfNeeded };
 }

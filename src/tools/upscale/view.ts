@@ -11,6 +11,7 @@ import { rhMaybe, rhDone, rhOn, mountRhSwitch } from "../../shared/rhScreen";
 import { isCloud } from "../../shared/cloudMode";
 import { viewListener } from "../../shared/viewScope";
 import { createGalleryOverlay } from "../krea2/galleryOverlay";
+import { registerQueueScreen } from "../../shared/studioQueue";
 import { openGallery, previewSendRow, registerImageScreen } from "../../shared/unifiedGallery";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
 import { createCompareView, type ZoomView } from "../../shared/panZoom";
@@ -85,7 +86,7 @@ export function renderUpscale(container: HTMLElement) {
 
   if (!document.getElementById("aos-upscale-css")) {
     const st = document.createElement("style"); st.id = "aos-upscale-css";
-    st.textContent = "@media (max-width:767px){.aos-up-body{flex-direction:column;overflow-y:auto}.aos-up-left{width:100%!important;overflow:visible!important;flex-shrink:0}.aos-up-right{flex:none!important;height:75vh}}";
+    st.textContent = "@media (max-width:767px){.aos-up-body{flex-direction:column;overflow-y:auto}.aos-up-left{width:100%!important;flex-shrink:0}.aos-up-settings{flex:none!important;overflow:visible!important}.aos-up-right{flex:none!important;height:75vh}}";
     document.head.append(st);
   }
   const root = el("div", { style: { position: "relative", width: "100%", height: "100%", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px", padding: "10px", boxSizing: "border-box", background: C.bg0 } });
@@ -93,7 +94,10 @@ export function renderUpscale(container: HTMLElement) {
   const subBar = el("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexShrink: "0" } });
   subBar.append(el("div", { text: "UPSCALE", style: { flex: "1", color: "#fff", fontSize: "13px", fontWeight: "700" } }), iconBtn("🖼", "Gallery", () => openGallery("upscale")));
   const body = el("div", { class: "aos-up-body", style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
-  const left = el("div", { class: "aos-up-left", style: { width: "330px", flexShrink: "0", display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", scrollbarWidth: "thin" } });
+  const left = el("div", { class: "aos-up-left", style: { width: "330px", flexShrink: "0", display: "flex", flexDirection: "column", gap: "6px", minHeight: "0" } });
+  // the settings scroll; the run buttons stay at the bottom of the left column, as on the generate screens
+  const settings = el("div", { class: "aos-up-settings", style: { flex: "1", minHeight: "0", display: "flex", flexDirection: "column", gap: "6px", overflowY: "auto", scrollbarWidth: "thin" } });
+  left.append(settings);
   const right = el("div", { class: "aos-up-right", style: { flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "8px" } });
   body.append(left, right);
   root.append(subBar, body);
@@ -165,7 +169,7 @@ export function renderUpscale(container: HTMLElement) {
     b.addEventListener("click", () => { s.upscaleMethod = m.key; persist(); lastStatus = ""; void paintMethod(); showResult(); });
     tabBtn[m.key] = b; tabs.appendChild(b);
   }
-  left.append(box("Source Image", drop), tabs, methodBody);
+  settings.append(box("Source Image", drop), tabs, methodBody);
 
   const builders: Record<UpscaleKind, (into: HTMLElement) => void | Promise<void>> = {
     async kandinsky(into) {
@@ -231,7 +235,8 @@ export function renderUpscale(container: HTMLElement) {
   const status = el("div", { style: { fontSize: "12px", color: C.muted, minHeight: "16px", flexShrink: "0" } });
   const runBtn = el("button", { type: "button", text: "▶ Upscale", style: { flex: "1", cursor: "pointer", fontFamily: "inherit", fontSize: "14px", fontWeight: "700", padding: "10px", borderRadius: "8px", border: "none", background: BRAND, color: "#fff" } }) as HTMLButtonElement;
   const stopBtn = el("button", { type: "button", text: "■ Stop", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "10px 16px", borderRadius: "8px", border: "none", background: "#7a1f1f", color: "#fff", display: "none" } }) as HTMLButtonElement;
-  right.append(view, sendWrap, status, el("div", { style: { display: "flex", gap: "8px", flexShrink: "0" } }, [runBtn, stopBtn]));
+  right.append(view, sendWrap, status);
+  left.append(el("div", { style: { display: "flex", gap: "8px", flexShrink: "0" } }, [runBtn, stopBtn]));
 
   // Each method keeps its own result: switching the method tab shows that one against the source
   const shownResult = () => {
@@ -281,6 +286,15 @@ export function renderUpscale(container: HTMLElement) {
   );
   root.appendChild(gallery.el);
   registerImageScreen("upscale", { gallery, apply: (_t, name) => setImage(name) });
+
+  // Next Gen: the queue puts a snapshot on this panel and runs the same Upscale.
+  registerQueueScreen("upscale", {
+    snapshot: () => { const { results: _r, ...rest } = s as any; return JSON.parse(JSON.stringify(rest)); },
+    apply: (snap) => { Object.assign(s, JSON.parse(JSON.stringify(snap))); persist(); showThumb(); void paintMethod(); showResult(); },
+    run: async () => { await run(s); return lastStatus === "Stopped." ? "" : lastStatus; },
+    busy: () => !!job,
+    genBtn: runBtn, stopBtn, previewBox: view,
+  });
 
   showThumb();
   void paintMethod();

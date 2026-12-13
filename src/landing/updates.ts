@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.54.0", date: "2026-12-13", title: "Next Gen: one queue for video and every image model, plus a backend lock" },
   { version: "0.53.2", date: "2026-12-13", title: "Ideogram 4.6 shows the picture while it is being made" },
   { version: "0.53.0", date: "2026-12-13", title: "New menu row on desktop: every tool, Asset, Gallery and Settings in one place" },
   { version: "0.52.0", date: "2026-12-13", title: "Set how many steps Turbo Mode uses" },

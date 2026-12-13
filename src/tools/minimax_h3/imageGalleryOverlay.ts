@@ -568,9 +568,9 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     } });
     const titleEl = el("div", { style: { fontSize: "13px", fontWeight: "600", flex: "1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } });
     const posEl = el("div", { style: { fontSize: "11px", color: "#9a9a9a" } });
-    const closeBtn = el("button", { type: "button", text: "✕", title: "Close (Esc)", style: {
+    const closeBtn = el("button", { type: "button", text: "Close", title: "Close (Esc)", style: {
       cursor: "pointer", background: "rgba(255,255,255,0.1)", color: "#fff", border: "none",
-      borderRadius: "6px", width: "30px", height: "30px", fontSize: "14px",
+      borderRadius: "6px", padding: "5px 12px", fontSize: "14px",
     } });
     topBar.append(titleEl, posEl, closeBtn);
 

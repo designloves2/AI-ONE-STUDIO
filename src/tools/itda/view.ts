@@ -1907,7 +1907,7 @@ export function renderItda(container: HTMLElement) {
   // scoped to a single-card popup rather than a full-screen panel.
   function smallModal(title: string, body: HTMLElement[], onApply: (() => void | Promise<void>) | null, onShow?: () => void | Promise<void>) {
     const card = el("div", { style: { background: "#16171d", border: `1px solid ${C.border}`, borderRadius: "10px", padding: "16px", width: "320px", display: "flex", flexDirection: "column", gap: "10px" } });
-    const closeBtn = el("button", { type: "button", text: "✕", style: { background: "transparent", color: C.muted, border: "none", cursor: "pointer", fontSize: "13px" } });
+    const closeBtn = el("button", { type: "button", text: "Close", style: { background: "transparent", color: C.muted, border: "none", cursor: "pointer", fontSize: "13px" } });
     const head = el("div", { style: { display: "flex", alignItems: "center" } }, [
       el("span", { text: title, style: { color: C.text, fontWeight: "700", fontSize: "13px", flex: "1" } }),
       closeBtn,

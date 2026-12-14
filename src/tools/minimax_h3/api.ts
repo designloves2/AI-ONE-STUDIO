@@ -825,6 +825,16 @@ async function submitGraph(promptGraph: Record<string, any>, timeoutMs = 1_200_0
   throw new Error("timed out waiting for ComfyUI");
 }
 
+// Keep every reference picture whole: pad to the batch size. A core without "Pad" yet stretches
+// instead (nothing is cut off).
+async function batchFit(): Promise<string> {
+  try {
+    const d = await (await fetchApi("/object_info/TJ_MultiImageLoader")).json();
+    if (d.TJ_MultiImageLoader.input.required.scale_method[0].includes("Pad")) return "Pad";
+  } catch {}
+  return "Force Fit";
+}
+
 /** Native Image → Brief analysis — batches images through one CLIP call, no Ollama.
  * clipType picks the text-encoder architecture the CLIPLoader decodes with — H3's own vision
  * CLIP needs "minimax" (the default, every existing H3 call site relies on it); LTX Upscale's
@@ -851,7 +861,7 @@ export async function analyzeImagesNative(clipName: string, images: string[], pr
         custom_height: 1536,
         megapixel: 1.0,
         interpolation: "lanczos",
-        scale_method: "Center Crop",
+        scale_method: await batchFit(),
         batch_select: "",
       },
     },

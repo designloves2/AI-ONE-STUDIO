@@ -79,9 +79,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.54.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.54.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-15 v0.54.2 (행 178, 노드 v1.96.4): H3·LTX 네이티브 이미지 분석의 `TJ_MultiImageLoader`를 Center Crop → `Pad`(없으면 `Force Fit`, `batchFit()`). 서버에서 비율 다른 2장 패딩 확인, 웹 그래프 값은 POST를 가로채 확인. 미검증: 실제 LLM 분석, 설치 앱.
 - 2026-12-13 v0.54.1 (행 177, 노드 v1.96.3): LTX 클립의 promptId를 `_relay`에 저장, 새로고침 뒤 큐에 없으면 history를 확인해 결과 재사용. 실서버에서 LTX·H3 모두 페이지를 벗어났다 돌아와 history 1건 확인(H3는 코드 변경 없음). 0.54.0의 LTX 재생성 제한은 해소.
 - 2026-12-13 v0.54.0 (행 176, 노드 v1.96.x): 영상·이미지·업스케일 공용 Next Gen 대기열(`src/shared/studioQueue.ts`, 화면은 `registerQueueScreen`; 새 생성 화면도 등록할 것, 라우터가 도구 화면을 숨겨서 유지하므로 `activeScreen`/`data-screen` 범위로 찾을 것), 백엔드 잠금 🔒, 창 닫기 ✕→Close, UPSCALE 버튼 왼쪽 아래. Next Gen은 칠한 마스크를 먼저 저장(`data-tj-mask`/`_tjFlush`, 새 마스크 편집기에도 붙일 것).  미검증: R2I 일부, Kandinsky·SeedVR2 업스케일, 폰, 설치 앱, RunningHub.
 - 2026-12-13 v0.53.2 (행 175, 노드 v1.95.3): 라이브 프리뷰를 Guider에도 연결 + `cache_tag`(캐시된 남의 프리뷰 노드 재사용 방지). Ideogram T2I·EDIT 실제 확인. 미검증: H3 Image 프리뷰, 설치 앱.

@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ai-one-studio"
-version = "0.54.2"
+version = "0.55.0"
 dependencies = [
  "serde_json",
  "sys-locale",

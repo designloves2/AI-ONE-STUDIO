@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.55.0", date: "2026-12-15", title: "Pick the pad color for reference pictures" },
   { version: "0.54.2", date: "2026-12-15", title: "Reference pictures are no longer cropped when analysed" },
   { version: "0.54.1", date: "2026-12-13", title: "LTX 2.5 no longer renders a clip twice after a reload" },
   { version: "0.54.0", date: "2026-12-13", title: "Next Gen: one queue for video and every image model, plus a backend lock" },

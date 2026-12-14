@@ -1,5 +1,5 @@
 import { getComfyBase } from "../../shared/comfyBase";
-import { nativeGenNode } from "../../shared/nativeLlmOpts";
+import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
 import { LLM_LIVE_CLIENT_ID, noteNativeGraph } from "../../shared/llmLive";
 // api.ts — MiniMax H3의 백엔드 호출 (원본 web/minimax/api_minimax.js 이식).
 // 프롬프트 에디터의 LLM(Ollama) 기능은 ComfyUI가 서빙하는 `/minimax_h3_one/llm/*` 라우트를
@@ -862,6 +862,7 @@ export async function analyzeImagesNative(clipName: string, images: string[], pr
         megapixel: 1.0,
         interpolation: "lanczos",
         scale_method: await batchFit(),
+        pad_color: loadNativeLLMOpts().pad_color,
         batch_select: "",
       },
     },

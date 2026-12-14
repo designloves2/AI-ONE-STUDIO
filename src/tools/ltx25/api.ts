@@ -2,7 +2,7 @@
 // api.ts — /ltx25_one/* wrappers. Copy of ComfyUI-TJ_NODE_STUDIO_ONE/web/ltx25/api_ltx25.js (node v1.41.0); only the imports differ.
 // api_ltx25.js — Backend communication for LTX 2.5 ONE STUDIO (TJ)
 import { comfyApi as api } from "./comfyClient";
-import { nativeGenNode } from "../../shared/nativeLlmOpts";
+import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
 import { noteNativeGraph } from "../../shared/llmLive";
 import { API, SUBFOLDER } from "./core";
 
@@ -667,6 +667,7 @@ export async function analyzeImagesNative(clipName, images, promptText, clipType
       megapixel: 1.0,
       interpolation: "lanczos",
       scale_method: await batchFit(),
+      pad_color: loadNativeLLMOpts().pad_color,
       batch_select: "",
     }},
     gen: await nativeGenNode(["clip", 0], promptText, { images: ["batch", 0], maxLength: 1024 }),

@@ -67,6 +67,7 @@
 - 브라우저 `localStorage`의 `aos_sensitive_media_v1`은 테스트 코드에서 쓰거나 지우지 않습니다.
 - 라이선스: 오픈소스가 아닙니다. 코드 복사·재배포는 허가 필요(`NOTICE.md`). 이 저장소를 참고해 **다른 프로젝트를 만들 때는 코드를 그대로 옮기지 말고 새로 작성**.
 - GPU는 공유 16GB입니다. 사용자가 서버가 비었다고 하기 전에는 렌더/LLM 시험 작업을 돌리지 않습니다. 렌더 중 ComfyUI 재시작 금지(`GET /queue`가 비어 있을 때만 재시작 가능).
+- ComfyUI는 **AI One Studio Manager 앱**이 관리합니다. `ComfyUI.bat` 실행·프로세스 kill 금지. 살아 있는 서버 재시작은 `/queue`가 빈 것을 확인한 뒤 `POST /api/manager/reboot`(`Content-Type: application/json`, body `{}`), 돌아오는지 확인. 죽은 서버는 computer-use로 Manager의 ComfyUI 카드 Restart를 누름(`C:\AI\AI-One-Server\src-tauri\target\release\ai-one-studio-manager.exe`, 세션마다 접근 승인 1회, 트레이에 숨었으면 exe를 다시 실행해 창 복원). 작업자 규칙이며 앱 코드·안내 문구의 bat 언급은 그대로 둡니다.
 - 다른 세션(예: Canvers)을 돕는 경우 **조언만** 하고 그쪽 파일을 고치지 않습니다.
 - `.claude/worktrees/`는 건드리지 않습니다.
 

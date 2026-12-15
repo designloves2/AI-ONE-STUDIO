@@ -1297,3 +1297,4 @@ session — "—" means the node-side hash was not recorded here (look it up in 
 | 177 | 2026-12-13 | node→web | 노드 v1.96.3: 새로고침 뒤 끝난 LTX 클립을 history에서 이어받기(재생성 방지). `ltx25/view.ts`. LTX·H3 실서버 확인(페이지 이탈 후 복귀, history 1건). | v0.54.1 |
 | 178 | 2026-12-15 | node→web | 노드 v1.96.4: 참조 이미지 배치를 자르지 않고 패딩(`batchFit`: Pad, 없으면 Force Fit). `minimax_h3/api.ts`·`ltx25/api.ts`. 서버 패딩 결과 확인, 실제 LLM 분석 미확인. | v0.54.2 |
 | 179 | 2026-12-15 | node→web | 노드 v1.96.5·v1.96.6: 패딩 색 선택(`pad_color`, 전체 팔레트 + HEX). `shared/nativeLlmOpts.ts`·H3/LTX `api.ts`. 화면·요청 값·서버 색 확인, 실제 LLM 분석 미확인. | v0.55.0 |
+| 180 | 2026-12-15 | node→web | 노드 v1.96.7: LLM 설정 저장 시 바뀐 키만 서버로 전송(`shared/llmSettingsStore.ts`). 서버 mmproj=A·낡은 캐시 B에서 다른 키 저장 후 A 유지 확인, 값 복원. | v0.55.1 |

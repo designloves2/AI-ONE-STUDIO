@@ -80,9 +80,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.55.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.55.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-15 v0.55.1 (행 180, 노드 v1.96.7): LLM 설정이 옛 값(mmproj 등)으로 되돌아가던 문제 — `llmSettingsStore.ts`가 바뀐 키만 서버로 보냄(캐시 전체 전송 중단). 서버 mmproj=A·낡은 캐시 B에서 다른 키 저장 후 A 유지 확인, 값 복원. 미검증: 설치 앱.
 - 2026-12-15 v0.55.0 (행 179, 노드 v1.96.6): 네이티브 LLM 상세 옵션 `pad_color`(팔레트 + HEX, `shared/nativeLlmOpts.ts`), H3·LTX `TJ_MultiImageLoader`에 전달. 화면·요청 값·서버 패딩 색 확인. 미검증: 실제 LLM 분석, 설치 앱, 터치 드래그.
 - 2026-12-15 v0.54.2 (행 178, 노드 v1.96.4): H3·LTX 네이티브 이미지 분석의 `TJ_MultiImageLoader`를 Center Crop → `Pad`(없으면 `Force Fit`, `batchFit()`). 서버에서 비율 다른 2장 패딩 확인, 웹 그래프 값은 POST를 가로채 확인. 미검증: 실제 LLM 분석, 설치 앱.
 - 2026-12-13 v0.54.1 (행 177, 노드 v1.96.3): LTX 클립의 promptId를 `_relay`에 저장, 새로고침 뒤 큐에 없으면 history를 확인해 결과 재사용. 실서버에서 LTX·H3 모두 페이지를 벗어났다 돌아와 history 1건 확인(H3는 코드 변경 없음). 0.54.0의 LTX 재생성 제한은 해소.

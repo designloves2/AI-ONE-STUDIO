@@ -145,6 +145,7 @@ export interface MmhConfig {
   h3_llama_vision_mmproj?: string;
   h3_llama_brief_model?: string;
   h3_llama_n_ctx?: number;
+  h3_llama_image_mode?: string;
   h3_llama_max_tokens?: number;
   ltx_llama_model?: string;
   ltx_llama_mmproj?: string;
@@ -958,6 +959,28 @@ export async function analyzeImageLlama(imageB64: string, ggufModel: string, mmp
       image_b64: imageB64, backend: "local",
       gguf_model: ggufModel || "", mmproj_file: mmprojFile || "none",
       vision_task: "Caption (plain description)",
+      custom_instruction: customInstruction || "",
+      n_ctx: nCtx || 16000,
+      max_tokens: maxTokens || 1200,
+    }),
+  });
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || "Llama GGUF vision failed");
+  return d.result;
+}
+
+/**
+ * Local Llama.cpp GGUF vision, ALL images in ONE request ("Analyze images: all at once").
+ * Same route as analyzeImageLlama; the server hands the pictures to the core LLMSession,
+ * which sends each as its own image part and runs the model once. Only for models that
+ * can take several pictures - the page offers it as a GGUF setting (h3LlamaImageMode).
+ */
+export async function analyzeImagesLlamaBatch(imagesB64: string[], ggufModel: string, mmprojFile: string, customInstruction: string, nCtx: number, maxTokens: number): Promise<string> {
+  const r = await fetchApi("/tj_studio_one/llm/image_to_prompt", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      images_b64: imagesB64, backend: "local",
+      gguf_model: ggufModel || "", mmproj_file: mmprojFile || "none",
       custom_instruction: customInstruction || "",
       n_ctx: nCtx || 16000,
       max_tokens: maxTokens || 1200,

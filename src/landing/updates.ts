@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.55.2", date: "2026-12-16", title: "Read all reference pictures at once with a local model" },
   { version: "0.55.1", date: "2026-12-15", title: "LLM settings stay as you saved them" },
   { version: "0.55.0", date: "2026-12-15", title: "Pick the pad color for reference pictures" },
   { version: "0.54.2", date: "2026-12-15", title: "Reference pictures are no longer cropped when analysed" },

@@ -59,6 +59,7 @@ import {
   analyzeImagesCustom,
   writeBriefCustom,
   analyzeImageLlama,
+  analyzeImagesLlamaBatch,
   writeBriefOpenRouter,
   writeBriefLlama,
   deletePromptSet,
@@ -1522,7 +1523,15 @@ export function createPromptEditOverlay(
     const visionLlama = state.h3VisionBackend === "llamagguf";
     const visionCustom = state.h3VisionBackend === "custom";
     let imageSummary: string;
-    if (visionLlama) {
+    if (visionLlama && state.h3LlamaImageMode === "batch" && images.length > 1) {
+      // Setting "Analyze images: All images at once": one request carrying every picture. Only for models that accept
+      // several pictures; the answer must keep them apart, so ask for "Image N:" lines like the other batch paths.
+      onStage(`Analyzing ${images.length} images…`);
+      const prompt = `${VISION_SYSTEM_PROMPT} There are ${images.length} images, in order. Describe each one separately, each on its own line starting with "Image N: ".`;
+      const all: string[] = [];
+      for (const im of images) all.push(await imageToB64(im));
+      imageSummary = String(await analyzeImagesLlamaBatch(all, state.h3LlamaVisionModel, state.h3LlamaVisionMmproj, prompt, state.h3LlamaNCtx, state.h3LlamaMaxTokens) || "").trim();
+    } else if (visionLlama) {
       // The shared /tj_studio_one/llm/image_to_prompt route takes one image per call, so loop client-side.
       const lines: string[] = [];
       for (let i = 0; i < images.length; i++) {

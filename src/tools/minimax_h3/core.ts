@@ -335,6 +335,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   h3LlamaVisionMmproj: string;
   h3LlamaBriefModel: string;
   h3LlamaNCtx: number;
+  h3LlamaImageMode: "each" | "batch";   // local GGUF: one request per reference image, or all in one
   h3LlamaMaxTokens: number;
 
   // SolAttn (SolAttnPatch)
@@ -2370,6 +2371,7 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     // examples) plus a real request measured 5436 tokens on its own in testing, already over
     // 4096 before generation even starts (observed failure: a silent empty result, no error).
     h3LlamaNCtx: saved.h3LlamaNCtx ?? 16000,
+    h3LlamaImageMode: saved.h3LlamaImageMode === "batch" ? "batch" : "each",
     // 4096 — a real full brief (opening style + multiple [Shot N] + Ambient sound + Music) got
     // cut off mid-sentence at 2000 in testing; a truncated brief is exactly as unusable as an
     // empty one.

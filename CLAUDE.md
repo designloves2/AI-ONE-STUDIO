@@ -80,9 +80,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.55.2**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.56.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-17 v0.56.0 (행 182·183, 노드 v1.96.9~12): H3 Postprocess G. Motion Smooth(`TJ_MotionSmooth`, 로컬 전용, Resize는 H), Add Grain = `TJ_FilmGrain`(+Animated `ppGrainAnimated`, 없으면 GLSL 폴백), 큰 영상 프레임 예산 조각 처리(`ppRunSegments` kind "chunk", stitch trim0/overlap0/소리 교체 없음). RH_LOCAL 3곳·runninghub 거절 문구 추가. 확인: Motion Smooth 2초 클립 Preview 1회(크기·49프레임·소리 유지), 10.1초 2304x3456 243프레임 그레인 6조각 → 243프레임+소리. 미검증: 버튼으로 Motion Smooth 실행, Preview 큰 영상 팝업, 새로고침 이어하기, 조각 이음새 품질, 업스케일 조합, 설치 앱.
 - 2026-12-16 v0.55.2 (행 181, 노드 v1.96.8): 로컬 GGUF 참조 이미지 분석에 "Analyze images"(One image at a time 기본 / All images at once, `h3LlamaImageMode`, H3·LTX 설정 GGUF 블록 + describeImages, 서버 `images_b64`). Qwen3.5-9B+mmproj로 패션 그림 2장: 한 장씩 45초·한꺼번에 22초 둘 다 정상, 설정 선택 상자 표시·로컬 저장 확인(서버 설정 불변). 미검증: Prompt Write 버튼 경로 실제 실행, 3장 이상, 다른 모델, 설치 앱.
 - 2026-12-15 v0.55.1 (행 180, 노드 v1.96.7): LLM 설정이 옛 값(mmproj 등)으로 되돌아가던 문제 — `llmSettingsStore.ts`가 바뀐 키만 서버로 보냄(캐시 전체 전송 중단). 서버 mmproj=A·낡은 캐시 B에서 다른 키 저장 후 A 유지 확인, 값 복원. 미검증: 설치 앱.
 - 2026-12-15 v0.55.0 (행 179, 노드 v1.96.6): 네이티브 LLM 상세 옵션 `pad_color`(팔레트 + HEX, `shared/nativeLlmOpts.ts`), H3·LTX `TJ_MultiImageLoader`에 전달. 화면·요청 값·서버 패딩 색 확인. 미검증: 실제 LLM 분석, 설치 앱, 터치 드래그.

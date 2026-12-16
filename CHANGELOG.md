@@ -3,6 +3,13 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.56.0] — 2026-12-17
+
+### Added
+- H3 Postprocess: G. Motion Smooth (TJ_MotionSmooth, local only); Resize is now H and still runs last (node v1.96.9 / v1.96.10, PORT_LEDGER 182).
+- Add Grain uses Film Grain (TJ_FilmGrain) with an Animated option, GLSL path kept as fallback (node v1.96.11).
+- Big clips are processed in pieces and joined with ffmpeg (node v1.96.12, PORT_LEDGER 183).
+
 ## [0.55.2] — 2026-12-16
 
 ### Added

@@ -1838,6 +1838,7 @@ const PPX = {
   upModel: "PPX:upscale_model",
   upApply: "PPX:upscale",
   skinRetouch: "PPX:skin_retouch",
+  motion: "PPX:motion_smooth",
   grain: "PPX:grain",
   grainDealpha: "PPX:grain_dealpha",
   rife: "PPX:rife",
@@ -1981,7 +1982,8 @@ export interface PostprocessGraphOpts {
     enabled?: boolean; evenness?: number; smoothing?: number; redness?: number; shine?: number;
     blemishMode?: string; preserveMarks?: boolean; microtextureStrength?: number;
   };
-  grain?: { enabled?: boolean; amount?: number; size?: number; color?: number; lumBias?: number; noiseMode?: string };
+  motionSmooth?: { enabled?: boolean; fixTiming?: boolean; motionBlur?: boolean; blurStrength?: number };
+  grain?: { enabled?: boolean; amount?: number; size?: number; color?: number; lumBias?: number; noiseMode?: string; animated?: boolean };
   interpolate?: { enabled?: boolean; targetFps?: number; scale?: number; modelName?: string; batchSize?: number; useFp16?: boolean };
   resize?: {
     enabled?: boolean; mode?: string; upscaleMethod?: string; targetPx?: number;
@@ -1992,7 +1994,7 @@ export interface PostprocessGraphOpts {
 export function buildPostprocessGraph(opts: PostprocessGraphOpts, avail?: Avail) {
   const { inputFile, folder, stem, skipFirstFrames = 0, frameLoadCap = 0, saveSuffix = "_post", preview = false } = opts;
   const deblur = opts.deblur || {}, denoise = opts.denoise || {}, upscale = opts.upscale || {};
-  const skinRetouch = opts.skinRetouch || {}, grain = opts.grain || {};
+  const skinRetouch = opts.skinRetouch || {}, motionSmooth = opts.motionSmooth || {}, grain = opts.grain || {};
   const interpolate = opts.interpolate || {}, resize = opts.resize || {};
   const g: Graph = {};
   const usedSteps: string[] = [];
@@ -2123,11 +2125,41 @@ export function buildPostprocessGraph(opts: PostprocessGraphOpts, avail?: Avail)
     usedSteps.push("skin retouch");
   }
 
+  // Motion Smooth (accordion G) — TJ_MotionSmooth (TJ_NODE v2.39.0+): re-times frames whose timing is off with
+  // RIFE 4.9 and adds motion blur only where things move. Frame count / fps / size do not change, so the
+  // audio stays in sync. Placed before Grain (grain must not be blurred) and before Interpolate (which
+  // changes the frame rate this node's timing check relies on). Needs rife49.pth (the node says so itself).
+  if (motionSmooth.enabled) {
+    if (!has(avail, "TJ_MotionSmooth")) throw new Error("Motion Smooth (TJ_MotionSmooth) is not installed — update ComfyUI-TJ_NODE to v2.39.0 or newer.");
+    const fixT = motionSmooth.fixTiming !== false, blurOn = motionSmooth.motionBlur !== false;
+    if (!fixT && !blurOn) throw new Error("Motion Smooth: turn on Fix timing and/or Motion blur.");
+    g[PPX.motion] = { class_type: "TJ_MotionSmooth", inputs: {
+      images, fix_timing: fixT, motion_blur: blurOn,
+      blur_strength: Math.max(0, Math.min(3, Number(motionSmooth.blurStrength ?? 1.0))),
+    } };
+    images = [PPX.motion, 0];
+    usedSteps.push("motion smooth");
+  }
+
   // E. Add Grain — GLSLShader (ComfyUI core). images/floats/ints are COMFY_AUTOGROW_V3 groups;
   // the real required API keys, confirmed against a live /prompt validator error (two earlier
   // guesses both wrong), are dotted flat keys — "images.image0" / "floats.u_float0..3" /
   // "ints.u_int0" — NOT a nested {images:{image0:...}} object and NOT a bare "image0".
-  if (grain.enabled) {
+  if (grain.enabled && has(avail, "TJ_FilmGrain")) {
+    // Film Grain (TJ) — TJ_NODE v2.40.0+: one node, one IMAGE output, no float RGBA copy of every frame.
+    g[PPX.grain] = { class_type: "TJ_FilmGrain", inputs: {
+      images,
+      amount: grain.amount ?? 0.25,
+      size: grain.size ?? 0.1,
+      color: grain.color ?? 0,
+      lum_bias: grain.lumBias ?? 0,
+      noise_mode: grain.noiseMode === "grainy" ? "grainy" : "smooth",
+      seed: 0,
+      animated: grain.animated !== false,
+    } };
+    images = [PPX.grain, 0];
+    usedSteps.push("grain");
+  } else if (grain.enabled) {
     if (!has(avail, "GLSLShader")) throw new Error("GLSLShader is not installed (ComfyUI core is out of date).");
     g[PPX.grain] = { class_type: "GLSLShader", inputs: {
       fragment_shader: GRAIN_FRAGMENT_SHADER,
@@ -2164,7 +2196,7 @@ export function buildPostprocessGraph(opts: PostprocessGraphOpts, avail?: Avail)
     usedSteps.push("interpolate");
   }
 
-  // G. Resize — TJ_VideoResize.
+  // Resize (accordion H, always last) — TJ_VideoResize.
   if (resize.enabled) {
     if (!has(avail, "TJ_VideoResize")) throw new Error("Video Resize (TJ) is not installed.");
     g[PPX.resize] = { class_type: "TJ_VideoResize", inputs: {

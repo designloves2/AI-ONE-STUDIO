@@ -527,7 +527,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   // ── Postprocess mode (generationMode "postprocess") ────────────────────────────────────
   // A chained post-effect pipeline applied to an already-rendered/uploaded clip, separate from
   // generation — Deblur -> Denoise -> Upscale -> Skin Retouch -> Add Grain -> Interpolate ->
-  // Resize (fixed order A-G, each step independently toggled; a disabled step is skipped, not
+  // Resize (fixed order A-H, each step independently toggled; a disabled step is skipped, not
   // bypassed-on-canvas). PORT_LEDGER row 428 — every field below is registered here on day one
   // so this mode never hits the whitelist-gap bug the node's own port found (fields added to the
   // UI/state but never registered in defaultState() silently reverting to defaults on reload).
@@ -576,6 +576,11 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   ppSkinBlemishMode: string; // "off" | "subtle" | "strong"
   ppSkinMicrotexture: number;
   ppSkinPreserveMarks: boolean;
+  // G. Motion Smooth (TJ_MotionSmooth, TJ_NODE v2.39.0+) — runs after Skin Retouch, before Grain / Interpolate
+  ppMotionOn: boolean;
+  ppMotionFixTiming: boolean;
+  ppMotionBlur: boolean;
+  ppMotionBlurStrength: number;
   // E. Add Grain (GLSLShader, ComfyUI core — first web usage of this node)
   ppGrainOn: boolean;
   ppGrainAmount: number;
@@ -583,11 +588,12 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   ppGrainColor: number;
   ppGrainLumBias: number;
   ppGrainNoiseMode: string; // "smooth" | "grainy"
+  ppGrainAnimated: boolean; // TJ_FilmGrain: different grain on every frame
   // F. Interpolate (RIFEInterpolation)
   ppInterpolateOn: boolean;
   ppInterpolateTargetFps: number;
   ppInterpolateScale: number;
-  // G. Resize (TJ_VideoResize) — its own state, separate from the gallery's own local resize-bar
+  // H. Resize (TJ_VideoResize) — its own state, separate from the gallery's own local resize-bar
   // closure state (which drives a different node, core ImageScale) since Postprocess's Resize
   // step is TJ_VideoResize with its own param shape and needs to persist across reloads.
   ppResizeOn: boolean;
@@ -2589,12 +2595,17 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     ppSkinBlemishMode: saved.ppSkinBlemishMode || "off",
     ppSkinMicrotexture: saved.ppSkinMicrotexture ?? 0,
     ppSkinPreserveMarks: saved.ppSkinPreserveMarks !== false,
+    ppMotionOn: !!saved.ppMotionOn,
+    ppMotionFixTiming: saved.ppMotionFixTiming !== false,
+    ppMotionBlur: saved.ppMotionBlur !== false,
+    ppMotionBlurStrength: saved.ppMotionBlurStrength ?? 1.0,
     ppGrainOn: !!saved.ppGrainOn,
     ppGrainAmount: saved.ppGrainAmount ?? 0.25,
     ppGrainSize: saved.ppGrainSize ?? 0.1,
     ppGrainColor: saved.ppGrainColor ?? 0,
     ppGrainLumBias: saved.ppGrainLumBias ?? 0,
     ppGrainNoiseMode: saved.ppGrainNoiseMode || "smooth",
+    ppGrainAnimated: saved.ppGrainAnimated !== false,
     ppInterpolateOn: !!saved.ppInterpolateOn,
     ppInterpolateTargetFps: saved.ppInterpolateTargetFps ?? FPS * 2,
     ppInterpolateScale: saved.ppInterpolateScale ?? 1.0,

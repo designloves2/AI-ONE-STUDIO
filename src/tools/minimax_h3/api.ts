@@ -325,6 +325,10 @@ export const MMH3_OPTIONAL_NODES = [
   "TJ_NODE_RTXDenoise",
   "TJ_NODE_RTXVSR",
   "TJ_SkinRetouch",
+  // ships with TJ_NODE v2.39.0+ — "Motion Smooth (TJ)", Postprocess item G
+  "TJ_MotionSmooth",
+  // ships with TJ_NODE v2.40.0+ — "Film Grain (TJ)", Postprocess item E (replaces the GLSLShader path)
+  "TJ_FilmGrain",
   "TJ_VideoResize",
   "GLSLShader", "SplitImageWithAlpha",
 ];

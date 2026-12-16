@@ -73,6 +73,8 @@ function postNodes(g) {
     } else if (kind === 'FlashVSRInitPipe') i.device = 'cuda';   // RunningHub's copy only knows "cuda"
     else if (kind === 'GLSLShader') throw new RunningHubError('RunningHub에서는 Film Grain이 색 점을 만듭니다. 끄고 실행한 뒤 로컬에서 Grain을 적용하세요.');
     else if (kind === 'TJ_SkinRetouch') throw new RunningHubError('RunningHub에는 Skin Retouch 노드가 없습니다. 끄거나 로컬 GPU로 실행하세요.');
+    else if (kind === 'TJ_FilmGrain') throw new RunningHubError('RunningHub에는 Film Grain (TJ) 노드가 없습니다. 끄거나 로컬 GPU로 실행하세요.');
+    else if (kind === 'TJ_MotionSmooth') throw new RunningHubError('RunningHub에는 Motion Smooth 노드가 없습니다. 끄거나 로컬 GPU로 실행하세요.');
   }
 }
 

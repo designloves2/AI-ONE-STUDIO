@@ -1299,3 +1299,5 @@ session — "—" means the node-side hash was not recorded here (look it up in 
 | 179 | 2026-12-15 | node→web | 노드 v1.96.5·v1.96.6: 패딩 색 선택(`pad_color`, 전체 팔레트 + HEX). `shared/nativeLlmOpts.ts`·H3/LTX `api.ts`. 화면·요청 값·서버 색 확인, 실제 LLM 분석 미확인. | v0.55.0 |
 | 180 | 2026-12-15 | node→web | 노드 v1.96.7: LLM 설정 저장 시 바뀐 키만 서버로 전송(`shared/llmSettingsStore.ts`). 서버 mmproj=A·낡은 캐시 B에서 다른 키 저장 후 A 유지 확인, 값 복원. | v0.55.1 |
 | 181 | 2026-12-16 | node→web | 노드 v1.96.8: 로컬 GGUF 이미지 분석 "Analyze images" 선택(`h3LlamaImageMode`, `analyzeImagesLlamaBatch`). H3·LTX api/core/settings/promptEdit. 서버 라우트 직접 호출로 두 방식 확인, 설정 화면 확인, Prompt Write 버튼 경로는 미실행. | v0.55.2 |
+| 182 | 2026-12-16 | node→web | 노드 v1.96.9·10: H3 Postprocess G. Motion Smooth(`TJ_MotionSmooth`), Resize는 H. 로컬 전용. 2초 클립 Preview 1회 확인. | v0.56.0 |
+| 183 | 2026-12-17 | node→web | 노드 v1.96.11·12: Film Grain(`TJ_FilmGrain`, Animated), 큰 영상 조각 처리. 243프레임 2304x3456 6조각 → 243프레임+소리 확인. | v0.56.0 |

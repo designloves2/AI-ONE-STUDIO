@@ -5475,7 +5475,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // ── Postprocess mode (generationMode "postprocess") ─────────────────────────────────────
   // A chained post-effect pipeline applied to an already-rendered/uploaded clip, separate from
   // generation — Deblur -> Denoise -> Upscale -> Skin Retouch -> Add Grain -> Interpolate ->
-  // Resize (fixed order A-G, each step independently toggled). PORT_LEDGER row 428.
+  // Resize (fixed order A-H, each step independently toggled). PORT_LEDGER row 428.
   let _ppSrcInfo: { width?: number; height?: number; duration?: number; fps?: number } | null = null;
   async function loadPpSrcInfo() {
     _ppSrcInfo = null;
@@ -5786,6 +5786,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         col([label("Color"), numberField(state.ppGrainColor ?? 0, (v) => { state.ppGrainColor = Math.max(0, Math.min(1, v)); persist(); }, 0.1)]),
         col([label("Lum bias"), numberField(state.ppGrainLumBias ?? 0, (v) => { state.ppGrainLumBias = Math.max(0, Math.min(1, v)); persist(); }, 0.1)]),
       ]),
+      !state.ppGrainOn || !ctx.availability?.TJ_FilmGrain ? null : checkboxRow("Animated (different grain every frame)", state.ppGrainAnimated !== false, (v) => { state.ppGrainAnimated = v; persist(); }),
       !state.ppGrainOn ? null : row([col([label("Noise"), select(
         [{ value: "smooth", label: "Smooth" }, { value: "grainy", label: "Grainy" }],
         state.ppGrainNoiseMode || "smooth", (v) => { state.ppGrainNoiseMode = v; persist(); })])]),
@@ -5801,9 +5802,22 @@ export function renderMinimaxH3(container: HTMLElement) {
       ]),
     ]));
 
-    // ── G. Resize — TJ_VideoResize, own ppResize* state (separate from the gallery's own
+    // ── G. Motion Smooth ─────────────────────────────────────────────────
+    // TJ_MotionSmooth (TJ_NODE v2.39.0+). Listed before Resize, but in the chain it runs right after Skin
+    // Retouch (before Grain and Interpolate). Needs rife49.pth.
+    leftPanel.appendChild(accordion("ppMotion", "G. Motion Smooth", state.ppMotionOn ? "on" : "OFF", () => [
+      checkboxRow("Enable Motion Smooth (TJ)", state.ppMotionOn, (v) => { state.ppMotionOn = v; persist(); renderLeft(); }),
+      !state.ppMotionOn ? null : checkboxRow("Fix timing (re-time frames that are off)", state.ppMotionFixTiming !== false, (v) => { state.ppMotionFixTiming = v; persist(); }),
+      !state.ppMotionOn ? null : checkboxRow("Motion blur (only where things move)", state.ppMotionBlur !== false, (v) => { state.ppMotionBlur = v; persist(); renderLeft(); }),
+      !state.ppMotionOn || state.ppMotionBlur === false ? null : row([
+        col([label("Blur strength (0–3)"), numberField(state.ppMotionBlurStrength ?? 1.0, (v) => { state.ppMotionBlurStrength = Math.max(0, Math.min(3, v)); persist(); }, 0.1)]),
+      ]),
+      !state.ppMotionOn ? null : el("div", { text: "Same size, frame count and fps (audio stays in sync). Uses RIFE 4.9 (rife49.pth). 0.5 keeps more detail; 3.0 is too strong.", style: { fontSize: "10px", color: C.muted } }),
+    ]));
+
+    // ── H. Resize — TJ_VideoResize, own ppResize* state (separate from the gallery's own
     // local resize-bar closure state, which drives a different node). ─────────────────────
-    leftPanel.appendChild(accordion("ppResize", "G. Resize", state.ppResizeOn ? (state.ppResizeMode || "Long side") : "OFF", () => {
+    leftPanel.appendChild(accordion("ppResize", "H. Resize", state.ppResizeOn ? (state.ppResizeMode || "Long side") : "OFF", () => {
       const kids: (Node | null)[] = [checkboxRow("Enable Resize (Video Resize (TJ))", state.ppResizeOn, (v) => { state.ppResizeOn = v; persist(); renderLeft(); })];
       if (!state.ppResizeOn) return kids;
       const RESIZE_MODES = ["Long side", "Short side", "Ratio", "Mega Pixel", "Width x Height"];
@@ -6041,7 +6055,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // state._ppRelay, so a reload resumes with the next piece (or reattaches to the one in flight).
   async function ppRunSegments(R: any) {
     const N = R.passes.length, info = R.info;
-    const h3 = R.kind === "h3", tag = h3 ? "H3" : "LTX", sampler = h3 ? "MM:hr_sampler" : "LX:sampler";
+    const chunk = R.kind === "chunk", h3 = R.kind === "h3", tag = chunk ? "piece" : h3 ? "H3" : "LTX", sampler = h3 ? "MM:hr_sampler" : "LX:sampler";
     const folder = R.args.folder, prefix = `${R.args.folder}/${R.args.stem}${R.args.saveSuffix}`;
     let inFlightId: string | null = R.resumed ? R.curPromptId : null;
     if (inFlightId && !(await promptKnown(inFlightId))) inFlightId = null;   // ComfyUI lost it: queue the piece again
@@ -6051,19 +6065,19 @@ export function renderMinimaxH3(container: HTMLElement) {
       const prog = (v: number, m: number) => {
         const frac = (i + (m ? v / m : 0)) / N;
         barInner.style.width = `${(info.barBase + (100 - info.barBase) * frac).toFixed(1)}%`;
-        setStatus(`Postprocess: ${tag} segment ${i + 1}/${N}${m ? ` — ${Math.round((v / m) * 100)}%` : ""}`);
+        setStatus(chunk ? `Postprocess: piece ${i + 1}/${N}${m ? ` — ${Math.round((v / m) * 100)}%` : ""}` : `Postprocess: ${tag} segment ${i + 1}/${N}${m ? ` — ${Math.round((v / m) * 100)}%` : ""}`);
       };
-      setStatus(`Postprocess: ${tag} segment ${i + 1}/${N} (frames ${p.window.skip}–${p.window.skip + p.window.cap})`);
+      setStatus(chunk ? `Postprocess: piece ${i + 1}/${N}` : `Postprocess: ${tag} segment ${i + 1}/${N} (frames ${p.window.skip}–${p.window.skip + p.window.cap})`);
       // each LTX piece continues from the last frame of the one before, or the joins show; H3 pieces are cut from the source itself
       let anchorImage: string | null = null;
-      if (i > 0 && !h3) {
+      if (i > 0 && !h3 && !chunk) {
         setStatus(`Postprocess: LTX segment ${i + 1}/${N} — reading the previous segment's last frame…`);
         anchorImage = await getClipLastFrame(R.parts[i - 1].filename, R.parts[i - 1].subfolder || "");
       }
       const built = buildPostprocessGraph({
         ...R.args, skipFirstFrames: (R.args.skipFirstFrames || 0) + p.window.skip, frameLoadCap: p.window.cap,
         saveSuffix: p.suffix,
-        upscale: h3 ? { ...R.args.upscale, h3: { ...R.args.upscale.h3, frames: p.window.cap } } : { ...R.args.upscale, ltxAnchor: anchorImage },
+        upscale: chunk ? R.args.upscale : h3 ? { ...R.args.upscale, h3: { ...R.args.upscale.h3, frames: p.window.cap } } : { ...R.args.upscale, ltxAnchor: anchorImage },
       }, ctx.availability || {});
       const reattachId = inFlightId || undefined;
       if (reattachId) setStatus(`Postprocess: reconnecting to segment ${i + 1}/${N} after the reload…`);
@@ -6084,7 +6098,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       // H3 pieces are cut from the source, so its own soundtrack goes under the joined clip: joining the pieces' audio would
       // leave a few milliseconds of AAC padding at every join
       const srcAudio = h3 ? { filename: R.args.inputFile, subfolder: "", type: "input" as const, start: (R.args.skipFirstFrames || 0) / (info.sourceMeta?.fps || FPS) } : null;
-      const st = await stitchClips(R.parts.map((q: any) => ({ filename: q.filename, subfolder: q.subfolder || "" })), prefix, null, R.overlapSec || null, srcAudio);
+      const st = await stitchClips(R.parts.map((q: any) => ({ filename: q.filename, subfolder: q.subfolder || "" })), prefix, chunk ? 0 : null, chunk ? 0 : (R.overlapSec || null), chunk ? null : srcAudio);
       vid = { filename: st.filename, subfolder: st.subfolder || "", type: "output" };
       // the pieces were scratch: drop them so the gallery keeps only the joined clip
       for (const q of R.parts) { try { await deleteImage(q.filename, q.subfolder || ""); } catch {} }
@@ -6096,8 +6110,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     const full = opts.full !== false;
     if (ppRunning || running) return;
     if (!state.ppSource) { showPopup("Pick a source clip first.", true); return; }
-    const stepFlags: (keyof MinimaxState)[] = ["ppDeblurOn", "ppDenoiseOn", "ppUpscaleOn", "ppSkinRetouchOn", "ppGrainOn", "ppInterpolateOn", "ppResizeOn"];
-    if (!stepFlags.some((k) => (state as any)[k])) { showPopup("Enable at least one effect (A-G) first.", true); return; }
+    const stepFlags: (keyof MinimaxState)[] = ["ppDeblurOn", "ppDenoiseOn", "ppUpscaleOn", "ppSkinRetouchOn", "ppMotionOn", "ppGrainOn", "ppInterpolateOn", "ppResizeOn"];
+    if (!stepFlags.some((k) => (state as any)[k])) { showPopup("Enable at least one effect (A-H) first.", true); return; }
     const useRh = rhOn("minimax_h3");   // fixed for this run
     let prog: ReturnType<typeof ppProgress> | null = null;
     ppBusyOn({ full, source: state.ppSource });
@@ -6202,9 +6216,13 @@ export function renderMinimaxH3(container: HTMLElement) {
           redness: state.ppSkinRedness, shine: state.ppSkinShine, blemishMode: state.ppSkinBlemishMode,
           preserveMarks: state.ppSkinPreserveMarks, microtextureStrength: state.ppSkinMicrotexture,
         },
+        motionSmooth: {
+          enabled: state.ppMotionOn, fixTiming: state.ppMotionFixTiming, motionBlur: state.ppMotionBlur,
+          blurStrength: state.ppMotionBlurStrength,
+        },
         grain: {
           enabled: state.ppGrainOn, amount: state.ppGrainAmount, size: state.ppGrainSize,
-          color: state.ppGrainColor, lumBias: state.ppGrainLumBias, noiseMode: state.ppGrainNoiseMode,
+          color: state.ppGrainColor, lumBias: state.ppGrainLumBias, noiseMode: state.ppGrainNoiseMode, animated: state.ppGrainAnimated,
         },
         interpolate: {
           enabled: state.ppInterpolateOn, targetFps: state.ppInterpolateTargetFps,
@@ -6229,6 +6247,41 @@ export function renderMinimaxH3(container: HTMLElement) {
       const h3Split = !!(state.ppUpscaleOn && ppMethod === "h3lat" && full && state.ppH3Split);
       const segPlan: any = (state.ppUpscaleOn && ppMethod === "ltx" && full) ? await ltxSegmentPasses(state, state.ppSource, state.ppSourceMeta)
         : h3Split ? h3SegmentPasses(state, h3Total, h3Fps) : null;
+      // Big clips run in pieces (node v1.96.12): a frame budget per piece, joined at the end with ffmpeg (trim 0, overlap 0, the
+      // pieces keep their own audio — the source-audio override goes through -shortest and drops the last frames)
+      let chunkPlan: any = null;
+      if (!segPlan && !useRh && !isCloud()) {
+        let fw = srcMeta.w || 0, fh = srcMeta.h || 0, fframes = srcMeta.frames || 0;
+        if (!fw || !fh || !fframes) {
+          const d: any = await getMediaInfo(state.ppSource);
+          if (d && d.ok) { fw = d.width || fw; fh = d.height || fh; fframes = d.frames || Math.round((d.duration || 0) * (d.fps || srcFps)); }
+        }
+        if (fw && fh && fframes) {
+          const up = state.ppUpscaleOn && (ppMethod === "rtx" || ppMethod === "flashvsr") ? (ppMethod === "rtx" ? (state.rtxScale || 2) : (state.flashvsrScale || 2)) : 1;
+          const perFrame = fw * fh * 12 * (1 + up * up);
+          const cf = Math.max(8, Math.min(240, Math.floor((8 * 1024 ** 3) / perFrame)));
+          const total = full ? Math.max(0, fframes - skipFirstFrames) : (loadCap || Math.max(0, fframes - skipFirstFrames));
+          if (total > cf * 1.2) {
+            if (!full) {
+              ppArgs.frameLoadCap = cf; ppArgs.saveSuffix = "_post_preview";
+              showPopup(`This clip is large (${fw}x${fh}, ${total} frames), so Preview only processes its first ${cf} frames.`, false);
+              info.chunkPreview = true;
+            } else {
+              const n = Math.ceil(total / cf), size = Math.ceil(total / n);
+              const passes = Array.from({ length: n }, (_, k) => ({ window: { skip: k * size, cap: Math.min(size, total - k * size) }, suffix: `_c${String(k).padStart(3, "0")}` }));
+              chunkPlan = { passes };
+              showPopup(`This clip is large (${fw}x${fh}, ${total} frames), so it is processed in ${n} pieces and joined at the end (piece 1/${n}, 2/${n}, …).`, false);
+            }
+          }
+        }
+      }
+      if (chunkPlan) {
+        state._ppRelay = { v: 2, seg: true, kind: "chunk", overlapSec: 0, args: ppArgs, passes: chunkPlan.passes, parts: [], curPromptId: null, info: { ...info }, startedAt: Date.now() };
+        persist();
+        await ppRunSegments(state._ppRelay);
+        return;
+      }
+      const builtRun = info.chunkPreview ? buildPostprocessGraph(ppArgs, ctx.availability || {}) : built;
       if (segPlan && segPlan.passes.length > 1) {
         state._ppRelay = { v: 2, seg: true, kind: h3Split ? "h3" : "ltx", overlapSec: h3Split ? segPlan.overlap / h3Fps : 0, args: ppArgs, passes: segPlan.passes, parts: [], curPromptId: null, info: { ...info }, startedAt: Date.now() };
         persist();
@@ -6237,7 +6290,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       }
       prog = ppProgress(info);
       prog.start();
-      const res = await queuePrompt(built.graph, {
+      const res = await queuePrompt(builtRun.graph, {
         onProgress: prog.onProgress,
         local: !!(state.ppUpscaleOn && (ppMethod === "ltx" || ppMethod === "h3lat")),
         rh: useRh,

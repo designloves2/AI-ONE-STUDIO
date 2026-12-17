@@ -22,6 +22,7 @@ import { galleryPageSize, fetchFirst, mergeUnique, loadMoreButton } from "../../
 import { queuePrompt } from "./comfyClient";
 import { buildImageUpscaleGraph } from "./graphBuilder";
 import { makeSensitiveControl, mediaKey, isBlurred, attachSensitiveToggle, wireRevealButton } from "../../shared/sensitiveMedia";
+import { openGrainDialog } from "../../shared/filmGrain";
 import { mountGalleryLayout, keepScroll } from "../../shared/galleryLayout";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
 import { fullWindowGallery } from "../../shared/galleryFull";
@@ -185,13 +186,13 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
   // ── header ───────────────────────────────────────────────────────────────────────
   const hdr = el("div", { class: "aos-gallery-hdr", style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
   hdr.appendChild(el("div", { text: "🖼 Image Gallery", style: { color: "#fff", fontSize: "14px", fontWeight: "700" } }));
-  const countTag = el("div", { style: { fontSize: "10.5px", color: C.muted, flex: "1" } });
+  const countTag = el("div", { style: { fontSize: "10.5px", color: C.muted, flex: "0 0 auto" } });
   hdr.appendChild(countTag);
 
   // ── multi-select ─────────────────────────────────────────────────────────────────
   let selectMode = false;
   const selected = new Set<string>();
-  let cellRefs: { key: string; checkbox: HTMLInputElement; info: HTMLElement }[] = [];
+  let cellRefs: { key: string; checkbox: HTMLInputElement; info: HTMLElement; card?: HTMLElement }[] = [];
   const bulkDeleteBtn = el("button", { type: "button", text: "Delete", style: {
     display: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "10.5px", padding: "5px 11px",
     borderRadius: "6px", background: "#c0392b", color: "#fff", border: "none", fontWeight: "700",
@@ -201,16 +202,17 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     borderRadius: "6px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`,
   } });
   function updateSelectionUI() {
+    try { syncGrain(); } catch {}
     selectBtn.textContent = selected.size ? `${selected.size} Select` : "Select";
     bulkDeleteBtn.textContent = `Delete ${selected.size} Image${selected.size === 1 ? "" : "s"}`;
-    bulkDeleteBtn.style.display = selected.size ? "" : "none";
-    moveBtn.style.display = selected.size ? "" : "none";
+    bulkDeleteBtn.style.display = selected.size && !grainOn ? "" : "none";
+    moveBtn.style.display = selected.size && !grainOn ? "" : "none";
   }
   function setSelectMode(on: boolean) {
     selectMode = on; if (!on) selected.clear();
     selectBtn.style.background = on ? BRAND : C.bg2;
     selectBtn.style.borderColor = on ? BRAND : C.border;
-    cellRefs.forEach((ref) => { ref.checkbox.style.display = on ? "" : "none"; ref.info.style.display = on ? "none" : ""; });
+    cellRefs.forEach((ref) => { ref.checkbox.style.display = on ? "" : "none"; ref.info.style.display = on ? "none" : ""; if (!on) { ref.checkbox.checked = false; if (ref.card) ref.card.style.borderColor = C.border; } });
     updateSelectionUI();
   }
   selectBtn.addEventListener("click", () => setSelectMode(!selectMode));
@@ -442,7 +444,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
       updateSelectionUI();
     });
     thumbWrap.appendChild(checkbox);
-    cellRefs.push({ key, checkbox, info: infoBtn });
+    cellRefs.push({ key, checkbox, info: infoBtn, card });
     if (selectMode) { infoBtn.style.display = "none"; checkbox.style.display = ""; }
 
     const del = el("button", { type: "button", text: "✕", title: "Delete", style: {
@@ -776,6 +778,35 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     onChanged: () => refresh(),
     onToast: (m: string) => { countTag.textContent = m; },
   });
+  // ✨ Grain: switches to select mode; Apply (to its right) opens the settings window for the picked pictures.
+  var grainOn = false;
+  const H3META = { load: async (i: any) => i.meta, save: (o: any, m: any) => saveMeta(o.filename, o.subfolder || imgFolder(state), m) };
+  const grainBtn = button("✨ Grain", () => { grainOn = !grainOn; setSelectMode(grainOn); syncGrain(); });
+  grainBtn.title = "Select pictures, then Apply to add film grain";
+  const grainApply = button("Apply", () => {
+    const sel = filtered.filter((x) => selected.has(mediaKey(x.filename, x.subfolder || "")));
+    if (!sel.length) return;
+    openGrainDialog(sel, () => { grainOn = false; setSelectMode(false); syncGrain(); refresh(); }, H3META);
+  });
+  function syncGrain() {
+    grainBtn.style.outline = grainOn ? `2px solid ${BRAND}` : "";
+    grainApply.style.display = grainOn ? "" : "none";
+    grainApply.textContent = selected.size ? `Apply (${selected.size})` : "Apply";
+    grainApply.style.opacity = selected.size ? "1" : "0.5";
+  }
+  const grainRow = el("div", { style: { display: "flex", gap: "8px", alignItems: "center", justifyContent: "flex-start", flex: "1", minWidth: "0", boxSizing: "border-box" } }, [grainBtn, grainApply]);
+  // sits in the top bar, its left edge lined up with the first picture of the grid
+  (hdr.children[0] as HTMLElement).style.flex = "0 0 auto";
+  hdr.insertBefore(grainRow, hdr.children[1] || null);
+  const alignGrain = () => {
+    if (!(grid as HTMLElement).offsetParent) return;
+    grainRow.style.paddingLeft = "0px";
+    const pad = Math.round(grid.getBoundingClientRect().left - grainRow.getBoundingClientRect().left);
+    grainRow.style.paddingLeft = Math.max(0, Math.min(pad, 600)) + "px";
+  };
+  try { new ResizeObserver(alignGrain).observe(grid); } catch {}
+  window.addEventListener("resize", alignGrain); setTimeout(alignGrain, 300);
+  syncGrain();
   const mainCol = el("div", { style: { flex: "1", minWidth: "0", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px" } });
   mainCol.append(postBar, grid, hint);
   const bodyRow = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });

@@ -578,6 +578,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   ppSkinPreserveMarks: boolean;
   // G. Motion Smooth (TJ_MotionSmooth, TJ_NODE v2.39.0+) — runs after Skin Retouch, before Grain / Interpolate
   ppMotionOn: boolean;
+  grain?: any;   // Film Grain on Image Generator T2I / R2I (shared/filmGrain.ts)
   ppMotionFixTiming: boolean;
   ppMotionBlur: boolean;
   ppMotionBlurStrength: number;
@@ -2596,6 +2597,7 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     ppSkinMicrotexture: saved.ppSkinMicrotexture ?? 0,
     ppSkinPreserveMarks: saved.ppSkinPreserveMarks !== false,
     ppMotionOn: !!saved.ppMotionOn,
+    grain: saved.grain || null,
     ppMotionFixTiming: saved.ppMotionFixTiming !== false,
     ppMotionBlur: saved.ppMotionBlur !== false,
     ppMotionBlurStrength: saved.ppMotionBlurStrength ?? 1.0,

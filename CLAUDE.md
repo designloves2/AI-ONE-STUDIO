@@ -80,9 +80,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.56.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.57.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-17 v0.57.0 (행 184, 노드 v1.96.13): 이미지 Film Grain 스위치(`shared/filmGrain.ts`, 도구 8개+Ideogram·UPSCALE·H3 Image T2I/R2I, 순서 Film Grain→Camera Prompt→Turbo→SEED, `defaultState`에 `grain`, 생성 직전 `applyGrain`), 갤러리 ✨ Grain(10개 갤러리, `_grain_NNNNN.png`+메타 복사), 카메라 이름 "Camera Prompt", H3 갤러리 선택 해제 테두리 수정. 확인: Krea2·H3 Image 실제 그레인 생성, Krea2 갤러리 Apply 저장, 갤러리 버튼 화면 10곳. 미검증: UPSCALE 실제 실행(그래프만), R2I, 폰, 설치 앱. 새 이미지 도구는 grain 스위치·applyGrain·갤러리 Grain을 같이 달 것.
 - 2026-12-17 v0.56.0 (행 182·183, 노드 v1.96.9~12): H3 Postprocess G. Motion Smooth(`TJ_MotionSmooth`, 로컬 전용, Resize는 H), Add Grain = `TJ_FilmGrain`(+Animated `ppGrainAnimated`, 없으면 GLSL 폴백), 큰 영상 프레임 예산 조각 처리(`ppRunSegments` kind "chunk", stitch trim0/overlap0/소리 교체 없음). RH_LOCAL 3곳·runninghub 거절 문구 추가. 확인: Motion Smooth 2초 클립 Preview 1회(크기·49프레임·소리 유지), 10.1초 2304x3456 243프레임 그레인 6조각 → 243프레임+소리. 미검증: 버튼으로 Motion Smooth 실행, Preview 큰 영상 팝업, 새로고침 이어하기, 조각 이음새 품질, 업스케일 조합, 설치 앱.
 - 2026-12-16 v0.55.2 (행 181, 노드 v1.96.8): 로컬 GGUF 참조 이미지 분석에 "Analyze images"(One image at a time 기본 / All images at once, `h3LlamaImageMode`, H3·LTX 설정 GGUF 블록 + describeImages, 서버 `images_b64`). Qwen3.5-9B+mmproj로 패션 그림 2장: 한 장씩 45초·한꺼번에 22초 둘 다 정상, 설정 선택 상자 표시·로컬 저장 확인(서버 설정 불변). 미검증: Prompt Write 버튼 경로 실제 실행, 3장 이상, 다른 모델, 설치 앱.
 - 2026-12-15 v0.55.1 (행 180, 노드 v1.96.7): LLM 설정이 옛 값(mmproj 등)으로 되돌아가던 문제 — `llmSettingsStore.ts`가 바뀐 키만 서버로 보냄(캐시 전체 전송 중단). 서버 mmproj=A·낡은 캐시 B에서 다른 키 저장 후 A 유지 확인, 값 복원. 미검증: 설치 앱.

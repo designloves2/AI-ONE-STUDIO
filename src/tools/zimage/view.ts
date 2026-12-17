@@ -14,6 +14,7 @@ import {
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8, buildAgentJob,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
+import { createGrainControl, applyGrain } from "../../shared/filmGrain";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
@@ -336,8 +337,9 @@ export function renderZImage(root: HTMLElement) {
   const turboCtx: any = { persist };
   turboCtx.rerender = () => renderLeftPanel();
   const turboToggle = createTurboToggle(state as any, turboCtx);
-  seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(createGrainControl(state, { persist }).el);   // Film Grain, Camera Prompt, Turbo Mode, SEED
   seedGenWrap.appendChild(cameraCtl.el);
+  seedGenWrap.appendChild(turboToggle.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -843,7 +845,7 @@ export function renderZImage(root: HTMLElement) {
       let graph: any;
       try { graph = buildGraph(state); } finally { _turbo?.(); }
       await addLivePreview(graph, "zimage", comfyApi);
-      const result = await queuePrompt(graph, {
+      const result = await queuePrompt(applyGrain(graph, state), {
         onProgress: (v, m) => {
           statusText.textContent = `Sampling ${v}/${m}`;
           progressInner.style.width = `${Math.round((v / m) * 100)}%`;

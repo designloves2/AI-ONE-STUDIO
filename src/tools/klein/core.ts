@@ -82,6 +82,7 @@ export interface KleinState {
 
   // Turbo LoRA (picked in Settings) + the Turbo Mode switch above SEED; see shared/turboLora.ts
   turboLora: string;
+  grain?: any;   // Film Grain (shared/filmGrain.ts)
   turboStrength: number;
   turboSteps: number; // 0 = 8
   stepsBeforeTurbo: Record<string, number | null> | null;
@@ -241,6 +242,7 @@ export function defaultState(saved: Partial<KleinState> = {}): KleinState {
     seedMode: saved.seedMode || "randomize",
 
     turboLora: saved.turboLora || "",
+    grain: saved.grain || null,   // Film Grain switch + options (shared/filmGrain.ts)
     turboStrength: saved.turboStrength ?? 1,
     turboSteps: saved.turboSteps ?? 0,
     stepsBeforeTurbo: saved.stepsBeforeTurbo ?? null,

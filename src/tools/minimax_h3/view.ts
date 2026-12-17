@@ -132,6 +132,7 @@ import { isCloud, RH_NO } from "../../shared/cloudMode";
 import { needs, localDead } from "../../shared/installDetect";
 import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
 import { createCameraControl, type CameraControl } from "../../shared/cameraControl";
+import { createGrainControl, applyGrain } from "../../shared/filmGrain";
 import { mountPromptButtons } from "../../shared/promptHeader";
 import { reflib } from "../../shared/reflibApi";
 import { mountLibraryRefs, emptyAssetRef, sourceToggle } from "../../shared/reflibRefpanel";
@@ -4522,6 +4523,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         promptWeight: state.imgPromptWeight !== false, warnNoRef: state.imgWarnNoRef !== false,
         savePreview: !!state.imgPreviewSaveToGallery,
       });
+      applyGrain(built.graph, state);   // optional film grain in front of the save / preview node
       // samplingActive clears the "waiting in the ComfyUI queue" banner on the first step and lets live frames through;
       // the KSampler gets a live preview like the other image tools (shared/livePreview.ts, needs KJNodes).
       samplingActive = true;
@@ -7528,6 +7530,11 @@ export function renderMinimaxH3(container: HTMLElement) {
     },
   });
   seedGenWrap.prepend(cameraCtl.el);   // hidden outside Image Generator T2I / R2I
+  // Film Grain switch (same as the image tools), above Camera Prompt; Image Generator T2I / R2I only
+  const grainCtl = createGrainControl(state, { persist });
+  const syncGrainVis = () => { grainCtl.el.style.display = (state.generationMode === "imagegen" && state.imageGenMode !== "charsheet") ? "" : "none"; };
+  syncGrainVis(); viewInterval(syncGrainVis, 400);
+  seedGenWrap.prepend(grainCtl.el);
   const imgPromptEditOv = createImagePromptEdit({
     state, persist, showPopup,
     camera: () => cameraCtl,

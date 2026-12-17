@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.57.0", date: "2026-12-17", title: "Film Grain for pictures, and a gallery Grain tool" },
   { version: "0.56.0", date: "2026-12-17", title: "Motion Smooth, faster film grain, big clips in pieces" },
   { version: "0.55.2", date: "2026-12-16", title: "Read all reference pictures at once with a local model" },
   { version: "0.55.1", date: "2026-12-15", title: "LLM settings stay as you saved them" },

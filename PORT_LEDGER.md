@@ -1301,3 +1301,4 @@ session — "—" means the node-side hash was not recorded here (look it up in 
 | 181 | 2026-12-16 | node→web | 노드 v1.96.8: 로컬 GGUF 이미지 분석 "Analyze images" 선택(`h3LlamaImageMode`, `analyzeImagesLlamaBatch`). H3·LTX api/core/settings/promptEdit. 서버 라우트 직접 호출로 두 방식 확인, 설정 화면 확인, Prompt Write 버튼 경로는 미실행. | v0.55.2 |
 | 182 | 2026-12-16 | node→web | 노드 v1.96.9·10: H3 Postprocess G. Motion Smooth(`TJ_MotionSmooth`), Resize는 H. 로컬 전용. 2초 클립 Preview 1회 확인. | v0.56.0 |
 | 183 | 2026-12-17 | node→web | 노드 v1.96.11·12: Film Grain(`TJ_FilmGrain`, Animated), 큰 영상 조각 처리. 243프레임 2304x3456 6조각 → 243프레임+소리 확인. | v0.56.0 |
+| 184 | 2026-12-17 | node→web | 노드 v1.96.13: 이미지 Film Grain 스위치(8도구+Ideogram·UPSCALE·H3 Image), 갤러리 ✨ Grain, Camera Prompt 이름, H3 갤러리 테두리 수정. Krea2·H3 실제 생성, Krea2 갤러리 저장 확인. | v0.57.0 |

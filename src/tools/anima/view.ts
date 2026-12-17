@@ -11,6 +11,7 @@ import {
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
+import { createGrainControl, applyGrain } from "../../shared/filmGrain";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle } from "../../shared/turboLora";
@@ -343,8 +344,9 @@ export function renderAnima(root: HTMLElement) {
     state.steps = on ? state.turboSteps || TURBO_STEPS : BASE_STEPS; state.cfg = on ? TURBO_CFG : BASE_CFG;
     persist(); renderLeftPanel();
   } });
-  seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(createGrainControl(state, { persist }).el);   // Film Grain, Camera Prompt, Turbo Mode, SEED
   seedGenWrap.appendChild(cameraCtl.el);
+  seedGenWrap.appendChild(turboToggle.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -724,7 +726,7 @@ export function renderAnima(root: HTMLElement) {
         buildDepthControlGraph(state);
       } finally { cam?.restore?.(); }
       await addLivePreview(graph, "anima", comfyApi);
-      const result = await queuePrompt(graph, {
+      const result = await queuePrompt(applyGrain(graph, state), {
         onProgress: (v, m) => {
           statusText.textContent = `Sampling ${v}/${m}`;
           progressInner.style.width = `${Math.round((v / m) * 100)}%`;

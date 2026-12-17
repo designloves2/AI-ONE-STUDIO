@@ -13,6 +13,7 @@ import { sendImagesToMinimax } from "../../shared/minimaxSend";
 import { attachSensitiveToggle, mediaKey, isBlurred, isSensitive, setSensitive, wireRevealButton } from "../../shared/sensitiveMedia";
 import type { GalleryImage } from "./api";
 import * as krea2Api from "./api";
+import { openGrainDialog } from "../../shared/filmGrain";
 import { mountGalleryLayout } from "../../shared/galleryLayout";
 import { attachPanZoom } from "../../shared/panZoom";
 
@@ -34,6 +35,7 @@ function btn(text: string, onClick: () => void, variant?: "primary" | "danger") 
 export interface GalleryOpts { id: string; label: string; folder: string; api: Pick<typeof krea2Api, "getGallery" | "updateImageMeta" | "deleteImage" | "openImageFolder" | "loadMeta" | "copyOutputToInput" | "outputViewUrl">; info?: (meta: any) => string }
 
 export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: (meta: any) => void, opts?: GalleryOpts) {
+  const __saveMeta = (...a: [string, string, any]) => ((opts?.api as any)?.saveMeta || krea2Api.saveMeta)(...a);
   const { getGallery, updateImageMeta, deleteImage, openImageFolder, loadMeta, copyOutputToInput, outputViewUrl } = opts?.api || krea2Api;
   const TOOL_ID = opts?.id || "krea2", TOOL_LABEL = opts?.label || "Krea 2", FOLDER = opts?.folder || SUBFOLDER;
   const ov = el("div", { style: { position: "absolute", inset: "0", zIndex: "55", background: "rgba(11,11,11,0.97)", borderRadius: "inherit", display: "none", flexDirection: "column", padding: "12px", gap: "8px", boxSizing: "border-box" } });
@@ -96,10 +98,11 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
   // Select button reads "Select" when off, "N Select" while active with N picked — the red
   // "Delete N Image(s)" button (left of Select) only appears once at least one is checked.
   function updateDeleteBtn() {
+    try { syncGrain(); } catch {}
     selectModeBtn.textContent = selectMode ? `${selected.size} Select` : "Select";
     deleteSelBtn.textContent = `Delete ${selected.size} Image(s)`;
-    deleteSelBtn.style.display = selectMode && selected.size > 0 ? "inline-block" : "none";
-    moveBtn.style.display = selectMode && selected.size > 0 ? "inline-block" : "none";
+    deleteSelBtn.style.display = selectMode && selected.size > 0 && !grainOn ? "inline-block" : "none";
+    moveBtn.style.display = selectMode && selected.size > 0 && !grainOn ? "inline-block" : "none";
   }
 
   async function deleteSelected() {
@@ -295,6 +298,34 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
     onToast: (m: string) => { statusEl.textContent = m; },
   });
   const mainCol = el("div", { style: { flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "8px" } });
+  // ✨ Grain: switches the gallery to select mode; Apply (to its right) opens the settings window for the picked pictures.
+  var grainOn = false;
+  const grainBtn = btn("✨ Grain", () => { grainOn = !grainOn; if (selectMode !== grainOn) toggleSelectMode(); syncGrain(); });
+  grainBtn.title = "Select pictures, then Apply to add film grain";
+  const grainApply = btn("Apply", () => {
+    const sel = loadedImages.filter((i) => selected.has(keyOf(i)));
+    if (!sel.length) return;
+    openGrainDialog(sel, () => { grainOn = false; if (selectMode) toggleSelectMode(); syncGrain(); try { reset(); } catch {} }, { load: (i: any) => loadMeta(i.filename, i.subfolder || ""), save: (o: any, m: any) => __saveMeta(o.filename, o.subfolder || "", m) });
+  });
+  function syncGrain() {
+    grainBtn.style.outline = grainOn ? "2px solid #7612DA" : "";
+    grainApply.style.display = grainOn ? "" : "none";
+    grainApply.textContent = selected.size ? `Apply (${selected.size})` : "Apply";
+    grainApply.style.opacity = selected.size ? "1" : "0.5";
+  }
+  const grainRow = el("div", { style: { display: "flex", gap: "8px", alignItems: "center", justifyContent: "flex-start", flex: "1", minWidth: "0", boxSizing: "border-box" } }, [grainBtn, grainApply]);
+  // sits in the top bar, its left edge lined up with the first picture of the grid
+  (topRow.children[0] as HTMLElement).style.flex = "0 0 auto";
+  topRow.insertBefore(grainRow, topRow.children[1] || null);
+  const alignGrain = () => {
+    if (!(grid as HTMLElement).offsetParent) return;
+    grainRow.style.paddingLeft = "0px";
+    const pad = Math.round(grid.getBoundingClientRect().left - grainRow.getBoundingClientRect().left);
+    grainRow.style.paddingLeft = Math.max(0, Math.min(pad, 600)) + "px";
+  };
+  try { new ResizeObserver(alignGrain).observe(grid); } catch {}
+  window.addEventListener("resize", alignGrain); setTimeout(alignGrain, 300);
+  syncGrain();
   mainCol.appendChild(grid);
   mainCol.appendChild(el("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexShrink: "0" } }, [statusEl, moreBtn]));
   ov.appendChild(el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } }, [sb.el, mainCol]));

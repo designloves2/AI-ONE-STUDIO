@@ -4,6 +4,7 @@ import { getComfyBase } from "../../shared/comfyBase";
 import { viewInterval, viewListener } from "../../shared/viewScope";
 import { panel, label, button, row, col, iconBtn, confirmDialog, applyMobileCollapsibleLayout } from "../../shared/ui";
 import { mountPromptButtons } from "../../shared/promptHeader";
+import { createGrainControl, applyGrain } from "../../shared/filmGrain";
 import { createCameraControl } from "../../shared/cameraControl";
 import { createTurboToggle } from "../../shared/turboLora";
 import { addLivePreview, listenLivePreview, showStepBar, hideStepBar } from "../../shared/livePreview";
@@ -220,7 +221,7 @@ export function renderIdeogram46(root: HTMLElement) {
   const turboToggle = createTurboToggle(turboView, ctx, { onChange: () => renderMode() });
   ctx.onModels = () => turboToggle.refresh();
   ctx.onSteps = () => renderMode();   // Settings changed a step count: redraw the left panel
-  leftBottom.append(turboToggle.el, cameraCtl.el, panel([row([col([label("SEED"), seedField]), col([label("MODE"), seedModeSel])])]));
+  leftBottom.append(createGrainControl(state, { persist }).el, cameraCtl.el, turboToggle.el, panel([row([col([label("SEED"), seedField]), col([label("MODE"), seedModeSel])])]));
 
   const genBtn = button("▶ Generate", () => runGen("ideogram46", generate), "primary");
   genBtn.style.width = "100%";
@@ -291,7 +292,7 @@ export function renderIdeogram46(root: HTMLElement) {
       try { graph = await modeHandle.getGraph(); } finally { cam?.restore?.(); }
       if (!rhOn("ideogram46")) await addLivePreview(graph, "ideogram46", comfyApi);
       statusText.textContent = "Generating…";
-      const result = await api.generateGraph(graph, (v, m) => { statusText.textContent = `Sampling ${v}/${m}`; });
+      const result = await api.generateGraph(applyGrain(graph, state), (v, m) => { statusText.textContent = `Sampling ${v}/${m}`; });
       const im = (result.byNode["IG:save"] as any)?.images?.[0] || (Object.values(result.byNode).find((o: any) => o.images?.length) as any)?.images[0];
       if (!im) throw new Error("no image in the result");
       modeResults[mode] = { filename: im.filename, subfolder: im.subfolder || "", type: im.type || "output" };

@@ -16,6 +16,7 @@ import {
   defaultState, loadState, saveState, getModePrompt, setModePrompt, randomSeed, snap8,
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
+import { createGrainControl, applyGrain } from "../../shared/filmGrain";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
@@ -412,8 +413,9 @@ export function renderQwen21(root: HTMLElement) {
   const turboCtx: any = { persist };
   turboCtx.rerender = () => renderLeftPanel();
   const turboToggle = createTurboToggle(state as any, turboCtx);
-  seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(createGrainControl(state, { persist }).el);   // Film Grain, Camera Prompt, Turbo Mode, SEED
   seedGenWrap.appendChild(cameraCtl.el);
+  seedGenWrap.appendChild(turboToggle.el);
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 
@@ -1170,7 +1172,7 @@ export function renderQwen21(root: HTMLElement) {
       let graph: any;
       try { graph = state.mode === "pose" ? await preparePoseGraph() : buildGraph(state); } finally { _turbo?.(); }
       await addLivePreview(graph, "qwen21", comfyApi);
-      const result = await queuePrompt(graph, {
+      const result = await queuePrompt(applyGrain(graph, state), {
         rh: seqRun ? seqRh : undefined,
         onProgress: (v, m) => {
           statusText.textContent = `Sampling ${v}/${m}`;

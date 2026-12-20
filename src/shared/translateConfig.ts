@@ -15,13 +15,13 @@ import { OR_MODEL_MISSING_TRANSLATE } from "./orModelGuard";
 export interface TranslateConfig {
   backend: "native" | "openrouter" | "llamagguf" | "custom";
   native_clip: string; or_model: string; llama_model: string;
-  llama_n_ctx: number; llama_max_tokens: number;
+  llama_n_ctx: number; llama_max_tokens: number; llama_thinking: boolean;
   custom_base: string; custom_model: string; custom_ctx: number;
 }
 
 const DEFAULTS: TranslateConfig = {
   backend: "native", native_clip: "", or_model: "", llama_model: "",
-  llama_n_ctx: 16000, llama_max_tokens: 4096,
+  llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false,
   custom_base: "", custom_model: "", custom_ctx: 0,
 };
 

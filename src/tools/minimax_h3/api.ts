@@ -82,6 +82,10 @@ export interface MmhConfig {
   sla_turbo_steps?: number;
   pdd_nfe?: string | number;
   pdd_lora_strength?: number;
+  anyflow_file?: string;
+  anyflow_file_reference?: string;
+  anyflow_strength?: number;
+  anyflow_steps?: number;
   turbo_mode?: string;
   upscale_model?: string;
   recavsr_transformer?: string; recavsr_vae?: string; relayvsr_unet?: string; relayvsr_vae?: string;
@@ -329,6 +333,9 @@ export const MMH3_OPTIONAL_NODES = [
   "TJ_MotionSmooth",
   // ships with TJ_NODE v2.40.0+ — "Film Grain (TJ)", Postprocess item E (replaces the GLSLShader path)
   "TJ_FilmGrain",
+  // Split Sigma 2D latent upscaler, and the Turbo menu's NVIDIA AnyFlow2 (custom_nodes/AnyFlow2)
+  "MinimaxH3LatentUpscaler3D", "MinimaxH3LatentUpscalerNode2D",
+  "AnyFlow2LoraLoader", "AnyFlow2Sigmas",
   "TJ_VideoResize",
   "GLSLShader", "SplitImageWithAlpha",
 ];

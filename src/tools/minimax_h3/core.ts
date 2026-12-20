@@ -90,6 +90,11 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   pddFileReference: string;
   pddNfe: string;
   pddLoraStrength: number;
+  // NVIDIA AnyFlow2: two .pt LoRAs (Text / First-Last and Reference), strength, step count (4)
+  anyflowFile: string;
+  anyflowFileReference: string;
+  anyflowStrength: number;
+  anyflowSteps: number;
   upscaleModel: string;
   targetLength: string;
   refineIncludeImages: boolean;
@@ -254,6 +259,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   hiresStartMp: number;
   hiresFinalMp: number;
   hiresChunkRows: number;
+  hiresUpscaleDim: string;  // Split Sigma H3 Latent Upscaler model family: "3d" (default) | "2d"
   hiresHighSteps: number;   // Split Sigma: HIGH steps; LOW = total - HIGH (total = Turbo step)
   hiresTotalOverride?: number;   // Postprocess: the clip's own Turbo step
   hiresSplitStep: number; // Split Sigma: how many of the 8 turbo steps run small before the latent upscale (H3 Latent Upscaler only; 7 is recommended)
@@ -420,7 +426,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   // These are now the source of truth for buildModelChain(); the legacy fields above
   // (accelMode, useSageAttn, useCkAttention, useSlaAttention, useMemEffSage, useCache,
   // useFirstBlockCache) are read only by migratePipelineState() to seed these once.
-  turboMode: string; // "none" | "larryvrh" | "lightx2v" | "pdd" (lightx2v is a regular LoRA — add it in the LoRA section; picking it here just forces attnBackend to "sla" and suggests 6 steps. pdd since ComfyUI v0.35.0 (#15908) is core-native — the ComfyUI-converted Acc file loads as a plain model-only LoRA and FinalLayer picks the per-interval head off the sampler's own schedule; still forces sampler=euler + SigmaShift 12/3, see SPEC_MINIMAX_H3_PDD_AND_TELEMETRY.md)
+  turboMode: string; // "none" | "pdd" | "anyflow2" (larryvrh / lightx2v were removed from the menu; a saved one opens as "none". pdd since ComfyUI v0.35.0 (#15908) is core-native — the ComfyUI-converted Acc file loads as a plain model-only LoRA and FinalLayer picks the per-interval head off the sampler's own schedule; still forces sampler=euler + SigmaShift 12/3, see SPEC_MINIMAX_H3_PDD_AND_TELEMETRY.md)
   attnBackend: string; // "none" | "sage" | "ck" | "solattn_kijai" | "sla" — L6/L7, single-select
   attnForward: string; // "none" | "memeff_sage" | "solattn_saganaki" — L5, blocked whenever attnBackend replaces attn.forward itself (ck/solattn_kijai/sla)
   blockCache: string; // "none" | "fbcache" — L3, blocked entirely under either Turbo mode (the "h3cache" MiniMaxH3Cache pack was retired — it global-patched a pre-#15908 forward)
@@ -993,7 +999,10 @@ export function resolveResolution(aspectLabel: string, megapixels: number) {
  * (turboEffective() lives in graphBuilder.ts; "pdd" there means turboMode pdd + a file set.)
  */
 export function hiresActive(state: MinimaxState): boolean {
-  return !!state.hiresFinish && ((state.turboMode === "pdd" && !!pddFileForMode(state)) || (state.turboMode || "none") === "none");
+  return !!state.hiresFinish && (
+    (state.turboMode === "pdd" && !!pddFileForMode(state)) ||
+    (state.turboMode === "anyflow2" && !!anyflowFileForMode(state)) ||
+    (state.turboMode || "none") === "none");
 }
 
 /**
@@ -1059,6 +1068,7 @@ export function sizeForMp(srcW: number, srcH: number, mp: number) {
 export function hiresTotalSteps(state: any): number {
   if (state.hiresTotalOverride) return Math.max(2, Math.round(Number(state.hiresTotalOverride) || 8));
   if ((state.turboMode || "none") === "none") return 8;
+  if (state.turboMode === "anyflow2") return Math.max(2, Math.round(Number(state.anyflowSteps) || 4));
   return Math.max(2, Math.round(Number(state.pddNfe) || 8));
 }
 /** HIGH Sigma steps: run after the latent upscale (1 .. total - 1). */
@@ -1265,8 +1275,9 @@ export const TURBO_MODES = [
   // is why PDD Acc needs no node of its own) — hence "Basic". Key stays "pdd" so saved
   // settings, presets and clip metadata keep working.
   { key: "pdd", label: "Turbo LoRA (Basic)" },
-  { key: "larryvrh", label: "Turbo LoRA (larryvrh)", modes: ["t2v", "firstlast", "reference"], node: "MiniMaxH3TurboLoRA" },
-  { key: "lightx2v", label: "SLA Turbo (lightx2v)", node: "H3SLAAttention" },
+  // NVIDIA AnyFlow2: a 4-step distilled LoRA (output head swapped for a 128-basis head) that
+  // needs its own loader + sigma node (custom_nodes/AnyFlow2). larryvrh and SLA Turbo were removed.
+  { key: "anyflow2", label: "AnyFlow2", node: "AnyFlow2LoraLoader" },
 ] as const;
 export function turboModesFor(generationMode: string) {
   return TURBO_MODES.filter((m: any) => !m.modes || m.modes.includes(generationMode || "t2v"));
@@ -1276,6 +1287,12 @@ export function turboModesFor(generationMode: string) {
  * reference, FL2VA for t2v/firstlast) — pairing a file with the wrong UNET is a silent quality
  * failure rather than an error, so the two are kept in separate slots instead of one field the
  * user has to remember to change. */
+export function anyflowFileForMode(state: MinimaxState): string {
+  const isRef = (state.generationMode || "t2v") === "reference";
+  const pick = isRef ? state.anyflowFileReference : state.anyflowFile;
+  return pick && pick !== "none" ? pick : "";
+}
+
 export function pddFileForMode(state: MinimaxState): string {
   const isRef = (state.generationMode || "t2v") === "reference";
   const pick = isRef ? state.pddFileReference : state.pddFile;
@@ -1303,7 +1320,8 @@ export interface PipelinePreset {
   nfe?: string; // only meaningful for turbo === "pdd"
 }
 
-export const PIPELINE_PRESETS: PipelinePreset[] = [
+// larryvrh / SLA Turbo were removed from the Turbo menu: presets built on them are hidden
+export const PIPELINE_PRESETS: PipelinePreset[] = ([
   {
     id: 18, category: "Everyday", label: "Sage + MemEff + FirstBlockCache",
     note: "The default. 17.5 min for an 8s clip at 1.0MP / 25 steps, against 30.4 with nothing on — the cache is the whole 44%. For fast camera or character motion raise steps to 40-50; that is the one change that visibly cleared smearing, and no accelerator here substitutes for it.",
@@ -1334,7 +1352,7 @@ export const PIPELINE_PRESETS: PipelinePreset[] = [
     note: "6.3 min, but only outside Reference mode: larryvrh publishes no reference-mode weights, and in Reference the LoRA does not take — it scored 2/5 with heavy blur across every run. Untested for first-last and text so far. Use preset 31 for fast Reference work.",
     turbo: "larryvrh", backend: "sage", forward: "memeff_sage", cache: "none", spectrum: false, torch: true, fused: true,
   },
-];
+] as PipelinePreset[]).filter((p) => p.turbo !== "larryvrh" && p.turbo !== "lightx2v");
 
 /** Which preset (if any) the state's axes currently match — derived, never stored, so a
  * hand-edited control falls back to "Custom" on its own instead of going on naming a
@@ -1419,7 +1437,7 @@ export const RECIPE_KEYS = [
   "fp16Accum",
   // 7+1 hi-res finish: the checkbox and its sizes travel with a saved recipe, but it is
   // not a matching axis — a built-in preset never turns it on or off.
-  "hiresFinish", "hiresUpscaler", "hiresNoOpt", "hiresLastFixed", "hiresStartMp", "hiresFinalMp", "hiresTiledStartMp", "hiresTiledFinalMp", "hiresChunkRows", "hiresSplitStep", "hiresHighSteps",
+  "hiresFinish", "hiresUpscaler", "hiresUpscaleDim", "hiresNoOpt", "hiresLastFixed", "hiresStartMp", "hiresFinalMp", "hiresTiledStartMp", "hiresTiledFinalMp", "hiresChunkRows", "hiresSplitStep", "hiresHighSteps",
 ] as const;
 export type RecipeKey = (typeof RECIPE_KEYS)[number];
 
@@ -2287,6 +2305,7 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     hiresStartMp: saved.hiresStartMp ?? 0.7,
     hiresFinalMp: saved.hiresFinalMp ?? 1.6,
     hiresChunkRows: saved.hiresChunkRows ?? 2048,   // H3 Memory Optimization "Activation chunk rows" of the Split Sigma last step
+    hiresUpscaleDim: (saved as any).hiresUpscaleDim === "2d" ? "2d" : "3d",   // H3 Latent Up Scaler model family: 3d (default) or 2d
     hiresHighSteps: saved.hiresHighSteps ?? (saved.hiresSplitStep != null ? Math.max(1, 8 - saved.hiresSplitStep) : 1),
     hiresSplitStep: saved.hiresSplitStep ?? 7,   // Split Sigma: how many of the 8 turbo steps run small before the latent upscale (H3 Latent Upscaler only; 7 is recommended)
     clipFrames: saved.clipFrames ?? DEFAULT_FRAMES,
@@ -2387,6 +2406,11 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     pddFileReference: saved.pddFileReference || "none",
     pddNfe: String(saved.pddNfe ?? "8"),
     pddLoraStrength: saved.pddLoraStrength ?? 1.0,
+    // AnyFlow2 (NVIDIA): two .pt LoRAs (Text / First-Last and Reference), strength, step count (4)
+    anyflowFile: (saved as any).anyflowFile || "none",
+    anyflowFileReference: (saved as any).anyflowFileReference || "none",
+    anyflowStrength: (saved as any).anyflowStrength ?? 1.0,
+    anyflowSteps: Math.max(1, Math.round(Number((saved as any).anyflowSteps) || 4)),
     solTau: saved.solTau ?? 1.3,
     solMinTokens: saved.solMinTokens ?? 4096,
     solStart: saved.solStart ?? 0.2,
@@ -2461,7 +2485,8 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     previewQuality: saved.previewQuality ?? 85,
     previewTinyVae: saved.previewTinyVae || "none",
     enhCollapsed: !!saved.enhCollapsed,
-    turboMode: saved.turboMode || "none",
+    // larryvrh / SLA Turbo were removed from the menu: a saved choice of those becomes None
+    turboMode: (saved.turboMode === "larryvrh" || saved.turboMode === "lightx2v") ? "none" : (saved.turboMode || "none"),
     attnBackend: saved.attnBackend || "none",
     attnForward: saved.attnForward || "none",
     blockCache: saved.blockCache || "none",

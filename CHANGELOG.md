@@ -3,6 +3,18 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.58.0] — 2026-12-20
+
+### Added
+- AnyFlow2 turbo (4 steps, `.pt` files, custom_nodes/AnyFlow2) with Split Sigma support (node 19bd314, PORT_LEDGER 185).
+- Split Sigma latent upscaler choice 3D | 2D, and tile n/N progress with ETA for the Tiled upscaler.
+
+### Changed
+- Turbo choices are now None / Turbo LoRA (Basic) / AnyFlow2; presets that need a removed method are hidden.
+
+### Removed
+- The Larry v4 and SLA turbo methods (saved values open as None).
+
 ## [0.57.0] — 2026-12-17
 
 ### Added

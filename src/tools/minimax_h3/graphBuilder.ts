@@ -2,7 +2,7 @@
 // state를 ComfyUI API 그래프(JSON)로 조립한다. 순수 로직이라 거의 그대로 이식.
 import type { MinimaxState, LoraEntry } from "./core";
 import { refModActive, addRefModToGraph } from "./refmod";
-import { randomSeed, SUBFOLDER, FPS, resolveResolution, computeRtxTarget, hiresActive, hiresSizes, hiresMp, hiresSplitStep, hiresTotalSteps, framesToSeconds, ONE_TAKE_OVERLAP_FRAMES, attnForwardBlockedReason, blockCacheBlockedReason, h3OptimizerBlockedReason, pddFileForMode, CHARSHEET_FRAMES, CHARSHEET_DEFAULT_FRAME_INDICES } from "./core";
+import { randomSeed, SUBFOLDER, FPS, resolveResolution, computeRtxTarget, hiresActive, hiresSizes, hiresMp, hiresSplitStep, hiresTotalSteps, framesToSeconds, ONE_TAKE_OVERLAP_FRAMES, attnForwardBlockedReason, blockCacheBlockedReason, h3OptimizerBlockedReason, pddFileForMode, anyflowFileForMode, CHARSHEET_FRAMES, CHARSHEET_DEFAULT_FRAME_INDICES } from "./core";
 
 export { ONE_TAKE_OVERLAP_FRAMES };
 
@@ -332,21 +332,16 @@ function flashvsrParamsFromState(state: MinimaxState): FlashVSRParams {
  * as a plain model-only LoRA (no apply node, no dedicated pack), so only a missing file
  * forces the fallback now, same shape as larryvrh's below. */
 export function turboEffective(state: MinimaxState, avail?: Avail): string {
-  if (state.turboMode === "larryvrh") {
-    if (!turboLoraForMode(state)) return "none";
-    if (avail && Object.keys(avail).length && !avail.MiniMaxH3TurboLoRA) return "none";
-    return "larryvrh";
+  // larryvrh / SLA Turbo were removed from the Turbo menu; an old saved state falls back to normal steps
+  if (state.turboMode === "larryvrh" || state.turboMode === "lightx2v") return "none";
+  if (state.turboMode === "anyflow2") {
+    if (!anyflowFileForMode(state)) return "none";
+    if (avail && Object.keys(avail).length && (!avail.AnyFlow2LoraLoader || !avail.AnyFlow2Sigmas)) return "none";
+    return "anyflow2";
   }
   if (state.turboMode === "pdd") {
     if (!pddFileForMode(state)) return "none";
     return "pdd";
-  }
-  if (state.turboMode === "lightx2v") {
-    // lightx2v is a plain LoRA, but without the SLA kernel it was distilled against it contributes nothing but its own
-    // load time, so a missing LoRA or a missing SLA pack is a fallback rather than a LoRA that can't pay off.
-    if (!state.slaTurboLora || state.slaTurboLora === "none") return "none";
-    if (avail && Object.keys(avail).length && !avail.H3SLAAttention) return "none";
-    return "lightx2v";
   }
   return state.turboMode || "none";
 }
@@ -355,14 +350,42 @@ export function turboEffective(state: MinimaxState, avail?: Avail): string {
 export function turboFallbackReason(state: MinimaxState, avail?: Avail): string | null {
   const want = state.turboMode || "none";
   if (want === "none" || turboEffective(state, avail) !== "none") return null;
-  if (want === "larryvrh") {
-    if (!turboLoraForMode(state)) return "No turbo LoRA set — turbo skipped.";
-    return "comfyui-minimax-h3-turbo is not installed — turbo skipped.";
+  if (want === "larryvrh" || want === "lightx2v") return "This Turbo method was removed — pick Turbo LoRA (Basic) or AnyFlow2.";
+  if (want === "anyflow2") {
+    if (!anyflowFileForMode(state)) return "No AnyFlow2 LoRA (.pt) set for this mode — turbo skipped.";
+    return "The AnyFlow2 nodes are not installed (custom_nodes/AnyFlow2) — turbo skipped.";
   }
-  if (want === "pdd") return "No PDD Acc file set for this mode — turbo skipped.";
-  if (!state.slaTurboLora || state.slaTurboLora === "none") return "No SLA turbo LoRA set — turbo skipped.";
-  return "H3 SLA Attention is not installed — the lightx2v LoRA gives no speedup without it.";
+  return "No PDD Acc file set for this mode — turbo skipped.";
 }
+
+// Turbo methods that distil a fixed sampler contract (12/3 shift, euler): Turbo LoRA (Basic) and AnyFlow2.
+export const isDistilled = (state: MinimaxState, avail?: Avail): boolean => { const m = turboEffective(state, avail); return m === "pdd" || m === "anyflow2"; };
+// The LoRA node of that turbo. AnyFlow2 needs its own loader (fused-layer mapping + basis head).
+function distilledLoraNode(state: MinimaxState, avail: Avail | undefined, model: any): any {
+  if (turboEffective(state, avail) === "anyflow2")
+    return { class_type: "AnyFlow2LoraLoader", inputs: { model, lora_name: anyflowFileForMode(state), strength: state.anyflowStrength ?? 1.0 } };
+  return { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: pddFileForMode(state), strength_model: state.pddLoraStrength ?? 1.0 } };
+}
+// The sigma schedule: AnyFlow2 has its own (4 steps, t2va / ref2va), everything else a BasicScheduler.
+function sigmasNode(state: MinimaxState, avail: Avail | undefined, model: any, scheduler: string | undefined, steps: number, denoise: number): any {
+  if (turboEffective(state, avail) === "anyflow2")
+    return { class_type: "AnyFlow2Sigmas", inputs: { steps, mode: state.generationMode === "reference" ? "ref2va" : "t2va" } };
+  return { class_type: "BasicScheduler", inputs: { model, scheduler: scheduler || "simple", steps, denoise } };
+}
+// The H3 latent upscaler node for Split Sigma: the 3D model (default) or the 2D one (state.hiresUpscaleDim).
+function h3LatentUpNode(state: MinimaxState, latent: any, width: number, height: number): any {
+  if (state.hiresUpscaleDim === "2d") return { class_type: "MinimaxH3LatentUpscalerNode2D", inputs: {
+    latent, model_name: "minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors",
+    mode: "target dimensions", "mode.width": width, "mode.height": height, sharpness: 1, align: 32,
+    temporal_chunking: "chunked", "temporal_chunking.chunk_frames": 32, force_unload: true, device: "cuda", precision: "fp16",
+  }};
+  return { class_type: "MinimaxH3LatentUpscaler3D", inputs: {
+    latent, model_name: "minimax_h3_latent_upscaler_3d_bf16.safetensors",
+    mode: "target dimensions", "mode.width": width, "mode.height": height,
+    align: 32, enable_temporal_chunking: true, force_unload: true, device: "cuda", precision: "fp16",
+  }};
+}
+const h3LatentUpClass = (state: MinimaxState): string => state.hiresUpscaleDim === "2d" ? "MinimaxH3LatentUpscalerNode2D" : "MinimaxH3LatentUpscaler3D";
 
 /**
  * The larryvrh turbo LoRA for the current mode.
@@ -385,8 +408,7 @@ export function turboLoraForMode(state: MinimaxState): string {
 export function effectiveSteps(state: MinimaxState, avail?: Avail): number {
   const eff = turboEffective(state, avail);
   if (hiresActive(state)) return hiresTotalSteps(state);
-  if (eff === "larryvrh") return state.turboSteps ?? 4;
-  if (eff === "lightx2v") return state.slaTurboSteps ?? 6;
+  if (eff === "anyflow2") return Math.max(1, Math.round(Number(state.anyflowSteps) || 4));
   // Turbo LoRA (Basic): an ordinary step count — any turbo LoRA can be loaded, so there is
   // no fixed list. pddNfe is the saved key (string) from when this was a dedicated mode.
   if (eff === "pdd") return Math.max(1, Math.round(Number(state.pddNfe) || 8));
@@ -466,7 +488,7 @@ function buildHiresStage(g: Graph, state: MinimaxState, avail: Avail | undefined
   const tiled = state.hiresUpscaler === "tiled" && !noUpscale;
   if (tiled && !has(avail, "TJLatentUpscaleTiledMP"))
     throw new Error("Split Sigma H3 Latent Upscale Tiled (TJ) needs the H3-Latent-Upscale-Tiled-TJ- pack — install it (github.com/designloves2/H3-Latent-Upscale-Tiled-TJ-), or pick H3 Latent Upscaler.");
-  const needed = tiled ? [] : noUpscale ? ["BlockSparseAttention"] : ["MinimaxH3LatentUpscaler3D", "BlockSparseAttention"];
+  const needed = tiled ? [] : noUpscale ? ["BlockSparseAttention"] : [h3LatentUpClass(state), "BlockSparseAttention"];
   if (!state.hiresNoOpt) needed.push("H3MemoryOptimization");
   for (const n of needed)
     if (!has(avail, n)) throw new Error(`Split Sigma needs ${n} — install it, or switch Split Sigma off.`);
@@ -481,12 +503,7 @@ function buildHiresStage(g: Graph, state: MinimaxState, avail: Avail | undefined
     }
   } else if (!tiled) {
     g[N.hrSep] = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: avLatent } };
-    g[N.hrUp] = { class_type: "MinimaxH3LatentUpscaler3D", inputs: {
-      latent: [N.hrSep, 0],
-      model_name: "minimax_h3_latent_upscaler_3d_bf16.safetensors",
-      mode: "target dimensions", "mode.width": hires.final.width, "mode.height": hires.final.height,
-      align: 32, enable_temporal_chunking: true, force_unload: true, device: "cuda", precision: "fp16",
-    }};
+    g[N.hrUp] = h3LatentUpNode(state, [N.hrSep, 0], hires.final.width, hires.final.height);
     g[N.hrCat] = { class_type: "LTXVConcatAVLatent", inputs: {
       video_latent: [N.hrUp, 0], audio_latent: [N.hrSep, 1],
     }};
@@ -514,18 +531,16 @@ function buildHiresStage(g: Graph, state: MinimaxState, avail: Avail | undefined
     m = [N.hrLora(i), 0];
   });
   // Turbo None: the checkpoint already is the 8-step model, so no LoRA and the user's own shift.
-  const pdd = turboEffective(state, avail) === "pdd";
+  const pdd = isDistilled(state, avail);
   if (pdd) {
-    g[N.hrPdd] = { class_type: "LoraLoaderModelOnly", inputs: {
-      model: m, lora_name: pddFileForMode(state), strength_model: state.pddLoraStrength ?? 1.0,
-    }};
+    g[N.hrPdd] = distilledLoraNode(state, avail, m);
     m = [N.hrPdd, 0];
   }
   g[N.hrShift] = { class_type: "MiniMaxH3SigmaShift", inputs: { model: m,
     shift_video: pdd ? 12 : (state.shiftVideo ?? 12), shift_audio: pdd ? 3 : (state.shiftAudio ?? 3) } };
   let stageModel = [N.hrShift, 0];
   if (schedule) {
-    g[N.sched] = { class_type: "BasicScheduler", inputs: { model: stageModel, scheduler: schedule.scheduler || "simple", steps: hiresTotalSteps(state), denoise: 1 } };
+    g[N.sched] = sigmasNode(state, avail, stageModel, schedule.scheduler, hiresTotalSteps(state), 1);
     g[N.hrSplit] = { class_type: "SplitSigmas", inputs: { sigmas: [N.sched, 0], step: hiresSplitStep(state) } };
     lowSigmas = [N.hrSplit, 1];
   }
@@ -587,7 +602,7 @@ export function addH3LastStep(g: Graph, state0: MinimaxState, avail: Avail | und
   if (!String(o.promptText || "").trim()) throw new Error("Latent Upscale (Use H3): the prompt is empty.");
   if (tiled && !has(avail, "TJLatentUpscaleTiledMP"))
     throw new Error("H3 Latent Upscale Tiled (TJ) needs the H3-Latent-Upscale-Tiled-TJ- pack — install it (github.com/designloves2/H3-Latent-Upscale-Tiled-TJ-), or pick H3 Latent Upscaler.");
-  if (!tiled && !has(avail, "MinimaxH3LatentUpscaler3D")) throw new Error("Latent Upscale (Use H3) needs MinimaxH3LatentUpscaler3D — install it.");
+  if (!tiled && !has(avail, h3LatentUpClass(state))) throw new Error(`Latent Upscale (Use H3) needs ${h3LatentUpClass(state)} — install it.`);
   const unet = requireModels(state);
   g[N.unet] = unetNode(unet);
   g[N.clip] = { class_type: "CLIPLoader", inputs: { clip_name: state.clipName, type: "minimax", device: "default" } };
@@ -640,7 +655,7 @@ export function addH3LastStep(g: Graph, state0: MinimaxState, avail: Avail | und
   g[N.hrAv0] = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: [N.hrEnc, 0], audio_latent: [N.hrAudSep, 1] } };
 
   g[N.noise] = { class_type: "RandomNoise", inputs: { noise_seed: o.seed ?? 0 } };
-  const pdd = turboEffective(state, avail) === "pdd";
+  const pdd = isDistilled(state, avail);
   g[N.sampSel] = { class_type: "KSamplerSelect", inputs: { sampler_name: pdd ? "euler" : (state.sampler || "er_sde") } };
 
   let latent: any;
@@ -752,7 +767,7 @@ function buildModelChain(g: Graph, state: MinimaxState, avail: Avail | undefined
   // PDD's head bank is trained against a 12/3 shift and its wrapper hard-errors on anything
   // else — mid-render, not at graph-build time — so pin it here rather than let a changed
   // slider turn into a failed run partway through.
-  const pddShiftForced = turboEffective(state, avail) === "pdd";
+  const pddShiftForced = isDistilled(state, avail);
   g[N.shift] = {
     class_type: "MiniMaxH3SigmaShift",
     inputs: { model: m, shift_video: pddShiftForced ? 12 : state.shiftVideo ?? 12, shift_audio: pddShiftForced ? 3 : state.shiftAudio ?? 3 },
@@ -846,14 +861,11 @@ function buildModelChain(g: Graph, state: MinimaxState, avail: Avail | undefined
     // off the sampler's own schedule. So there's no apply node, no emitted sigmas, no
     // on-grid contract — a plain BasicScheduler at the distilled step count feeds it (see
     // the sigmas wiring in buildClipGraph below). Needs core >= v0.35.0.
-    g[N.pdd] = {
-      class_type: "LoraLoaderModelOnly",
-      inputs: {
-        model: m,
-        lora_name: pddFileForMode(state),
-        strength_model: state.pddLoraStrength ?? 1.0,
-      },
-    };
+    g[N.pdd] = distilledLoraNode(state, avail, m);
+    m = [N.pdd, 0];
+  } else if (turboWeights === "anyflow2") {
+    // NVIDIA AnyFlow2: own loader (fused-layer mapping, 128-basis head) + own 4-step sigmas below
+    g[N.pdd] = distilledLoraNode(state, avail, m);
     m = [N.pdd, 0];
   }
 
@@ -1107,7 +1119,7 @@ export function buildClipGraph(state: MinimaxState, avail: Avail | undefined, op
   if (useTurboSampler) {
     g[N.sampSel] = { class_type: "MiniMaxH3TurboSampler", inputs: {} };
     samplerUsed = "MiniMaxH3TurboSampler";
-  } else if (turboEff === "pdd") {
+  } else if (turboEff === "pdd" || turboEff === "anyflow2") {
     // PDD distils a mean velocity per interval, which is what one Euler step consumes — an
     // ancestral or multistep sampler would evaluate between the points the head bank was
     // trained for, so the sampler is fixed here even though the schedule is now a plain one.
@@ -1117,7 +1129,7 @@ export function buildClipGraph(state: MinimaxState, avail: Avail | undefined, op
     samplerUsed = state.sampler || "er_sde";
     g[N.sampSel] = { class_type: "KSamplerSelect", inputs: { sampler_name: samplerUsed } };
   }
-  g[N.sched] = { class_type: "BasicScheduler", inputs: { model: modelLink, scheduler: state.scheduler || "simple", steps, denoise: state.denoise ?? 1.0 } };
+  g[N.sched] = sigmasNode(state, avail, modelLink, state.scheduler, steps, state.denoise ?? 1.0);
   g[N.guider] = { class_type: "BasicGuider", inputs: { model: modelLink, conditioning: condLink } };
 
   const lockAudio = buildAudioLock(g, state, avail, clipIndex, frames);
@@ -1219,6 +1231,7 @@ export function buildClipGraph(state: MinimaxState, avail: Avail | undefined, op
         turboEff === "larryvrh" ? turboLoraForMode(state) || null
         : turboEff === "lightx2v" ? (state.slaTurboLora || null)
         : turboEff === "pdd" ? pddFileForMode(state) || null
+        : turboEff === "anyflow2" ? (anyflowFileForMode(state) || null)
         : null,
       pddNfe: turboEff === "pdd" ? String(state.pddNfe ?? "8") : null,
       // null when the pipeline didn't run it; the save path re-probes the output only when

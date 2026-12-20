@@ -5,7 +5,7 @@
 // lives on the SERVER (/tj_shared/llm_settings — see llmSettingsStore.ts), so the values equal the ones
 // every image tool's popup uses. Port of the node's web/shared/llm_panel.js mountLLMSettingsSection.
 import { getComfyBase } from "./comfyBase";
-import { mountNativeLLMOptions } from "./nativeLlmOpts";
+import { mountNativeLLMOptions, loadNativeLLMOpts } from "./nativeLlmOpts";
 import { C } from "../identity";
 import { createLlmBackendGroup } from "./llmBackendPanel";
 import { loadLLMSettings, saveLLMSettings, trackLLM } from "./llmSettingsStore";
@@ -40,7 +40,27 @@ function populate(sel: HTMLSelectElement, opts: string[], current: string) {
   opts.forEach((m) => { const o = document.createElement("option"); o.value = m; o.textContent = m; if (m === current) o.selected = true; sel.appendChild(o); });
 }
 
+// Every tool builds its own settings window once, but the LLM settings are one set for all of them. So a panel that
+// comes back into view after the settings changed elsewhere is built again, instead of showing the old values.
+const settingsSig = () => JSON.stringify([loadLLMSettings(), loadNativeLLMOpts()]);
 export function mountLLMSettingsSection(host: HTMLElement, opts: { visionSame?: boolean } = {}): void {
+  let el = buildLLMSettingsSection(opts), built = settingsSig(), shown = false;
+  host.appendChild(el);
+  const seen = new IntersectionObserver((entries) => {
+    const now = entries[entries.length - 1].isIntersecting;
+    if (now && !shown && settingsSig() !== built) {
+      const next = buildLLMSettingsSection(opts);
+      el.replaceWith(next);
+      seen.unobserve(el); seen.observe(next);
+      el = next; built = settingsSig(); shown = false;
+      return;
+    }
+    shown = now;
+  });
+  seen.observe(el);
+}
+
+function buildLLMSettingsSection(opts: { visionSame?: boolean }): HTMLElement {
   const cfg = loadLLMSettings();
   const llm: any = trackLLM({
     backend_text: cfg.backend_text || cfg.backend || "custom",
@@ -153,5 +173,5 @@ export function mountLLMSettingsSection(host: HTMLElement, opts: { visionSame?: 
     if (d.mmproj?.length) populate(mmprojSel, ["none", ...d.mmproj.filter((m: string) => m !== "none")], llm.mmproj_file || "none");
   }).catch(() => {});
 
-  host.appendChild(wrap);
+  return wrap;
 }

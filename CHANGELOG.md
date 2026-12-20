@@ -3,6 +3,15 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.59.1] — 2026-12-20
+
+### Changed
+- "Use Korean translation" is one switch for all image tools (H3 and LTX keep their own).
+- Pad color: a color chip that opens a 240px square palette; removed from the Translation tab (node v1.97.5 / v1.97.6, PORT_LEDGER 189).
+
+### Fixed
+- LLM and Translation settings windows show the current values when they come back into view.
+
 ## [0.59.0] — 2026-12-20
 
 ### Added

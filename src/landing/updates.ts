@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.59.1", date: "2026-12-20", title: "Image model settings stay in step; a smaller pad color picker" },
   { version: "0.59.0", date: "2026-12-20", title: "Local translation answers at once; thinking is now a switch" },
   { version: "0.58.2", date: "2026-12-20", title: "RunningHub mode no longer runs AnyFlow2 settings as a slow paid render" },
   { version: "0.58.1", date: "2026-12-20", title: "The installer script now sets up the AnyFlow2 nodes" },

@@ -5148,7 +5148,7 @@ export function renderMinimaxH3(container: HTMLElement) {
 
     leftPanel.appendChild(
       accordion("turbo", "Turbo", turboSummary(), () => [
-        col([select(turboModesFor(state.generationMode).map((m) => ({ value: m.key, label: m.label })), state.turboMode, (v) => {
+        col([gatedSelect(turboModesFor(state.generationMode), (k) => (k === "anyflow2" && (isCloud() || rhOn("minimax_h3")) ? "로컬 전용" : ""), state.turboMode, (v) => {
           state.turboMode = v;
           rememberImgConfig({ turbo_mode: v });
           renderLeft();
@@ -6870,6 +6870,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       // resume.runState may be missing on progress saved before this snapshot field existed —
       // fall back to the live panel rather than crash the reconnect.
       const rs: MinimaxState = resume?.runState ? resume.runState : JSON.parse(JSON.stringify(state));
+      // AnyFlow2 is local only. Stop here: dropping it silently would send a full-step (paid) render instead.
+      if (!resume && (useRh || isCloud()) && rs.turboMode === "anyflow2")
+        throw new Error("AnyFlow2는 로컬 전용입니다. Turbo를 바꾸거나 백엔드를 Local로 바꿔 주세요.");
       if (!resume && (useRh || isCloud())) {
         const off = rhStrip(rs, activePrompts(rs).length);
         if (off.length) showPopup(`RunningHub에서 사용할 수 없어 빼고 생성합니다: ${off.join(", ")}`, false);

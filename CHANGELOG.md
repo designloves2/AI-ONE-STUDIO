@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.58.1] — 2026-12-20
+
+### Added
+- `install_comfyui_dependencies.bat` installs the AnyFlow2 node pack (NVlabs/AnyFlow, branch `anyflow2-comfyui`, folder `AnyFlow2`). The LoRA `.pt` files are still a manual download.
+
 ## [0.58.0] — 2026-12-20
 
 ### Added

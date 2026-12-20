@@ -297,7 +297,14 @@ rem ComfyUI-MiniMaxH3Mod (OPTIONAL) - RefMod: saved reference latents for MiniMa
 rem Asset > Mods tab). Skip it if you do not use RefMod; the rest of the app works without it.
 set REPOS[32]=https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod
 
-set COUNT=33
+rem AnyFlow2 - MiniMax H3 Turbo "AnyFlow2" (AnyFlow2LoraLoader / AnyFlow2Sigmas). Lives on its own branch of
+rem NVlabs/AnyFlow (Apache-2.0). No pip deps. The LoRA .pt files are NOT installed by this script - put
+rem AnyFlow2-H3-T2VA-33B-4step.pt and AnyFlow2-H3-Ref2VA-33B-4step.pt (huggingface.co/dc-ai/AnyFlow2-LoRA-Collections)
+rem into ComfyUI/models/loras.
+set REPOS[33]=https://github.com/NVlabs/AnyFlow
+set "BRANCH[33]=anyflow2-comfyui"
+
+set COUNT=34
 
 rem ComfyUI Manager names some packs' folders after their pyproject "name", not
 rem the repo. Clone under that name so a later Manager install/update doesn't drop
@@ -310,6 +317,7 @@ set "ALT[26]=comfyui-tj_latent_upscale_tiled"
 set "ALT[28]=comfyui-vosr2"
 set "ALT[29]=comfyui-h3-facerefine"
 set "ALT[31]=comfyui-recavsr"
+set "ALT[33]=AnyFlow2"
 
 echo [NOTE] pip may print "dependency resolver" conflict warnings below
 echo        (e.g. protobuf version clashes between RMBG and audio tools) -
@@ -322,7 +330,7 @@ echo.
 
 rem The whole loop body lives in a called subroutine instead of a nested
 rem parenthesized for/if block, so "do" only ever runs a single command.
-for /L %%i in (0,1,32) do call :InstallRepo %%i
+for /L %%i in (0,1,33) do call :InstallRepo %%i
 goto AFTER_REPOS
 
 :InstallRepo
@@ -337,7 +345,9 @@ echo         !URL!
 
 if exist "!FOLDER!" goto REPO_SKIP
 echo [INSTALL] Cloning...
-git clone "!URL!" "!FOLDER!"
+set "BRANCH_ARG="
+if defined BRANCH[%IDX%] set "BRANCH_ARG=-b !BRANCH[%IDX%]! --single-branch"
+git clone !BRANCH_ARG! "!URL!" "!FOLDER!"
 if errorlevel 1 goto REPO_CLONE_FAIL
 echo [OK] Cloned.
 goto REPO_PIP

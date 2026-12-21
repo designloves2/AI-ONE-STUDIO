@@ -139,6 +139,17 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
   mountGalleryLayout(grid, topRow, { colMin: 110, before: refreshBtn, like: refreshBtn });
   const statusEl = el("div", { style: { color: C.muted, fontSize: "11px", flexShrink: "0" } });
   const moreBtn = btn("Load more", () => loadMore());
+  // Load All: every remaining picture, page by page. Stops if the folder or filter changes, or the gallery closes. (node v1.98.7)
+  const allBtn = btn("Load All", () => loadAll());
+  allBtn.style.display = "none";
+  async function loadAll() {
+    const view = () => `${activeSub}|${favOnly}`, start = view();
+    allBtn.disabled = true; allBtn.textContent = "Loading…";
+    try {
+      do { const before = loadedImages.length; await loadMore(); if (loadedImages.length <= before) break; }
+      while (view() === start && ov.style.display !== "none" && loadedImages.length < total);
+    } finally { allBtn.disabled = false; allBtn.textContent = "Load All"; }
+  }
   moreBtn.style.display = "none";
 
   // ── Full-size viewer ────────────────────────────────────────────────────
@@ -284,7 +295,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
       imgs.forEach((img, i) => grid.appendChild(thumb(img, offset + i)));
       loadedImages = loadedImages.concat(imgs); offset += imgs.length;
       statusEl.textContent = `${loadedImages.length} / ${total}`;
-      moreBtn.style.display = offset < total ? "block" : "none";
+      moreBtn.style.display = allBtn.style.display = offset < total ? "block" : "none";
       if (!loadedImages.length) statusEl.textContent = "No images found.";
     } catch (e: any) { statusEl.textContent = `Error: ${e.message || e}`; }
     finally { loading = false; moreBtn.textContent = "Load more"; }
@@ -340,7 +351,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
   window.addEventListener("resize", alignGrain); setTimeout(alignGrain, 300);
   syncGrain();
   mainCol.appendChild(grid);
-  mainCol.appendChild(el("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexShrink: "0" } }, [statusEl, moreBtn]));
+  mainCol.appendChild(el("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexShrink: "0" } }, [statusEl, moreBtn, allBtn]));
   ov.appendChild(el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } }, [sb.el, mainCol]));
 
   return {

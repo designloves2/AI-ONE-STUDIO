@@ -539,7 +539,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     countTag.textContent = `${filtered.length} image${filtered.length === 1 ? "" : "s"}${images.length < imageTotal ? ` · ${images.length} / ${imageTotal} loaded` : ""}`;
     hint.style.display = filtered.length ? "none" : "block";
     filtered.forEach((v, idx) => grid.appendChild(thumb(v, idx)));
-    if (images.length < imageTotal) grid.appendChild(loadMoreButton(loadMore));
+    if (images.length < imageTotal) grid.appendChild(loadMoreButton(loadMore, loadAll));
     refreshPostBar();
   }
 
@@ -752,6 +752,12 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
       ctx.showPopup?.(`Could not load images: ${e.message || e}`, true);
     }
     renderGrid();
+  }
+
+  async function loadAll() {
+    const d = await fetchFirst<GalleryImage>(fetchImagePage, "images", imageTotal);
+    images = mergeUnique(images, d.rows); imageTotal = d.rows.length ? d.total : images.length;
+    keepScroll(grid, renderGrid);
   }
 
   async function loadMore() {

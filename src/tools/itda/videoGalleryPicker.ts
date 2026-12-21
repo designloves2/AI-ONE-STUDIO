@@ -11,6 +11,8 @@
 // itda_studio_backend/paths.py's gallery_dir docstring) — gallery/import already copies
 // straight from the manifest's own path, which from_gallery's input/output/temp-only lookup
 // cannot reach.
+import { mountVideoTile } from "../../shared/videoStill";
+import { mountGalleryLayout, ratioBox } from "../../shared/galleryLayout";
 import { C, BRAND } from "../../identity";
 import { el, clear } from "../../shared/ui";
 import { getComfyBase } from "../../shared/comfyBase";
@@ -181,8 +183,23 @@ export function openVideoGalleryPicker(project: string, onPick: (path: string) =
   moreBtn.style.display = "none";
   moreBtn.addEventListener("click", () => loadMore());
 
-  box.append(topRow, toolBar, folderSel, grid, statusEl, moreBtn);
+  // Load All: every remaining page; stops if the tab or folder changes, or the window closes. (node v1.98.7)
+  const allBtn = moreBtn.cloneNode(false) as HTMLButtonElement;
+  allBtn.textContent = "Load All"; allBtn.style.display = "none";
+  allBtn.addEventListener("click", async () => {
+    const view = () => `${activeTool.id}|${activeFolder}`, start = view();
+    allBtn.disabled = true; allBtn.textContent = "Loading…";
+    try {
+      while (offset < total && view() === start && moreBtn.isConnected) { const before = offset; await loadMore(); if (offset <= before) break; }
+    } finally { allBtn.disabled = false; allBtn.textContent = "Load All"; }
+  });
+  const moreRow = document.createElement("div");
+  moreRow.style.cssText = "display:flex;gap:8px;justify-content:center;flex-shrink:0";
+  moreRow.append(moreBtn, allBtn);
+  box.append(topRow, toolBar, folderSel, grid, statusEl, moreRow);
   ov.appendChild(box);
+
+  mountGalleryLayout(grid, topRow, { colMin: 170, before: closeBtn, key: "tj_gallery_layout_video_picker", fallback: "masonry" });
 
   function close() {
     window.clearInterval(folderPollTimer);
@@ -215,17 +232,18 @@ export function openVideoGalleryPicker(project: string, onPick: (path: string) =
     if (tool.id !== activeTool.id || folder !== activeFolder) { loading = false; return; }
     total = t;
     rows.forEach((v) => {
-      const cell = el("div", { style: { position: "relative", borderRadius: "6px", overflow: "hidden", border: `1px solid ${C.border}`, background: "#000", cursor: "pointer", height: "108px" } });
-      const vid = el("video", { src: viewUrl(v, tool), muted: "", playsInline: "", preload: "metadata", style: { width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#000" } }) as HTMLVideoElement;
-      vid.muted = true;
-      cell.addEventListener("mouseenter", () => { try { vid.currentTime = 0; vid.play().catch(() => {}); } catch {} cell.style.borderColor = BRAND; });
-      cell.addEventListener("mouseleave", () => { vid.pause(); cell.style.borderColor = C.border; });
-      cell.appendChild(vid);
+      const cell = el("div", { style: { position: "relative", borderRadius: "6px", overflow: "hidden", border: `1px solid ${C.border}`, background: "#000", cursor: "pointer" } });
+      // Portrait box that shows the whole frame; still picture per card. (node v1.98.7)
+      const media = el("div", { style: { position: "relative", width: "100%", height: "0" } });
+      ratioBox(media, mountVideoTile(cell, media, v, viewUrl(v, tool)));
+      cell.addEventListener("mouseenter", () => { cell.style.borderColor = BRAND; });
+      cell.addEventListener("mouseleave", () => { cell.style.borderColor = C.border; });
+      cell.appendChild(media);
       const nameTag = el("div", { text: v.filename, style: { position: "absolute", left: "0", right: "0", bottom: "0", padding: "2px 5px", fontSize: "10px", color: "#eee", background: "rgba(0,0,0,0.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } });
       cell.appendChild(nameTag);
       // 눈가리기 — same shared hide/reveal every ONE STUDIO gallery/picker uses.
       const sensKey = mediaKey(v.filename, v.subfolder || (tool.kind === "itda" ? "itda_gallery" : ""));
-      attachSensitiveToggle(cell, vid, sensKey, "br");
+      attachSensitiveToggle(cell, media, sensKey, "br");
       cell.addEventListener("click", async () => {
         if (picking) return;
         if (isBlurred(sensKey)) {
@@ -250,7 +268,7 @@ export function openVideoGalleryPicker(project: string, onPick: (path: string) =
     });
     offset += rows.length;
     statusEl.textContent = rows.length || total ? `${offset} / ${total}` : "No videos in this tab yet.";
-    moreBtn.style.display = offset < total ? "block" : "none";
+    moreBtn.style.display = allBtn.style.display = offset < total ? "block" : "none";
     loading = false;
   }
 

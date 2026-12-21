@@ -245,6 +245,9 @@ export function openGallery(key: ImageKey) {
   void showGal(key);
 }
 
+// What was loaded in the All tab is loaded again when it is opened again. (node v1.98.7)
+let allShown = 0, allFull = false;
+
 // "All" tab: every model's pictures in one list (newest first); a click opens that picture in its model's gallery
 async function showAll() {
   dropModelGallery();
@@ -266,10 +269,10 @@ async function showAll() {
   type Item = { filename: string; subfolder: string; mtime: number; k: ImageKey };
   let items: Item[] = [], shown = 0;
   const label = (k: ImageKey) => TABS.find((m) => m.key === k)!.label;
-  const render = (more: boolean) => {
+  const render = (more: boolean, count = 120) => {
     if (!more) { grid.replaceChildren(); shown = 0; }
     const list = items.filter((x) => filt.value === "all" || x.k === filt.value);
-    for (const x of list.slice(shown, shown + 120)) {
+    for (const x of list.slice(shown, shown + count)) {
       const t = mk("div", `position:relative;width:100%;height:0;padding-top:150%;background:${C.bg1};border:1px solid ${C.border};border-radius:6px;overflow:hidden;cursor:pointer;box-sizing:border-box;`) as HTMLElement;
       const im = document.createElement("img"); im.loading = "lazy";
       applyThumb(im, SOURCES[x.k].api.outputViewUrl(x.filename, x.subfolder, x.mtime));
@@ -279,14 +282,23 @@ async function showAll() {
       t.onclick = () => void openInModel(x);
       grid.append(t);
     }
-    shown = Math.min(list.length, shown + 120);
+    shown = Math.min(list.length, shown + count);
+    allShown = Math.max(allShown, shown);
+    grid.querySelector("[data-aos-more]")?.remove();
     info.textContent = `${shown} / ${list.length}`;
-    if (shown < list.length) {
-      const mb = mk("button", `grid-column:1/-1;padding:8px;border-radius:7px;cursor:pointer;font-size:12px;border:1px solid ${C.border};background:${C.bg2};color:${C.text};`, "Load more") as HTMLButtonElement;
-      mb.type = "button"; mb.onclick = () => { mb.remove(); render(true); }; grid.append(mb);
+    if (shown < list.length || !allFull) {
+      const row = mk("div", "grid-column:1/-1;display:flex;gap:8px;justify-content:center;") as HTMLElement;
+      row.dataset.aosMore = "1";
+      const make = (text: string, run: () => unknown) => {
+        const b = mk("button", `padding:8px 28px;border-radius:7px;cursor:pointer;font-size:12px;border:1px solid ${C.border};background:${C.bg2};color:${C.text};`, text) as HTMLButtonElement;
+        b.type = "button"; b.onclick = async () => { b.disabled = true; b.textContent = "Loading…"; await run(); }; row.append(b);
+      };
+      if (shown < list.length) make("Load more", () => render(true));
+      make("Load All", async () => { if (!allFull) await fetchAll(true); render(true, items.length); });
+      grid.append(row);
     }
   };
-  filt.onchange = () => render(false);
+  filt.onchange = () => { allShown = 0; render(false); };
   const openInModel = async (x: Item) => {
     await showGal(x.k);
     const want = `${x.subfolder}/${x.filename}`;
@@ -299,14 +311,25 @@ async function showAll() {
       Array.from(gal.querySelectorAll("button")).find((b) => b.textContent === "Load more" && b.style.display !== "none")?.click();
     }
   };
-  const lists = await Promise.all(TABS.map(async (m) => {
+  const pages = async (m: (typeof TABS)[number], everything: boolean) => {
     const { core, api } = SOURCES[m.key];
+    const out: Item[] = [];
     try {
       const subfolder = core.defaultState(core.loadState()).saveSubfolder || core.SUBFOLDER;
-      const d = await api.getGallery({ offset: 0, limit: 120, subfolder, favonly: false });
-      return (d.images || []).map((i: any) => ({ ...i, subfolder: i.subfolder || "", k: m.key })) as Item[];
-    } catch { return [] as Item[]; }
-  }));
-  items = lists.flat().sort((a, b) => b.mtime - a.mtime);
-  if (allOv === ov) render(false);
+      for (;;) {
+        const d = await api.getGallery({ offset: out.length, limit: everything ? 300 : 120, subfolder, favonly: false });
+        const page = d.images || [];
+        out.push(...(page.map((i: any) => ({ ...i, subfolder: i.subfolder || "", k: m.key })) as Item[]));
+        if (!everything || !page.length || out.length >= (d.total || 0)) break;
+      }
+    } catch { /* that model's pictures are left out */ }
+    return out;
+  };
+  const fetchAll = async (everything: boolean) => {
+    const lists = await Promise.all(TABS.map((m) => pages(m, everything)));
+    items = lists.flat().sort((a, b) => b.mtime - a.mtime);
+    allFull = everything;
+  };
+  await fetchAll(allFull);
+  if (allOv === ov) render(false, Math.max(120, allShown));
 }

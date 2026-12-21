@@ -282,7 +282,20 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
   const main = el("div", { style: { flex: "1", minWidth: "0", minHeight: "0", display: "flex", flexDirection: "column", gap: "8px" } });
   const search = el("input", { type: "text", placeholder: "Search name or tag…", style: { display: "none", flexShrink: "0", fontFamily: "inherit", fontSize: "12px", padding: "6px 8px", borderRadius: "6px", border: `1px solid ${C.border}`, background: C.bg2, color: C.text } }) as HTMLInputElement;
   search.addEventListener("input", () => reset());
-  main.append(search, selBar, grid, statusEl, moreBtn);
+  // Load All: every remaining page; stops if the tab or folder changes, or the window closes. (node v1.98.7)
+  const allBtn = moreBtn.cloneNode(false) as HTMLButtonElement;
+  allBtn.textContent = "Load All"; allBtn.style.display = "none";
+  allBtn.addEventListener("click", async () => {
+    const view = () => `${activeTool.id}|${activeFolder}`, start = view();
+    allBtn.disabled = true; allBtn.textContent = "Loading…";
+    try {
+      while (offset < total && view() === start && moreBtn.isConnected) { const before = offset; await loadMore(); if (offset <= before) break; }
+    } finally { allBtn.disabled = false; allBtn.textContent = "Load All"; }
+  });
+  const moreRow = document.createElement("div");
+  moreRow.style.cssText = "display:flex;gap:8px;justify-content:center;flex-shrink:0";
+  moreRow.append(moreBtn, allBtn);
+  main.append(search, selBar, grid, statusEl, moreRow);
   const body = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
   body.append(sidebar.el, main);
   box.append(topRow, body);
@@ -418,7 +431,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
     });
     offset += imgs.length;
     statusEl.textContent = imgs.length || total ? `${offset} / ${total}` : "No images saved in this tool's gallery yet.";
-    moreBtn.style.display = offset < total ? "block" : "none";
+    moreBtn.style.display = allBtn.style.display = offset < total ? "block" : "none";
     loading = false;
   }
 

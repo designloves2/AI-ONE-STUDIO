@@ -5,6 +5,8 @@
 // output folder beats hunting for the file on disk and re-uploading a copy of it. The chosen
 // clip is copied into ComfyUI's input folder, because that's the only place the loader nodes
 // can read from.
+import { mountVideoTile } from "../../shared/videoStill";
+import { mountGalleryLayout, ratioBox } from "../../shared/galleryLayout";
 import { el } from "../../shared/ui";
 import { C, BRAND } from "../../identity";
 import { copyOutputToInput, getClipLastFrame, listVideos } from "./api";
@@ -54,6 +56,7 @@ export function openVideoGalleryPicker(
   closeBtn.addEventListener("click", close);
   head.appendChild(closeBtn);
   document.body.appendChild(ov);
+  mountGalleryLayout(grid, head, { colMin: 170, before: closeBtn, key: "tj_gallery_layout_video_picker", fallback: "masonry" });
 
   type Clip = { filename: string; subfolder?: string };
   let items: Clip[] = [], total = 0;
@@ -65,19 +68,16 @@ export function openVideoGalleryPicker(
 
   const addCell = (it: { filename: string; subfolder?: string }) => {
       const url = `/view?filename=${encodeURIComponent(it.filename)}&subfolder=${encodeURIComponent(it.subfolder || "")}&type=output`;
-      const cell = el("div", { class: "flex flex-col overflow-hidden cursor-pointer", style: { border: `1px solid ${C.border}`, borderRadius: "8px", background: "#000", height: "134px" } });
-      const vid = el("video", { muted: "", playsinline: "", preload: "metadata", class: "block shrink-0", style: { width: "100%", height: "108px", objectFit: "cover", background: "#000" } }) as HTMLVideoElement;
-      // 눈가리기 — this picker had no blur handling: a hidden clip both thumbnail-played on
-      // hover and copied straight through on click. A blurred clip never gets a real src at
-      // all (this is a one-click picker with no confirm step, so a CSS blur a viewer could
-      // strip isn't enough); attachSensitiveToggle still lets the user reveal + pick it here.
+      const cell = el("div", { class: "flex flex-col overflow-hidden cursor-pointer", style: { border: `1px solid ${C.border}`, borderRadius: "8px", background: "#000" } });
+      // Portrait box that shows the whole frame; a still picture per card, the <video> only on hover. (node v1.98.7)
       const k = mediaKey(it.filename, it.subfolder || "");
-      if (!isBlurred(k)) vid.src = url;
-      vid.muted = true;
-      attachSensitiveToggle(cell, vid, k, "tl", () => { if (!isBlurred(k) && !vid.src) vid.src = url; });
-      cell.addEventListener("mouseenter", () => { if (isBlurred(k)) return; vid.currentTime = 0; vid.play().catch(() => {}); cell.style.borderColor = BRAND; });
-      cell.addEventListener("mouseleave", () => { vid.pause(); vid.currentTime = 0; cell.style.borderColor = C.border; });
-      cell.append(vid, el("div", { text: it.filename, title: it.filename, class: "overflow-hidden text-ellipsis whitespace-nowrap", style: { fontSize: "9.5px", color: C.muted, padding: "4px 5px" } }));
+      const media = el("div", { style: { position: "relative", width: "100%", height: "0" } });
+      // A hidden clip never gets a video src: this is a one-click picker, so a CSS blur alone isn't enough.
+      ratioBox(media, mountVideoTile(cell, media, it, url, () => !isBlurred(k)));
+      attachSensitiveToggle(cell, media, k, "tl");
+      cell.addEventListener("mouseenter", () => { if (!isBlurred(k)) cell.style.borderColor = BRAND; });
+      cell.addEventListener("mouseleave", () => { cell.style.borderColor = C.border; });
+      cell.append(media, el("div", { text: it.filename, title: it.filename, class: "overflow-hidden text-ellipsis whitespace-nowrap", style: { fontSize: "9.5px", color: C.muted, padding: "4px 5px" } }));
 
       cell.addEventListener("click", async () => {
         if (isBlurred(k)) return;
@@ -96,18 +96,22 @@ export function openVideoGalleryPicker(
   };
 
   // The button sits after the last cell; it is removed and re-added after every page.
-  let moreBtn: HTMLButtonElement | null = null;
+  let moreBtn: HTMLElement | null = null;
   const updateMore = () => {
     moreBtn?.remove(); moreBtn = null;
     if (items.length >= total) return;
-    moreBtn = loadMoreButton(async () => {
-      const d = await fetchPage(items.length, pageSize);
+    const take = async (size: number) => {
+      const d = await fetchPage(items.length, size);
       const fresh = mergeUnique(items, d.videos || []).slice(items.length);
       items = items.concat(fresh);
       total = (d.videos || []).length ? Number(d.total) || items.length : items.length;
       fresh.forEach(addCell);
-      setStatus(); updateMore();
-    });
+      setStatus();
+      return fresh.length;
+    };
+    moreBtn = loadMoreButton(
+      async () => { await take(pageSize); updateMore(); },
+      async () => { while (items.length < total && grid.isConnected) if (!await take(300)) break; updateMore(); });
     grid.appendChild(moreBtn);
   };
 

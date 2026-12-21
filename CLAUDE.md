@@ -80,10 +80,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-10-28 기준)
-- 최신 릴리즈 **v0.60.0**(v0.60.1은 커밋만, 푸시·릴리즈는 스튜디오 확인 뒤). 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.60.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
-- 2026-12-21 v0.60.1 (행 191, 노드 v1.98.4): Krea2 EDIT/Identity 왼쪽 패널을 노드와 일치(`view.ts` `mountIdentityLeft`·`imageCard`·`slider`). 화면을 원노드와 비교. 미검증: 실제 생성, 업로드·드래그, 폰, 설치 앱. 푸시·태그·릴리즈 안 함.
+- 2026-12-21 v0.60.1 (행 191, 노드 v1.98.4): Krea2 EDIT/Identity 왼쪽 패널을 노드와 일치(`view.ts` `mountIdentityLeft`·`imageCard`·`slider`). 화면을 원노드와 비교. 미검증: 실제 생성, 업로드·드래그, 폰, 설치 앱. 스튜디오가 화면 확인 후 릴리즈.
 - 2026-12-21 v0.60.0 (행 190, 노드 v1.98.2): Krea2 EDIT 탭(`buildEditGraph`, `edit*` 키, 로컬 전용, `comfyui-krea2-efficient-edit`, 설치 배치 REPOS[34]). 확인: 타입 검사, 로컬 실생성(T2I→Send→Edit, 코트 색만 변경, 진행 1~8). 미검증: 2장 입력, RunningHub 모드, 갤러리 뷰어 Send, 설치 배치 실행, 설치 앱, 폰.
 - 2026-12-20 v0.59.1 (행 189, 노드 v1.97.5·6): LLM·번역 설정 창 다시 보일 때 새로 그림, 한글 번역 스위치 이미지 도구 공용(`koSetting.ts` IMAGE — 새 이미지 도구는 여기에 추가), Pad 색 칩+240px 팝업(번역 탭에는 없음). 확인: 타입 검사, 컴포넌트 화면 시험. 미검증: 실제 설정 창 클릭, 번역 탭 다시 그리기, 설치 앱.
 - 2026-12-20 v0.59.0 (행 188, 노드 v1.97.3): 번역 설정(Llama GGUF)에 Thinking 선택(`llama_thinking`, 기본 Off). 확인: 타입 검사만. 미검증: 화면, 저장, 실제 번역, 설치 앱.

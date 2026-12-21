@@ -49,9 +49,16 @@ function scrollerOf(node: HTMLElement): HTMLElement | null {
  * Gives up as soon as the user scrolls, or after 3 seconds. (node v1.66.1)
  */
 export function keepScroll(node: HTMLElement, fn: () => void) {
+  const restore = scrollKeeper(node);
+  fn();
+  restore();
+}
+
+/** Remembers where the reader is now; the returned function puts them back (for rebuilds that are async). (node v1.98.5) */
+export function scrollKeeper(node: HTMLElement) {
   const sc = scrollerOf(node);
   const top = sc ? sc.scrollTop : 0;
-  fn();
+  return () => {
   if (!sc || !top) return;
   let done = false;
   const events = ["wheel", "pointerdown", "touchstart", "keydown"];
@@ -65,6 +72,7 @@ export function keepScroll(node: HTMLElement, fn: () => void) {
     setTimeout(step, Math.abs(sc.scrollTop - top) > 1 ? 50 : 200);
   };
   step();
+  };
 }
 
 /**

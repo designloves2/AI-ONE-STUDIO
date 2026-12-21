@@ -11,7 +11,7 @@ import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, compute
 import { button, el, clear, confirmDialog, alertDialog, select, numberField } from "../../shared/ui";
 import { wireGalleryTools } from "../../shared/galleryTools";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
-import { mountGalleryLayout, keepScroll } from "../../shared/galleryLayout";
+import { mountGalleryLayout, keepScroll, scrollKeeper } from "../../shared/galleryLayout";
 import { C, BRAND } from "../../identity";
 
 // "This is a stitch result" (card border / ★ badge / ★-only filter / Stitch mode button) used
@@ -300,7 +300,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       if (!d.ok) throw new Error(d.error || "delete failed");
       deleteConfirmOv.style.display = "none";
       pendingDelete = null;
-      await refresh();
+      await reload();
     } catch (e: any) {
       ctx.showPopup(`Delete failed: ${e.message || e}`, true);
     } finally {
@@ -347,7 +347,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     }
     selectedKeys.clear();
     refreshDeleteSelBtn();
-    await refresh();
+    await reload();
     if (failed) ctx.showPopup(`${failed} failed to delete`, true);
     else ctx.showPopup(`Deleted ${picked.length} clip(s).`, false);
   });
@@ -427,7 +427,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   const revealBtn = button("👁 Show", () => {});
   wireRevealButton(revealBtn);
   const toolsBtn = button("🧹 Tools", () => {});
-  wireGalleryTools(toolsBtn, () => ({ nodeKey: "minimax_h3", folder: state.saveSubfolder || SUBFOLDER, onChanged: () => refresh() }));
+  wireGalleryTools(toolsBtn, () => ({ nodeKey: "minimax_h3", folder: state.saveSubfolder || SUBFOLDER, onChanged: () => reload() }));
   hdr.append(deleteSelBtn, moveBtn, filterSel, stitchBtn, upscaleBtn, interpBtn, resizeBtn, revealBtn, toolsBtn, refreshBtn, folderBtn, button("✕ Close", () => hide(), "danger"));
 
   const stitchBar = el("div", { class: "hidden items-center gap-2 shrink-0 rounded-lg", style: { background: C.bg1, border: `1px solid ${BRAND}`, padding: "7px 10px" } });
@@ -546,7 +546,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       ctx.showPopup(`Stitched ${picked.length} clips → ${out.filename}`, false);
       stitchOrder = [];
       oneTakeUserSet = false;
-      await refresh();
+      await reload();
     } catch (e: any) {
       ctx.showPopup(`Stitch failed: ${e.message || e}`, true);
       refreshStitchBar();
@@ -752,7 +752,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
         await patchPostMeta(outFile, (v as any).meta, v.filename, label, postInfo).catch(() => {});
       }
       readout.done();
-      await refresh();
+      await reload();
       ctx.showPopup(`${label} finished — the new file is at the top of the gallery.`, false);
     } catch (e: any) {
       readout.fail(e?.message || String(e));
@@ -833,7 +833,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       const outFile = await finishPost(res, job.saveNode, job.source, job.sourceMeta, job.label, job.outFolder, job.postInfo || {});
       upscaleReadout.done();
       if (job.copied) discardInputCopy(job.copied);
-      await refresh();
+      await reload();
       ctx.showPopup(outFile
         ? `${job.label} finished while you were away — it's at the top of the gallery.`
         : `${job.label} finished but its output couldn't be located.`, !outFile);
@@ -1275,7 +1275,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     tools: [galleryTool],
     getSub: () => state.saveSubfolder || SUBFOLDER,
     onSelect: (_t: any, path: string) => { activeSub = path && path !== (state.saveSubfolder || SUBFOLDER) ? path : ""; refresh(); },
-    onChanged: () => refresh(),
+    onChanged: () => reload(),
     onToast: (m: string) => { countTag.textContent = m; },
   });
   function openTree() {
@@ -1663,6 +1663,13 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
 
   // A refresh (or a delete) re-fetches at least as many clips as were showing, so the
   // grid does not snap back to the first page.
+  // After a delete or move: refresh() keeps the number of items; this also keeps the scroll position.
+  async function reload() {
+    const restore = scrollKeeper(grid);
+    await refresh();
+    restore();
+  }
+
   async function refresh() {
     countTag.textContent = "loading…";
     try {

@@ -23,7 +23,7 @@ import { queuePrompt } from "./comfyClient";
 import { buildImageUpscaleGraph } from "./graphBuilder";
 import { makeSensitiveControl, mediaKey, isBlurred, attachSensitiveToggle, wireRevealButton } from "../../shared/sensitiveMedia";
 import { openGrainDialog } from "../../shared/filmGrain";
-import { mountGalleryLayout, keepScroll } from "../../shared/galleryLayout";
+import { mountGalleryLayout, keepScroll, scrollKeeper } from "../../shared/galleryLayout";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
 import { fullWindowGallery } from "../../shared/galleryFull";
 import { attachPanZoom } from "../../shared/panZoom";
@@ -175,7 +175,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
       if (!d.ok) throw new Error(d.error || "delete failed");
       deleteConfirmOv.style.display = "none";
       pendingDelete = null;
-      await refresh();
+      await reload();
     } catch (e: any) {
       ctx.showPopup?.(`Delete failed: ${e.message || e}`, true);
     } finally {
@@ -222,7 +222,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     const targets = filtered.filter((v) => selected.has(mediaKey(v.filename, v.subfolder || "")));
     for (const v of targets) await deleteImage(v.filename, v.subfolder || "").catch(() => {});
     setSelectMode(false);
-    await refresh();
+    await reload();
   });
 
   const filterSel = el("select", { style: {
@@ -252,7 +252,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
   moveBtn.style.display = "none";
   const cacheBtn = createCacheButton(() => ({ root: "output", subfolder: imgFolder(state), recursive: true }), () => refresh());
   const toolsBtn = button("🧹 Tools", () => {});
-  wireGalleryTools(toolsBtn, () => ({ nodeKey: "minimax_h3", folder: imgFolder(state), onChanged: () => refresh() }));
+  wireGalleryTools(toolsBtn, () => ({ nodeKey: "minimax_h3", folder: imgFolder(state), onChanged: () => reload() }));
   const folderBtn = el("button", { type: "button", text: "📂 Open folder", style: {
     cursor: "pointer", fontFamily: "inherit", fontSize: "10.5px", padding: "5px 11px",
     borderRadius: "6px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`,
@@ -369,7 +369,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
       postProgText.textContent = "✓ Done.";
       ctx.showPopup?.("Finished — the new file is at the top of the gallery.", false);
       postPick = null;
-      await refresh();
+      await reload();
     } catch (e: any) {
       postProgText.textContent = `✕ ${e?.message || e}`;
       ctx.showPopup?.(`Failed: ${e?.message || e}`, true);
@@ -736,6 +736,13 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
 
   // A refresh (or a delete) re-fetches at least as many images as were showing, so the
   // grid does not snap back to the first page.
+  // After a delete or move: refresh() keeps the number of items; this also keeps the scroll position.
+  async function reload() {
+    const restore = scrollKeeper(grid);
+    await refresh();
+    restore();
+  }
+
   async function refresh() {
     try {
       const d = await fetchFirst<GalleryImage>(fetchImagePage, "images", Math.max(galleryPageSize(state), images.length));
@@ -775,7 +782,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
     tools: [galleryTool],
     getSub: () => imgFolder(state),
     onSelect: (_t: any, path: string) => { activeSub = path && path !== imgFolder(state) ? path : ""; galleryScope = ""; syncTabs(); refresh(); },
-    onChanged: () => refresh(),
+    onChanged: () => reload(),
     onToast: (m: string) => { countTag.textContent = m; },
   });
   // ✨ Grain: switches to select mode; Apply (to its right) opens the settings window for the picked pictures.
@@ -786,7 +793,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
   const grainApply = button("Apply", () => {
     const sel = filtered.filter((x) => selected.has(mediaKey(x.filename, x.subfolder || "")));
     if (!sel.length) return;
-    openGrainDialog(sel, () => { grainOn = false; setSelectMode(false); syncGrain(); refresh(); }, H3META);
+    openGrainDialog(sel, () => { grainOn = false; setSelectMode(false); syncGrain(); reload(); }, H3META);
   });
   function syncGrain() {
     grainBtn.style.outline = grainOn ? `2px solid ${BRAND}` : "";

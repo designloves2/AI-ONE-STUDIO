@@ -18,6 +18,7 @@
 // there's nothing on the ITDA side to wire any of them to. Left out entirely, not shown
 // disabled, matching the node's own "하단에 버튼 비활성화 아니고 있다 갤러리에서는
 // 안보여야지" (not disabled — absent) instruction.
+import { scrollKeeper } from "../../shared/galleryLayout";
 import { C, BRAND } from "../../identity";
 import { el, clear } from "../../shared/ui";
 import { attachSensitiveToggle, mediaKey, isBlurred } from "../../shared/sensitiveMedia";
@@ -100,7 +101,7 @@ export function createItdaGalleryOverlay(root: HTMLElement, ctx: ItdaGalleryOver
       if (!(d as any).ok) throw new Error((d as any).error || "delete failed");
       deleteConfirmOv.style.display = "none";
       pendingDelete = null;
-      await refresh();
+      await reload();
     } catch (e: any) {
       ctx.showStatus(`Delete failed: ${e.message || e}`);
     } finally {
@@ -320,6 +321,13 @@ export function createItdaGalleryOverlay(root: HTMLElement, ctx: ItdaGalleryOver
       card.append(thumbWrap, meta);
       grid.appendChild(card);
     });
+  }
+
+  // After a delete or move: refresh() keeps the number of items; this also keeps the scroll position.
+  async function reload() {
+    const restore = scrollKeeper(grid);
+    await refresh();
+    restore();
   }
 
   async function refresh() {

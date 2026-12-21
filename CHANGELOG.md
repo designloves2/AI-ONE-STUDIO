@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.60.0] — 2026-12-21
+
+### Added
+- Krea2 **EDIT** tab (node v1.98.2): an instruction edit that redraws only the changed region, local only. Send to / gallery "→ Edit". Needs `comfyui-krea2-efficient-edit` (added to the installer). Thanks to BenDLH and Conrad Locke (PORT_LEDGER 190).
+
 ## [0.59.1] — 2026-12-20
 
 ### Changed

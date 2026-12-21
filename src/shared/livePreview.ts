@@ -33,7 +33,7 @@ export async function addLivePreview(graph: Record<string, any>, instanceId: str
   for (const node of Object.values(graph)) {
     const model = node?.inputs?.model;
     // Custom-sampler graphs (SamplerCustomAdvanced) get the model through the guider, so guiders are wrapped too.
-    if (!/Sampler|Guider/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
+    if (!/Sampler|Guider|^Krea2EfficientEdit$/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
     const linkKey = model.join();
     if (!links.has(linkKey)) {
       const id = `${key}_${links.size}`;

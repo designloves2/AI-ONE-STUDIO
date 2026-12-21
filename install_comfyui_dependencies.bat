@@ -304,7 +304,10 @@ rem into ComfyUI/models/loras.
 set REPOS[33]=https://github.com/NVlabs/AnyFlow
 set "BRANCH[33]=anyflow2-comfyui"
 
-set COUNT=34
+rem Krea2 Efficient Edit (Apache-2.0) - the Krea2 EDIT tab; needs comfyui-krea2edit above.
+set REPOS[34]=https://github.com/BenDLH/comfyui-krea2-efficient-edit
+
+set COUNT=35
 
 rem ComfyUI Manager names some packs' folders after their pyproject "name", not
 rem the repo. Clone under that name so a later Manager install/update doesn't drop
@@ -330,7 +333,7 @@ echo.
 
 rem The whole loop body lives in a called subroutine instead of a nested
 rem parenthesized for/if block, so "do" only ever runs a single command.
-for /L %%i in (0,1,33) do call :InstallRepo %%i
+for /L %%i in (0,1,34) do call :InstallRepo %%i
 goto AFTER_REPOS
 
 :InstallRepo

@@ -9,7 +9,7 @@ export const SUBFOLDER = "one_krea2";
 export const API = "/krea2_one";
 export const LS_KEY = "krea2_one_state_v1";
 
-export type Krea2Mode = "t2i" | "i2i" | "identity";
+export type Krea2Mode = "t2i" | "i2i" | "edit" | "identity";
 
 export interface ResolutionOption {
   label: string;
@@ -54,6 +54,7 @@ export const SEEDVR2_COLOR_MODES = ["lab", "wavelet", "wavelet_adaptive", "hsv",
 export const MODES: { key: Krea2Mode; label: string }[] = [
   { key: "t2i", label: "Text → Image" },
   { key: "i2i", label: "Image → Image" },
+  { key: "edit", label: "Edit" },
   { key: "identity", label: "Identity Edit" },
 ];
 
@@ -62,12 +63,20 @@ export const SEND_TO: Record<Krea2Mode, { mode: Krea2Mode; label: string; field:
   t2i: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
     { mode: "identity", label: "→ Identity", field: "identityImage" },
+    { mode: "edit", label: "→ Edit", field: "editImage" },
   ],
   i2i: [
+    { mode: "identity", label: "→ Identity", field: "identityImage" },
+    { mode: "edit", label: "→ Edit", field: "editImage" },
+  ],
+  edit: [
+    { mode: "edit", label: "→ Edit", field: "editImage" },
+    { mode: "i2i", label: "→ I2I", field: "i2iImage" },
     { mode: "identity", label: "→ Identity", field: "identityImage" },
   ],
   identity: [
     { mode: "i2i", label: "→ I2I", field: "i2iImage" },
+    { mode: "edit", label: "→ Edit", field: "editImage" },
   ],
 };
 
@@ -162,6 +171,18 @@ export interface Krea2State {
   identityFitMode: string; // "fit" | "crop (legacy)"
   identityLora: string;
   identityLoraStrength: number;
+
+  // EDIT (comfyui-krea2-efficient-edit; uses the Identity Edit LoRA above)
+  editImage: string;
+  editImageB: string;
+  editWidth: number | null;
+  editHeight: number | null;
+  editLockRatio: boolean;
+  editRefBoost: number;
+  editGroundingPx: number;
+  editRegionMode: string; // "crop" | "whole frame"
+  editCropAfter: number;
+  editMaxCrop: number;
 
   // Upscale (SeedVR2)
   upscaleImage: string;
@@ -297,6 +318,17 @@ export function defaultState(saved: Partial<Krea2State> = {}): Krea2State {
     identityFitMode: saved.identityFitMode === "fit" || saved.identityFitMode === "crop (legacy)" ? saved.identityFitMode : "fit",
     identityLora: saved.identityLora || "none",
     identityLoraStrength: saved.identityLoraStrength ?? 1.0,
+
+    editImage: saved.editImage || "",
+    editImageB: saved.editImageB || "",
+    editWidth: saved.editWidth || null,
+    editHeight: saved.editHeight || null,
+    editLockRatio: saved.editLockRatio ?? true,
+    editRefBoost: saved.editRefBoost ?? 4,
+    editGroundingPx: saved.editGroundingPx ?? 768,
+    editRegionMode: saved.editRegionMode || "crop",
+    editCropAfter: saved.editCropAfter ?? 0.25,
+    editMaxCrop: saved.editMaxCrop ?? 0.7,
 
     upscaleImage: saved.upscaleImage || "",
     ...vosrState(saved),

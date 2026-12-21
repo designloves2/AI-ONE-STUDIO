@@ -144,6 +144,7 @@ export function renderKrea2(root: HTMLElement) {
   function currentSourceFilename(): string {
     if (state.mode === "i2i") return state.i2iImage;
     if (state.mode === "identity") return state.identityImage;
+    if (state.mode === "edit") return state.editImage;
     return "";
   }
 
@@ -190,13 +191,23 @@ export function renderKrea2(root: HTMLElement) {
   }
   clearBtn.addEventListener("click", () => { delete modeResults[state.mode]; resetZoom(); restorePreviewForMode(); renderSendTo(); });
   // Live sampling frames (ModelPreviewOverrideKJ, node live_preview.js): shown in the preview box until the final image replaces them.
+  // EDIT samples twice (whole picture, then the edited box); count both as one run
+  let live = { step: 0, total: 0, done: 0 };
+  let runMode_ = "";
   listenLivePreview("krea2", comfyApi, (url, step, total) => {
     if (!samplingActive) return;
+    // EDIT: the step-0 frame of each pass is pure noise / one flat colour, never paint it
+    if (runMode_ === "edit" && total && !step) return;
     if (compareViewEl) { compareViewEl.remove(); compareViewEl = null; }
     placeholderTxt.style.display = "none";
+    if (runMode_ === "edit" && step && total) {
+      if (step <= live.step) live.done += live.total;
+      live.step = step; live.total = total;
+      showStepBar(previewBox, live.done + step, Math.max(state.steps || 8, live.done + total));
+      if (live.done) { resultImg.style.display = "block"; return; }   // second pass frames are only the box: keep the whole picture
+    } else if (step && total) showStepBar(previewBox, step, total);
     resultImg.src = url;
     resultImg.style.display = "block";
-    if (step && total) showStepBar(previewBox, step, total);
   });
   const sendToWrap = el("div", { style: { flexShrink: "0", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } });
   const sendLeft = el("div", { style: { flex: "1", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px" } });
@@ -288,12 +299,13 @@ export function renderKrea2(root: HTMLElement) {
   const cameraImg = (f: string | null | undefined) => (f ? `${getComfyBase()}/view?filename=${encodeURIComponent(f)}&type=input` : "");
   const cameraCtl = createCameraControl(state, {
     persist,
-    getReference: () => (state as any).mode === "i2i" || (state as any).mode === "identity",
-    getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).identityImage),
+    getReference: () => ["i2i", "identity", "edit"].includes(state.mode),
+    getImageURL: () => cameraImg((state as any)[state.mode === "i2i" ? "i2iImage" : state.mode === "edit" ? "editImage" : "identityImage"]),
     getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
-    usesSuffix: () => (state as any).mode !== "identity",
+    usesSuffix: () => !["identity", "edit"].includes(state.mode),
   });
-  function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); cameraCtl.refresh(); }
+  // job.json: the headless agent has no EDIT mode (node syncAgentBtn)
+  function refreshPromptBox() { imgBil.refresh(); updatePromptCount(); cameraCtl.refresh(); agentJsonHdrBtn.style.display = state.mode === "edit" ? "none" : ""; }
   refreshPromptBox();
   promptTA.addEventListener("input", () => { setModePrompt(state, state.mode, promptTA.value); persist(); updatePromptCount(); cameraCtl.refresh(); });
 
@@ -756,25 +768,39 @@ export function renderKrea2(root: HTMLElement) {
       leftScroll.appendChild(panel([label("LoRA"), loraSection()]));
       leftScroll.appendChild(enhancePanel());
       leftScroll.appendChild(panel([label("ControlNet (Krea2 Control LoRA)"), controlNetSection("i2i")]));
-    } else if (state.mode === "identity") {
-      const swapBtn = button("⇄ Swap ①↔②", () => { const t = state.identityImage; state.identityImage = state.identityImageB; state.identityImageB = t; persist(); renderLeftPanel(); });
+    } else if (state.mode === "identity" || state.mode === "edit") {
+      // p is the state key prefix: the EDIT tab takes the same inputs as IDENTITY (node ui_identity_krea2.js)
+      const isEdit = state.mode === "edit";
+      const p = isEdit ? "edit" : "identity";
+      const st = state as any;
+      const swapBtn = button("⇄ Swap ①↔②", () => { const t = st[p + "Image"]; st[p + "Image"] = st[p + "ImageB"]; st[p + "ImageB"] = t; persist(); renderLeftPanel(); });
       leftScroll.appendChild(panel([
         el("div", { style: { display: "flex", gap: "8px" } }, [
-          col([label("① Scene / Source"), imageUploadSlot(state.identityImage, (name) => { state.identityImage = name; persist(); }, (w, h) => { state.identityWidth = snap8(w); state.identityHeight = snap8(h); persist(); renderLeftPanel(); }, !state.identityWidth || !state.identityHeight)]),
-          col([label("② Subject / Face (optional)"), imageUploadSlot(state.identityImageB, (name) => { state.identityImageB = name; persist(); })]),
+          col([label("① Scene / Source"), imageUploadSlot(st[p + "Image"], (name) => { st[p + "Image"] = name; persist(); }, (w, h) => { st[p + "Width"] = snap8(w); st[p + "Height"] = snap8(h); persist(); renderLeftPanel(); }, !st[p + "Width"] || !st[p + "Height"])]),
+          col([label("② Subject / Face (optional)"), imageUploadSlot(st[p + "ImageB"], (name) => { st[p + "ImageB"] = name; persist(); })]),
         ]),
         el("div", { style: { display: "flex", justifyContent: "center", marginTop: "6px" } }, [swapBtn]),
-        sizeFields(() => state.identityWidth, (v) => (state.identityWidth = v), () => state.identityHeight, (v) => (state.identityHeight = v), () => state.identityLockRatio, (v) => (state.identityLockRatio = v)),
+        sizeFields(() => st[p + "Width"], (v) => (st[p + "Width"] = v), () => st[p + "Height"], (v) => (st[p + "Height"] = v), () => st[p + "LockRatio"], (v) => (st[p + "LockRatio"] = v)),
         el("div", { html: 'Write PROMPT as an <b>instruction</b> → e.g. "recolor the car to matte black". With 2 images, order: ① scene, ② person/face (subject).', style: { fontSize: "10px", color: C.muted, lineHeight: "1.55", marginTop: "6px" } }),
       ]));
       leftScroll.appendChild(panel([
         label("Reference fidelity (ref_boost)"),
-        numberField(state.identityRefBoost ?? 1.0, (v) => { state.identityRefBoost = Math.max(0.5, Math.min(3, v)); persist(); }, 0.05),
+        numberField(st[p + "RefBoost"] ?? (isEdit ? 4 : 1.0), (v) => { st[p + "RefBoost"] = Math.max(0.5, Math.min(isEdit ? 8 : 3, v)); persist(); }, 0.05),
         el("div", { text: "1.0 = off · >1 stronger identity · <1 weaker", style: { fontSize: "10px", color: C.muted } }),
         label("Grounding resolution (grounding_px)"),
-        numberField(state.identityGroundingPx ?? 768, (v) => { state.identityGroundingPx = Math.max(0, Math.min(1536, v)); persist(); }, 64),
+        numberField(st[p + "GroundingPx"] ?? 768, (v) => { st[p + "GroundingPx"] = Math.max(0, Math.min(1536, v)); persist(); }, 64),
         el("div", { text: "Higher = stronger identity (people 1024+) · lower = stronger edit adherence (512) · 0 = native", style: { fontSize: "10px", color: C.muted } }),
-        col([label("Fit mode"), select([{ value: "fit", label: "fit (v1.2, recommended)" }, { value: "crop (legacy)", label: "crop (legacy)" }], state.identityFitMode || "fit", (v) => { state.identityFitMode = v; persist(); })]),
+        ...(isEdit ? [] : [col([label("Fit mode"), select([{ value: "fit", label: "fit (v1.2, recommended)" }, { value: "crop (legacy)", label: "crop (legacy)" }], state.identityFitMode || "fit", (v) => { state.identityFitMode = v; persist(); })])]),
+      ]));
+      // Region (EDIT): the first steps find what the edit changes, the rest run on that box only
+      if (isEdit) leftScroll.appendChild(panel([
+        label("Edit region"),
+        select([{ value: "crop", label: "crop (changed area only)" }, { value: "whole frame", label: "whole frame" }], state.editRegionMode || "crop", (v) => { state.editRegionMode = v; persist(); }),
+        label("Read region after (share of steps)"),
+        numberField(state.editCropAfter ?? 0.25, (v) => { state.editCropAfter = Math.max(0.05, Math.min(0.9, v)); persist(); }, 0.05),
+        label("Largest crop (share of frame)"),
+        numberField(state.editMaxCrop ?? 0.7, (v) => { state.editMaxCrop = Math.max(0.1, Math.min(1, v)); persist(); }, 0.05),
+        el("div", { text: "Pixels outside the edited box stay the original. A bigger change (relight, new background) runs on the whole frame.", style: { fontSize: "10px", color: C.muted } }),
       ]));
       leftScroll.appendChild(panel([label("Sampling"), samplingSection(), el("div", { text: "Turbo: 8 steps, CFG 1 (~1min). For Removal-type edits, Raw model + CFG ~3, ~20 steps is recommended.", style: { fontSize: "10px", color: C.muted } })]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection()]));
@@ -810,6 +836,9 @@ export function renderKrea2(root: HTMLElement) {
     if (!state.textEncoder) { warnTag.textContent = "⚙ Set Text Encoder in Settings"; return; }
     if (!state.vae) { warnTag.textContent = "⚙ Set VAE in Settings"; return; }
     if (state.mode === "i2i" && !state.i2iImage) { warnTag.textContent = "Upload an I2I source image"; return; }
+    if (state.mode === "edit" && !state.editImage) { warnTag.textContent = "No source image uploaded for Edit."; return; }
+    if (state.mode === "edit" && (!state.identityLora || state.identityLora === "none")) { warnTag.textContent = "⚙ Set the Identity Edit LoRA in Settings"; return; }
+    if (state.mode === "edit" && !getModePrompt(state, "edit").trim()) { warnTag.textContent = 'Enter an edit instruction (e.g. "recolor the coat to deep red").'; return; }
     if (state.mode === "identity" && !state.identityImage) { warnTag.textContent = "Upload an Identity source image"; return; }
     if (state.mode === "identity" && (!state.identityLora || state.identityLora === "none")) { warnTag.textContent = "⚙ Set the Identity Edit LoRA in Settings"; return; }
     warnTag.textContent = "";
@@ -819,6 +848,8 @@ export function renderKrea2(root: HTMLElement) {
     else if (state.seedMode === "decrement") { state.seed = Math.max(0, (state.seed || 0) - 1); seedInput.value = String(state.seed); }
     persist();
     const runMode = state.mode;   // results belong to this tab, even if another is open when they arrive
+    live = { step: 0, total: 0, done: 0 };
+    runMode_ = runMode;
 
     samplingActive = true;
     genBtn.style.display = "none";
@@ -923,7 +954,7 @@ function createHelpOverlay() {
   hdr.append(el("div", { text: "❔ Krea 2 Help", style: { color: "#fff", fontSize: "14px", fontWeight: "700", flex: "1" } }), button("Close", () => (ov.style.display = "none"), "danger"));
   const body = el("div", { style: { color: C.text, fontSize: "12px", lineHeight: "1.7" } });
   body.innerHTML = `
-    <b>Modes</b>: Text→Image, Image→Image, Identity Edit (scene + person composite).<br>
+    <b>Modes</b>: Text→Image, Image→Image, Edit (instruction edit of the changed region only), Identity Edit (scene + person composite).<br>
     <b>ControlNet</b>: enable a Depth or Canny control image in the T2I/I2I left panel. Register the LoRA file once in ⚙ Settings.<br>
     <b>Identity Edit</b>: set the Identity Edit LoRA in ⚙ Settings first. Write the prompt as an instruction.<br>
     <b>Prompt</b>: apply a style/angle/lighting template from 📋 Templates, or expand it with a local LLM (including Model Format/Aesthetic/Seed) or convert an image to a prompt via ⤢ Expand/LLM.<br>

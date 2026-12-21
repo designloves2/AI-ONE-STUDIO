@@ -597,3 +597,9 @@ for the full text. The software is provided **"as is", without warranty of any k
 ## Ideogram 4.6
 
 The Ideogram 4.6 screen runs the Ideogram 4.6 dev model on your ComfyUI. The model weights are under the **Ideogram 4.6 Non-Commercial** license (credit: Ideogram AI) and are not part of this repository.
+
+## Krea2 EDIT
+
+Krea2의 EDIT 탭(지시문으로 바뀌는 영역만 다시 그림, 로컬 전용)은 [BenDLH/comfyui-krea2-efficient-edit](https://github.com/BenDLH/comfyui-krea2-efficient-edit) 노드(Apache-2.0)를 씁니다. 감사합니다, **BenDLH**. 바탕이 되는 [comfyui-krea2edit](https://github.com/lbouaraba/comfyui-krea2edit)와 Identity Edit LoRA를 만든 **Conrad Locke** 님께도 감사드립니다.
+
+The Krea2 EDIT tab (an instruction edit that redraws only the changed region, local only) runs on BenDLH's region edit node (Apache-2.0). Thanks to **BenDLH**, and to **Conrad Locke** for comfyui-krea2edit and the Identity Edit LoRA it builds on.

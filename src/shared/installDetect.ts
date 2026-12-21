@@ -6,14 +6,14 @@
 import { ATTN_BACKENDS, ATTN_FORWARDS, BLOCK_CACHES, H3_OPTIMIZERS, turboModesFor } from "../tools/minimax_h3/core";
 import { rhOn } from "./rhScreen";
 
-const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|TJ_MotionSmooth$|TJ_FilmGrain$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
+const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|TJ_MotionSmooth$|TJ_FilmGrain$|ReCaVSR|Krea2EfficientEdit$|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
 const LOCAL = "Local Backend";
 let cloud = false;
 const SEEDVR2 = ["SeedVR2LoadDiTModel", "SeedVR2LoadVAEModel", "SeedVR2VideoUpscaler"];
 // route -> button text (upper case, leading icon dropped) -> node classes it needs.
 // The UPSCALE tab also holds Kandinsky and VOSR, so only the SeedVR2 method button is locked.
 const BUTTONS: Record<string, Record<string, string[]>> = {
-  krea2: { "IDENTITY EDIT": ["Krea2EditModelPatch", "Krea2EditGroundedEncode"], "ENHANCE OFF": ["TJ_EnhancedKSampler"] },
+  krea2: { EDIT: ["Krea2EfficientEdit", "Krea2EditModelPatch", "Krea2EditGroundedEncode"], "IDENTITY EDIT": ["Krea2EditModelPatch", "Krea2EditGroundedEncode"], "ENHANCE OFF": ["TJ_EnhancedKSampler"] },
   zimage: { CONTROLNET: ["AIO_Preprocessor"], "FACE REDRAW": ["FaceDetailer", "UltralyticsDetectorProvider"] },
   anima: { "DEPTH CONTROL": ["DepthAnythingV2Preprocessor"] },
   qwen21: { OUTPAINT: ["ImagePadKJ"] },

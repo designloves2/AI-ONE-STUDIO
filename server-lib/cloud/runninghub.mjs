@@ -129,7 +129,7 @@ export function adaptGraph(source) {
       node.inputs.filename_prefix = 'runninghub/RH';
     }
   }
-  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|LTXDirector|LTXChunk|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/.test(c)))].sort();
+  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|Krea2EfficientEdit$|LTXDirector|LTXChunk|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/.test(c)))].sort();
   if (local.length) {
     throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')}`);
   }

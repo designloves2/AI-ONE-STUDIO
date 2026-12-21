@@ -55,7 +55,7 @@ const TABS = [...MODELS, UP];
 // Send to: the picture modes of each model that take an input image (mode, state field; sub = Inpaint/Outpaint switch)
 const T = (mode: string, label: string, field: string, sub?: string): SendTarget => ({ mode, label, field, sub });
 const SEND_TARGETS: Record<ImageKey, SendTarget[]> = {
-  krea2:    [T("i2i", "I2I", "i2iImage"), T("identity", "Identity", "identityImage")],
+  krea2:    [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage"), T("identity", "Identity", "identityImage")],
   moss:     [T("i2i", "I2I", "i2iImage"), T("edit", "Edit", "editImage"), T("inpaint", "Inpaint", "inpaintImage")],
   zimage:   [T("i2i", "I2I", "i2iImage"), T("inpaint", "Inpaint", "inpaintImage"), T("rebg", "RE-BG", "rebgImage"), T("controlnet", "ControlNet", "controlnetImage"), T("face_redraw", "Face Redraw", "faceImage")],
   anima:    [T("inpaint", "Inpainting", "inpaintImage"), T("anycontrol", "Any Control", "anyControlImage"), T("depthcontrol", "Depth Control", "depthControlImage")],

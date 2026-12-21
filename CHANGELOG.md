@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.60.1] — 2026-12-21
+
+### Changed
+- Krea2 EDIT and Identity Edit panels match the node (v1.98.4): EDIT has its own source / reference cards, sliders replace number boxes, English notes (PORT_LEDGER 191).
+
 ## [0.60.0] — 2026-12-21
 
 ### Added

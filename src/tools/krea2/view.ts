@@ -739,6 +739,154 @@ export function renderKrea2(root: HTMLElement) {
     return panel([label("Enhance (krea2)"), tog, optsWrap]);
   }
 
+  // ── Identity / Edit panel: node web/krea2/ui_identity_krea2.js + ui_image_upload.js + klein/ui_common.js slider ──
+
+  function slider(min: number, max: number, step: number, value: number, onInput: (v: number) => void, fmt: (v: number) => string) {
+    const valLabel = el("div", { text: fmt(value), style: { color: C.text, fontSize: "11px", textAlign: "right" } });
+    const input = el("input", { type: "range", min: String(min), max: String(max), step: String(step), style: { width: "100%", accentColor: BRAND } });
+    input.value = String(value);
+    input.addEventListener("input", () => { const v = parseFloat(input.value); valLabel.textContent = fmt(v); onInput(v); });
+    return el("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } }, [valLabel, input]);
+  }
+
+  function imageCard(labelText: string, initial: string | null, onSet: (name: string) => void, opts: { box: number; maxPixels?: number; onLoad?: (w: number, h: number) => void }) {
+    const size = `${opts.box}px`;
+    const wrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "4px", alignItems: "center" } });
+    const box = el("div", { style: { width: size, height: size, maxWidth: "100%", background: "#000", borderRadius: "10px", border: `1px solid ${C.border}`, position: "relative", cursor: "pointer", flexShrink: "0", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } });
+    const hint = el("div", { text: `${labelText}\nClick or drag to upload`, style: { color: C.muted, fontSize: "12px", textAlign: "center", whiteSpace: "pre", pointerEvents: "none" } });
+    const img = el("img", { style: { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none", display: "none" } });
+    const warn = el("div", { style: { fontSize: "10px", color: C.warn, textAlign: "center", display: "none", marginTop: "2px" } });
+    const clearBtn = el("button", { type: "button", text: "✕", title: "Clear", style: { position: "absolute", top: "4px", right: "4px", zIndex: "3", background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "4px", width: "20px", height: "20px", cursor: "pointer", fontSize: "11px", padding: "0", display: "none" } });
+    const galleryBtn = el("button", { type: "button", text: "🖼", title: "Load from gallery", style: { position: "absolute", bottom: "4px", left: "4px", zIndex: "2", background: "rgba(0,0,0,0.65)", color: "#fff", border: "none", borderRadius: "4px", width: "22px", height: "22px", fontSize: "12px", cursor: "pointer", padding: "0" } });
+    const fileIn = el("input", { type: "file", accept: "image/*", style: { display: "none" } });
+    function show(name: string | null) {
+      if (name) {
+        img.src = api.viewUrl(name, "", "input", Date.now());
+        img.style.display = "block"; hint.style.display = "none"; clearBtn.style.display = "block";
+      } else {
+        img.style.display = "none"; hint.style.display = ""; warn.style.display = "none"; clearBtn.style.display = "none";
+      }
+    }
+    const take = (name: string) => { onSet(name); show(name); };
+    async function upload(file: File) {
+      try { take(await api.uploadImage(file, file.name)); }
+      catch (e: any) { hint.textContent = "Upload failed: " + (e.message || e); }
+    }
+    img.addEventListener("load", () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (opts.onLoad && w > 0) opts.onLoad(w, h);
+      if (!opts.maxPixels) return;
+      if (w * h > opts.maxPixels) {
+        warn.textContent = `⚠ ${w}×${h} (${((w * h) / 1e6).toFixed(1)}MP) exceeds model max ~${(opts.maxPixels / 1e6).toFixed(0)}MP — adjust size below.`;
+        warn.style.display = "block";
+      } else warn.style.display = "none";
+    });
+    // A saved file that no longer exists: show the empty card, and forget the name when the server says 404.
+    img.addEventListener("error", async () => {
+      if (!img.getAttribute("src")) return;
+      const checked = img.src;
+      const gone = await fetch(checked, { method: "HEAD" }).then((r) => r.status === 404, () => false);
+      if (img.src !== checked) return;
+      show(null);
+      if (gone) onSet("");
+    });
+    galleryBtn.addEventListener("click", (e) => { e.stopPropagation(); openImageGalleryPicker(take, undefined, { assets: true }); });
+    clearBtn.addEventListener("click", (e) => { e.stopPropagation(); show(null); onSet(""); });
+    box.addEventListener("click", (e) => { if (e.target !== clearBtn && e.target !== galleryBtn) fileIn.click(); });
+    fileIn.addEventListener("change", () => { if (fileIn.files?.[0]) { upload(fileIn.files[0]); fileIn.value = ""; } });
+    box.addEventListener("dragover", (e) => { e.preventDefault(); box.style.borderColor = BRAND; });
+    box.addEventListener("dragleave", () => { box.style.borderColor = C.border; });
+    box.addEventListener("drop", (e) => { e.preventDefault(); box.style.borderColor = C.border; const f = e.dataTransfer?.files?.[0]; if (f) upload(f); });
+    box.append(hint, img, clearBtn, galleryBtn);
+    wrap.append(box, warn, fileIn);
+    show(initial);
+    return { el: wrap, show };
+  }
+
+  // p is the state key prefix: "identity" (IDENTITY tab) or "edit" (EDIT tab)
+  function mountIdentityLeft(p: "identity" | "edit") {
+    const isEdit = p === "edit";
+    const st = state as any;
+    const note = (text: string) => el("div", { text, style: { fontSize: "10px", color: C.muted } });
+    const noteHtml = (html: string) => el("div", { html, style: { fontSize: "10px", color: C.muted, lineHeight: "1.55" } });
+
+    const sizeStyle = { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px 7px", fontSize: "12px", fontFamily: "inherit", outline: "none" } as const;
+    const wIn = el("input", { type: "number", step: "8", min: "64", style: { ...sizeStyle } });
+    const hIn = el("input", { type: "number", step: "8", min: "64", style: { ...sizeStyle } });
+    if (st[p + "Width"]) wIn.value = String(st[p + "Width"]);
+    if (st[p + "Height"]) hIn.value = String(st[p + "Height"]);
+    let aspect = st[p + "Width"] && st[p + "Height"] ? st[p + "Width"] / st[p + "Height"] : 1;
+    const lockChk = el("input", { type: "checkbox" }); lockChk.checked = st[p + "LockRatio"] ?? true;
+    const lockLbl = el("label", { style: { display: "flex", alignItems: "center", gap: "5px", fontSize: "11px", color: C.muted, cursor: "pointer", whiteSpace: "nowrap" } }, [lockChk, el("span", { text: "🔒 Lock ratio" })]);
+    lockChk.addEventListener("change", () => { st[p + "LockRatio"] = lockChk.checked; if (lockChk.checked && st[p + "Width"] && st[p + "Height"]) aspect = st[p + "Width"] / st[p + "Height"]; persist(); });
+    wIn.addEventListener("change", () => { st[p + "Width"] = snap8(+wIn.value || 512); wIn.value = String(st[p + "Width"]); if (st[p + "LockRatio"] && aspect > 0) { st[p + "Height"] = snap8(st[p + "Width"] / aspect); hIn.value = String(st[p + "Height"]); } else if (st[p + "Height"]) aspect = st[p + "Width"] / st[p + "Height"]; persist(); });
+    hIn.addEventListener("change", () => { st[p + "Height"] = snap8(+hIn.value || 512); hIn.value = String(st[p + "Height"]); if (st[p + "LockRatio"] && aspect > 0) { st[p + "Width"] = snap8(st[p + "Height"] * aspect); wIn.value = String(st[p + "Width"]); } else if (st[p + "Width"]) aspect = st[p + "Width"] / st[p + "Height"]; persist(); });
+    const sizeEl = col([row([col([label("W"), wIn]), col([label("H"), hIn])]), lockLbl]);
+
+    const src = imageCard(isEdit ? "Source image" : "① Scene / Source", st[p + "Image"] || null, (name) => { st[p + "Image"] = name; persist(); cameraCtl.refresh(); }, {
+      box: isEdit ? 260 : 168,
+      maxPixels: 2 * 1024 * 1024, // identity edit trained ≤2MP
+      onLoad: (w, h) => { st[p + "Width"] = snap8(w); st[p + "Height"] = snap8(h); wIn.value = String(st[p + "Width"]); hIn.value = String(st[p + "Height"]); aspect = w / h; persist(); },
+    });
+    const ref = imageCard(isEdit ? "Reference (optional)" : "② Subject / Face\n(optional)", st[p + "ImageB"] || null, (name) => { st[p + "ImageB"] = name || null; persist(); }, { box: isEdit ? 150 : 168 });
+
+    const swapBtn = el("button", { type: "button", text: "⇄ Swap ①↔②", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "11px", padding: "5px 12px", borderRadius: "6px", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, fontWeight: "600" } });
+    swapBtn.addEventListener("click", () => {
+      const a = st[p + "Image"], b = st[p + "ImageB"];
+      st[p + "Image"] = b || null; st[p + "ImageB"] = a || null;
+      persist();
+      src.show(st[p + "Image"]);
+      ref.show(st[p + "ImageB"]);
+    });
+
+    leftScroll.appendChild(panel(isEdit ? [
+      src.el,
+      sizeEl,
+      noteHtml('Write PROMPT as an <b>instruction</b>: only that part changes, the rest stays as the source.<br>e.g. "recolor the coat to deep red", "add glasses".'),
+      label("Reference image (optional)"),
+      ref.el,
+      note("Only needed to place a person or object from another image into the source."),
+    ] : [
+      el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center" } }, [src.el, ref.el]),
+      el("div", { style: { display: "flex", justifyContent: "center" } }, [swapBtn]),
+      sizeEl,
+      noteHtml('Write PROMPT as an <b>instruction</b> → e.g. "recolor the car to matte black", "make him wear a suit".<br>With 2 images, order: <b>① scene</b>, <b>② person/face (subject)</b>. The person is composited into the scene.'),
+    ]));
+
+    leftScroll.appendChild(panel([
+      label("Reference fidelity (ref_boost)"),
+      slider(0.5, isEdit ? 8 : 3, 0.05, st[p + "RefBoost"] ?? (isEdit ? 4 : 1.0), (v) => { st[p + "RefBoost"] = v; persist(); }, (v) => v.toFixed(2)),
+      note("1.0 = off · >1 pulls harder toward the reference's appearance (identity), <1 loosens."),
+      label("Grounding resolution (grounding_px)"),
+      slider(0, 1536, 64, st[p + "GroundingPx"] ?? 768, (v) => { st[p + "GroundingPx"] = v; persist(); }, (v) => (v === 0 ? "native" : `${v}px`)),
+      note("Higher = stronger identity/likeness (try 1024+ for people) · lower = stronger edit adherence (512 for stubborn scene changes) · 0 = native."),
+      ...(isEdit ? [] : [row([col([label("Fit mode"), select([{ value: "fit", label: "fit (v1.2, recommended)" }, { value: "crop (legacy)", label: "crop (legacy)" }], state.identityFitMode || "fit", (v) => { state.identityFitMode = v; persist(); })])])]),
+    ]));
+
+    // Region (EDIT): the first steps find what the edit changes, the rest run on that box only
+    if (isEdit) leftScroll.appendChild(panel([
+      label("Edit region"),
+      select([{ value: "crop", label: "crop (changed area only)" }, { value: "whole frame", label: "whole frame" }], state.editRegionMode || "crop", (v) => { state.editRegionMode = v; persist(); }),
+      label("Read region after (share of steps)"),
+      slider(0.05, 0.9, 0.05, state.editCropAfter ?? 0.25, (v) => { state.editCropAfter = v; persist(); }, (v) => v.toFixed(2)),
+      label("Largest crop (share of frame)"),
+      slider(0.1, 1, 0.05, state.editMaxCrop ?? 0.7, (v) => { state.editMaxCrop = v; persist(); }, (v) => v.toFixed(2)),
+      note("Pixels outside the edited box stay the original. A bigger change (relight, new background) runs on the whole frame."),
+    ]));
+
+    leftScroll.appendChild(panel([
+      row([
+        col([label("Steps"), numberField(state.steps ?? 8, (v) => { state.steps = v; persist(); }, 1)]),
+        col([label("CFG"), numberField(state.cfg ?? 1, (v) => { state.cfg = v; persist(); }, 0.1)]),
+      ]),
+      row([
+        col([label("Sampler"), select(withCurrent(SAMPLERS, state.sampler || "euler"), state.sampler || "euler", (v) => { state.sampler = v; persist(); })]),
+        col([label("Scheduler"), select(withCurrent(SCHEDULERS, state.scheduler || "simple"), state.scheduler || "simple", (v) => { state.scheduler = v; persist(); })]),
+      ]),
+      note("Turbo: 8 steps, CFG 1 (~1 min). Removals need the Raw model at CFG ~3, ~20 steps."),
+    ]));
+  }
+
   function renderLeftPanel() {
     clear(leftScroll);
     if (state.mode === "t2i") {
@@ -769,40 +917,7 @@ export function renderKrea2(root: HTMLElement) {
       leftScroll.appendChild(enhancePanel());
       leftScroll.appendChild(panel([label("ControlNet (Krea2 Control LoRA)"), controlNetSection("i2i")]));
     } else if (state.mode === "identity" || state.mode === "edit") {
-      // p is the state key prefix: the EDIT tab takes the same inputs as IDENTITY (node ui_identity_krea2.js)
-      const isEdit = state.mode === "edit";
-      const p = isEdit ? "edit" : "identity";
-      const st = state as any;
-      const swapBtn = button("⇄ Swap ①↔②", () => { const t = st[p + "Image"]; st[p + "Image"] = st[p + "ImageB"]; st[p + "ImageB"] = t; persist(); renderLeftPanel(); });
-      leftScroll.appendChild(panel([
-        el("div", { style: { display: "flex", gap: "8px" } }, [
-          col([label("① Scene / Source"), imageUploadSlot(st[p + "Image"], (name) => { st[p + "Image"] = name; persist(); }, (w, h) => { st[p + "Width"] = snap8(w); st[p + "Height"] = snap8(h); persist(); renderLeftPanel(); }, !st[p + "Width"] || !st[p + "Height"])]),
-          col([label("② Subject / Face (optional)"), imageUploadSlot(st[p + "ImageB"], (name) => { st[p + "ImageB"] = name; persist(); })]),
-        ]),
-        el("div", { style: { display: "flex", justifyContent: "center", marginTop: "6px" } }, [swapBtn]),
-        sizeFields(() => st[p + "Width"], (v) => (st[p + "Width"] = v), () => st[p + "Height"], (v) => (st[p + "Height"] = v), () => st[p + "LockRatio"], (v) => (st[p + "LockRatio"] = v)),
-        el("div", { html: 'Write PROMPT as an <b>instruction</b> → e.g. "recolor the car to matte black". With 2 images, order: ① scene, ② person/face (subject).', style: { fontSize: "10px", color: C.muted, lineHeight: "1.55", marginTop: "6px" } }),
-      ]));
-      leftScroll.appendChild(panel([
-        label("Reference fidelity (ref_boost)"),
-        numberField(st[p + "RefBoost"] ?? (isEdit ? 4 : 1.0), (v) => { st[p + "RefBoost"] = Math.max(0.5, Math.min(isEdit ? 8 : 3, v)); persist(); }, 0.05),
-        el("div", { text: "1.0 = off · >1 stronger identity · <1 weaker", style: { fontSize: "10px", color: C.muted } }),
-        label("Grounding resolution (grounding_px)"),
-        numberField(st[p + "GroundingPx"] ?? 768, (v) => { st[p + "GroundingPx"] = Math.max(0, Math.min(1536, v)); persist(); }, 64),
-        el("div", { text: "Higher = stronger identity (people 1024+) · lower = stronger edit adherence (512) · 0 = native", style: { fontSize: "10px", color: C.muted } }),
-        ...(isEdit ? [] : [col([label("Fit mode"), select([{ value: "fit", label: "fit (v1.2, recommended)" }, { value: "crop (legacy)", label: "crop (legacy)" }], state.identityFitMode || "fit", (v) => { state.identityFitMode = v; persist(); })])]),
-      ]));
-      // Region (EDIT): the first steps find what the edit changes, the rest run on that box only
-      if (isEdit) leftScroll.appendChild(panel([
-        label("Edit region"),
-        select([{ value: "crop", label: "crop (changed area only)" }, { value: "whole frame", label: "whole frame" }], state.editRegionMode || "crop", (v) => { state.editRegionMode = v; persist(); }),
-        label("Read region after (share of steps)"),
-        numberField(state.editCropAfter ?? 0.25, (v) => { state.editCropAfter = Math.max(0.05, Math.min(0.9, v)); persist(); }, 0.05),
-        label("Largest crop (share of frame)"),
-        numberField(state.editMaxCrop ?? 0.7, (v) => { state.editMaxCrop = Math.max(0.1, Math.min(1, v)); persist(); }, 0.05),
-        el("div", { text: "Pixels outside the edited box stay the original. A bigger change (relight, new background) runs on the whole frame.", style: { fontSize: "10px", color: C.muted } }),
-      ]));
-      leftScroll.appendChild(panel([label("Sampling"), samplingSection(), el("div", { text: "Turbo: 8 steps, CFG 1 (~1min). For Removal-type edits, Raw model + CFG ~3, ~20 steps is recommended.", style: { fontSize: "10px", color: C.muted } })]));
+      mountIdentityLeft(state.mode === "edit" ? "edit" : "identity");
       leftScroll.appendChild(panel([label("LoRA"), loraSection()]));
     }
     leftScroll.prepend(cameraCtl.panel);

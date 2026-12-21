@@ -83,7 +83,7 @@ async function fetchPage(tab, offset, folder, musicSub) {
 }
 
 const viewUrl = (r) =>
-  `${base()}/view?filename=${encodeURIComponent(r.filename)}&subfolder=${encodeURIComponent(r.subfolder || "")}&type=${r.type}`;
+  `${base()}/view?filename=${encodeURIComponent(r.filename)}&subfolder=${encodeURIComponent(r.subfolder || "")}&type=${r.type}&t=${r.mtime || ""}`;
 const coverUrl = (r) =>
   `${base()}/view?filename=${encodeURIComponent(r.cover)}&subfolder=${encodeURIComponent((r.subfolder || "") + "/covers")}&type=output&t=${r.mtime || ""}`;
 const rowKey = (r) => `${r.type}|${r.subfolder || ""}|${r.filename}`;

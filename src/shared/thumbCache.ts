@@ -14,8 +14,52 @@ import { getComfyBase } from "./comfyBase";
 // whole batch if the route doesn't exist — falls back to its own /tj_shared/thumb URL, and that
 // to the full-size file.
 const BATCH_CHUNK = 30;
+// The batch route is a POST, which the browser never caches, so every reopened gallery downloaded every
+// thumbnail again. They are kept here instead: in memory, and in IndexedDB so a page reload keeps them.
+// The key carries the file's mtime (the view URL's t=), so a changed picture is fetched again. (node v1.98.6)
+const MAX_STORED = 5000;
 const memo = new Map<string, string>();
-const MEMO_MAX = 800; // ~15 KB per entry; oldest dropped first so a long browsing session can't grow without bound
+
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+function openDb() {
+  return (dbPromise ||= new Promise<IDBDatabase | null>((resolve) => {
+    try {
+      const r = indexedDB.open("aos_gallery_thumbs", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("t");
+      r.onerror = () => resolve(null);
+      r.onsuccess = () => {
+        const db = r.result;
+        const n = db.transaction("t").objectStore("t").count();
+        n.onsuccess = () => { if (n.result > MAX_STORED) db.transaction("t", "readwrite").objectStore("t").clear(); };
+        resolve(db);
+      };
+    } catch { resolve(null); } // no storage: the memory cache still works
+  }));
+}
+
+async function readStored(keys: string[]) {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction("t");
+      for (const k of keys) {
+        const r = tx.objectStore("t").get(k);
+        r.onsuccess = () => { if (r.result) memo.set(k, r.result); };
+      }
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+}
+
+async function writeStored(entries: [string, string][]) {
+  const db = await openDb();
+  if (!db || !entries.length) return;
+  try {
+    const store = db.transaction("t", "readwrite").objectStore("t");
+    for (const [k, v] of entries) store.put(v, k);
+  } catch { /* storage full or blocked: not an error for the gallery */ }
+}
 type Pending = { im: HTMLImageElement; key: string; item: { root: string; filename: string; subfolder: string }; single: string; full: string };
 let queue: Pending[] = [];
 let scheduled = false;
@@ -31,7 +75,9 @@ function parseView(viewUrl: string) {
 
 async function flush() {
   scheduled = false;
-  const batch = queue; queue = [];
+  let batch = queue; queue = [];
+  await readStored(batch.map((p) => p.key).filter(Boolean));
+  batch = batch.filter((p) => { const hit = p.key && memo.get(p.key); if (hit) p.im.src = hit; return !hit; });
   const useSingle = (p: Pending) => { p.im.src = p.single; };
   const chunks: Pending[][] = [];
   for (let i = 0; i < batch.length; i += BATCH_CHUNK) chunks.push(batch.slice(i, i + BATCH_CHUNK));
@@ -43,11 +89,13 @@ async function flush() {
       });
       const d = r.ok ? await r.json() : null;
       if (!d || !Array.isArray(d.thumbs)) { chunk.forEach(useSingle); return; }
+      const fresh: [string, string][] = [];
       chunk.forEach((p, i) => {
         const uri = d.thumbs[i];
-        if (typeof uri === "string" && uri.startsWith("data:")) { memo.set(p.key, uri); if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value as string); p.im.src = uri; }
+        if (typeof uri === "string" && uri.startsWith("data:")) { p.im.src = uri; if (p.key) { memo.set(p.key, uri); fresh.push([p.key, uri]); } }
         else useSingle(p);
       });
+      writeStored(fresh);
     } catch { chunk.forEach(useSingle); }
   }));
 }
@@ -58,8 +106,9 @@ export function applyThumb(im: HTMLImageElement, viewUrl: string) {
   if (!item) { im.src = viewUrl; return; }
   const single = thumbSrc(viewUrl);
   im.addEventListener("error", () => { if (im.src === single) im.src = viewUrl; });
-  const key = `${item.root}|${item.subfolder}|${item.filename}|${new URL(viewUrl, location.href).searchParams.get("t") || ""}`;
-  const hit = memo.get(key);
+  const mtime = new URL(viewUrl, location.href).searchParams.get("t") || "";
+  const key = mtime ? `${item.root}|${item.subfolder}|${item.filename}|${mtime}` : "";
+  const hit = key ? memo.get(key) : "";
   if (hit) { im.src = hit; return; }
   queue.push({ im, key, item, single, full: viewUrl });
   if (!scheduled) { scheduled = true; setTimeout(flush, 0); }

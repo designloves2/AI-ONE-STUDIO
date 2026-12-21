@@ -83,6 +83,7 @@
 - 최신 릴리즈 **v0.60.1**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-21 v0.60.3 (행 193, 노드 v1.98.6): 썸네일 IndexedDB 저장(`thumbCache.ts`, 주소의 `t=`(mtime)가 있어야 저장 — 새 갤러리 주소에도 붙일 것), 다시 열 때 개수 유지. Krea2에서 요청 0건 확인. 푸시·릴리즈 안 함.
 - 2026-12-21 v0.60.2 (행 192, 노드 v1.98.5): 갤러리 삭제·이동 뒤 개수·스크롤 유지(`scrollKeeper`, 이미지 갤러리 `reload()` — 새 갤러리의 삭제·변경 경로는 `reset` 말고 `reload`). Krea2에서 시험 파일로 선택 삭제 확인. 영상 갤러리 화면 미검증. 푸시·릴리즈 안 함.
 - 2026-12-21 v0.60.1 (행 191, 노드 v1.98.4): Krea2 EDIT/Identity 왼쪽 패널을 노드와 일치(`view.ts` `mountIdentityLeft`·`imageCard`·`slider`). 화면을 원노드와 비교. 미검증: 실제 생성, 업로드·드래그, 폰, 설치 앱. 스튜디오가 화면 확인 후 릴리즈.
 - 2026-12-21 v0.60.0 (행 190, 노드 v1.98.2): Krea2 EDIT 탭(`buildEditGraph`, `edit*` 키, 로컬 전용, `comfyui-krea2-efficient-edit`, 설치 배치 REPOS[34]). 확인: 타입 검사, 로컬 실생성(T2I→Send→Edit, 코트 색만 변경, 진행 1~8). 미검증: 2장 입력, RunningHub 모드, 갤러리 뷰어 Send, 설치 배치 실행, 설치 앱, 폰.

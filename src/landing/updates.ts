@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.60.3", date: "2026-12-21", title: "Galleries open faster: thumbnails stay in the browser" },
   { version: "0.60.2", date: "2026-12-21", title: "Galleries stay where you were after deleting or moving" },
   { version: "0.60.1", date: "2026-12-21", title: "Krea2 EDIT: a clearer source and reference layout, with sliders" },
   { version: "0.60.0", date: "2026-12-21", title: "Krea2 EDIT: change just one part of a picture and keep the rest" },

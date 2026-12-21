@@ -328,7 +328,7 @@ export function createGalleryOverlay(state: { saveSubfolder: string }, onReuse: 
 
   return {
     el: ov,
-    show() { ov.style.display = "flex"; activeSub = ""; sb.state.tool = galleryTool; sb.state.path = rootSub(); sb.state.open.add(galleryTool.id + ":" + rootSub()); sb.refresh(); reset(); },
+    show() { ov.style.display = "flex"; activeSub = ""; sb.state.tool = galleryTool; sb.state.path = rootSub(); sb.state.open.add(galleryTool.id + ":" + rootSub()); sb.refresh(); if (loadedImages.length) reload(); else reset(); },
     hide() { ov.style.display = "none"; },
   };
 }

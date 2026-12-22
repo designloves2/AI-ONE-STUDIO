@@ -10,6 +10,7 @@
 // the script filenames so this notice can name the exact file to run.
 import { C } from "../../identity";
 import { el, clear } from "../../shared/ui";
+import { renderOfflineBanner } from "../../shared/comfyOffline";
 import type { NodeAvailability } from "./api";
 
 function scriptPaths(av: NodeAvailability) {
@@ -76,6 +77,7 @@ export function buildDepFix(av: NodeAvailability): HTMLElement | null {
  *  on every availability refresh; hides itself when nothing is missing or the
  *  user dismissed it for this page load. */
 export function renderDepBanner(host: HTMLElement, av: NodeAvailability | undefined, dismissedRef: { v: boolean }) {
+  if (av?.offline) { renderOfflineBanner(host, () => {}); return; }
   const mc = av?.missing_core || [];
   const mo = av?.missing_optional || [];
   if (!av || dismissedRef.v || (!mc.length && !mo.length)) {
@@ -86,6 +88,7 @@ export function renderDepBanner(host: HTMLElement, av: NodeAvailability | undefi
   clear(host);
   host.style.display = "flex";
   host.style.flexDirection = "column";
+  host.style.alignItems = "stretch";
   host.style.gap = "4px";
   host.style.padding = "8px 12px";
   host.style.fontSize = "11px";

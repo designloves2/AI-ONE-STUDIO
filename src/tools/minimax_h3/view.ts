@@ -90,6 +90,7 @@ import { mountImagePanel, imageSlot } from "./imagesPanel";
 import { createCommonPromptOverlay } from "./commonPromptOverlay";
 import { createTemplateOverlay } from "../../shared/promptTemplateOverlay";
 import { renderDepBanner } from "./depBanner";
+import { COMFY_OFFLINE, retryWhileOffline } from "../../shared/comfyOffline";
 import {
   checkInputExists,
   getUserPresets,
@@ -6866,6 +6867,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         ctx.availabilityInfo = av;
       }
       if (ctx.availabilityInfo && ctx.availabilityInfo.core_ok === false) {
+        if (ctx.availabilityInfo.offline) throw new Error(COMFY_OFFLINE);
         throw new Error(`Missing core nodes: ${(ctx.availabilityInfo.missing_core || []).join(", ")}`);
       }
 
@@ -7742,18 +7744,26 @@ export function renderMinimaxH3(container: HTMLElement) {
   applyMobileCollapsibleLayout(mainRow, leftOuter, leftPanel, rightPanel);
 
   // 백그라운드로 모델/가용성/갤러리 초기 로드 — 도착하는 대로 관련 UI를 다시 그린다.
-  getModels()
+  const loadModels = () => getModels()
     .then((d) => { ctx.availableModels = d; renderLeft(); })
     .catch(() => {});
-  getNodeAvailability()
-    .then((av) => {
-      ctx.availability = av.available || {};
-      ctx.availabilityInfo = av;
-      renderPills();
-      renderLeft();
-      refreshDepBanner();
-    })
-    .catch(() => {});
+  let offlineShown = false;
+  const loadAvailability = async () => {
+    const av = await getNodeAvailability();
+    if (av.offline && offlineShown) return; // still down: a dismissed strip stays away
+    const back = offlineShown && !av.offline;
+    offlineShown = !!av.offline;
+    ctx.availability = av.available || {};
+    ctx.availabilityInfo = av;
+    renderPills();
+    renderLeft();
+    refreshDepBanner();
+    // connected again: everything that could not be read the first time
+    if (back) { loadModels(); loadAudioFiles(); loadUserPresets(); refreshGallery(); }
+  };
+  loadModels();
+  loadAvailability().catch(() => {});
+  retryWhileOffline(() => offlineShown, loadAvailability);
   loadAudioFiles();
   loadUserPresets();
   refreshGallery();

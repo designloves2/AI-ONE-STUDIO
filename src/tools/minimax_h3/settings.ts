@@ -17,6 +17,7 @@ import { useKoCheckbox } from "../../shared/koSetting";
 import { mountLLMSettingsSection } from "../../shared/llmSettingsSection";
 import { C, BRAND } from "../../identity";
 import { buildDepFix } from "./depBanner";
+import { COMFY_OFFLINE } from "../../shared/comfyOffline";
 import { rhSettingsRow } from "../../shared/rhScreen";
 import {
   getConfig,
@@ -86,7 +87,10 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
   function refreshPackStatusText() {
     const missing = availability.missing_optional || [];
     const missCore = availability.missing_core || [];
-    if (missCore.length) {
+    if (availability.offline) {
+      packStatusText.textContent = `⚠ ${COMFY_OFFLINE}`;
+      packStatusText.style.color = C.err;
+    } else if (missCore.length) {
       packStatusText.textContent = `⛔ Required nodes missing (${missCore.length}) — see Third-party pack status`;
       packStatusText.style.color = C.err;
     } else if (missing.length) {
@@ -103,6 +107,10 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
   // installer (see depBanner.ts).
   function packStatusTab() {
     const wrap = el("div", { class: "flex flex-col gap-2" });
+    if (availability.offline) {
+      wrap.appendChild(panel([el("div", { text: `⚠ ${COMFY_OFFLINE}`, style: { fontSize: "11px", color: C.err } })]));
+      return wrap;
+    }
     const missing = availability.missing_optional || [];
     const missCore = availability.missing_core || [];
     const note = el("div", { style: { fontSize: "10px", lineHeight: "1.6", color: (missing.length || missCore.length) ? C.warn : C.ok } });

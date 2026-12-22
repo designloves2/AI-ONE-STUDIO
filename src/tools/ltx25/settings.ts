@@ -5,6 +5,7 @@
 // by every clip; per-run choices live in the node's left panel instead.
 import { autoRefreshModels, pulseModels } from "../../shared/modelRefresh";
 import { loraSelect } from "../../shared/loraList";
+import { COMFY_OFFLINE } from "../../shared/comfyOffline";
 import { C, BRAND, el, clear, SUBFOLDER } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { thinkingRow } from "../../shared/thinkingSetting";
@@ -121,6 +122,7 @@ export function createSettingsOverlay(state, ctx) {
   // Third-party pack status panel — shared by all three model tabs so whichever one is
   // open, missing-node warnings are still visible right there.
   function packStatusPanel() {
+    if (availability.offline) return panel([label("Third-party pack status"), el("div", { text: `⚠ ${COMFY_OFFLINE}`, style: { fontSize: "11px", color: C.err || C.warn } })]);
     const missing = availability.missing_optional || [];
     const missCore = availability.missing_core || [];
     const availNote = el("div", { style: { fontSize: "10px", lineHeight: "1.6", color: (missing.length || missCore.length) ? C.warn : C.ok } });

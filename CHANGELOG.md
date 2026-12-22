@@ -3,6 +3,12 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.64.2] — 2026-12-23
+
+### Fixed
+- MiniMax H3 and LTX 2.5: when ComfyUI does not answer, the page says so ("ComfyUI에 연결할 수 없습니다. Manager에서 확인하세요") instead of claiming that every node pack is missing. The same text appears in Settings and when Generate is pressed (PORT_LEDGER 202).
+- The message goes away by itself within seconds after ComfyUI is back, and the model lists are read again; no reload is needed.
+
 ## [0.64.1] — 2026-12-23
 
 ### Changed

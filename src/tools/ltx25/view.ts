@@ -32,6 +32,7 @@ import { createCommonPromptOverlay } from "./commonPrompt";
 import { createGalleryOverlay } from "./gallery";
 import { comfyApi as api } from "./comfyClient";
 import { attachLeftResize } from "../../shared/leftResize";
+import { COMFY_OFFLINE, renderOfflineBanner, retryWhileOffline } from "../../shared/comfyOffline";
 import { attachBilingual } from "../../shared/bilingualUi";
 import { ensureEnglish, fieldNeedsEnglish } from "../../shared/bilingual";
 import { translateLlm } from "../../shared/translateConfig";
@@ -282,6 +283,8 @@ export function renderLtx25(container: HTMLElement) {
         fontSize: "11px", lineHeight: "1.5",
       }});
       function renderDepBanner(av) {
+        if (av?.offline) { renderOfflineBanner(depBanner, () => {}); return; }
+        depBanner.style.flexDirection = "column"; depBanner.style.alignItems = "stretch";
         const mc = (av?.missing_core || []), mo = (av?.missing_optional || []);
         if (depDismissed || (!mc.length && !mo.length)) { depBanner.style.display = "none"; return; }
         const dir = av.install_dir || "the package folder";
@@ -2743,6 +2746,7 @@ export function renderLtx25(container: HTMLElement) {
             ctx.availabilityInfo = av;
           }
           if (ctx.availabilityInfo && ctx.availabilityInfo.core_ok === false) {
+            if (ctx.availabilityInfo.offline) throw new Error(COMFY_OFFLINE);
             throw new Error(`Missing core nodes: ${(ctx.availabilityInfo.missing_core || []).join(", ")}`);
           }
 
@@ -3404,24 +3408,33 @@ export function renderLtx25(container: HTMLElement) {
       renderPrompts();
 
       // model list drives the LoRA dropdown; fetch once in the background
-      getModels().then(d => { ctx.availableModels = d; renderLeft(); }).catch(() => {});
+      const loadModels = () => getModels().then(d => { ctx.availableModels = d; renderLeft(); }).catch(() => {});
+      loadModels();
       function loadAudioFiles() {
         getMediaFiles().then(d => { ctx.audioFiles = d.audios || []; renderLeft(); })
                       .catch(() => { ctx.audioFiles = []; });
       }
       loadAudioFiles();
-      getNodeAvailability().then(av => {
+      let offlineShown = false;
+      const loadAvailability = () => getNodeAvailability(() => { if (offlineShown) depBanner.style.display = "none"; }).then(av => {
+        if (av.offline && offlineShown) return; // still down: a dismissed strip stays away
+        const back = offlineShown && !av.offline;
+        offlineShown = !!av.offline;
+        if (back) { loadModels(); loadAudioFiles(); } // connected again: read what could not be read the first time
         ctx.availability = av.available || {};
         ctx.availabilityInfo = av;
         // The panel gates options on this and rendered before it arrived, so redraw.
         renderLeft();
         renderDepBanner(av);
+        if (av.offline) return;
         if (av.core_ok === false) {
           showPopup(`Missing core nodes: ${(av.missing_core || []).join(", ")}`, true);
         } else if ((av.missing_optional || []).length) {
           setStatus(`Idle · optional packs missing: ${(av.missing_optional || []).join(", ")}`);
         }
       }).catch(() => {});
+      loadAvailability();
+      retryWhileOffline(() => offlineShown, loadAvailability);
 
       // ══ RESUME AFTER REFRESH ═══════════════════════════════════════════════
       // A reload wipes this node's JS-side relay loop, but state._relay (persisted via the

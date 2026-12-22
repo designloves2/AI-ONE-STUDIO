@@ -1,4 +1,5 @@
 import { getComfyBase } from "../../shared/comfyBase";
+import { isOfflineStatus } from "../../shared/comfyOffline";
 import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
 import { LLM_LIVE_CLIENT_ID, noteNativeGraph } from "../../shared/llmLive";
 // api.ts — MiniMax H3의 백엔드 호출 (원본 web/minimax/api_minimax.js 이식).
@@ -349,6 +350,8 @@ export const MMH3_CORE_NODES = ["MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVi
 
 export interface NodeAvailability {
   ok: boolean;
+  /** ComfyUI did not answer at all: nothing is known about its nodes. */
+  offline?: boolean;
   available: Record<string, boolean>;
   core_ok: boolean;
   missing_core: string[];
@@ -364,8 +367,12 @@ export interface NodeAvailability {
 /** Which pipeline nodes this ComfyUI install actually has (no LiteGraph registry here — pure backend query). */
 export async function getNodeAvailability(): Promise<NodeAvailability> {
   const all = [...MMH3_CORE_NODES, ...MMH3_OPTIONAL_NODES];
+  // `available` stays empty so that the next run asks again
+  const offline: NodeAvailability = { ok: false, offline: true, available: {}, core_ok: false, missing_core: [], missing_optional: [] };
+  let r: Response;
+  try { r = await fetchApi(`${API}/node_availability`); } catch { return offline; }
+  if (isOfflineStatus(r.status)) return offline;
   try {
-    const r = await fetchApi(`${API}/node_availability`);
     const d = await r.json();
     const available: Record<string, boolean> = d.available || {};
     const missingCore = MMH3_CORE_NODES.filter((n) => !available[n]);

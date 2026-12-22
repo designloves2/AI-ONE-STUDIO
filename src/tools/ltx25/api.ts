@@ -5,6 +5,7 @@ import { comfyApi as api } from "./comfyClient";
 import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
 import { noteNativeGraph } from "../../shared/llmLive";
 import { API, SUBFOLDER } from "./core";
+import { isOfflineStatus } from "../../shared/comfyOffline";
 
 export async function getModels() {
   const r = await api.fetchApi(`${API}/models`);
@@ -153,8 +154,11 @@ export async function uploadMedia(file) {
 let objectInfoNames = null;
 async function registryAvailability(names) {
   if (!objectInfoNames) {
-    try { objectInfoNames = new Set(Object.keys(await (await api.fetchApi("/object_info")).json())); }
-    catch { objectInfoNames = new Set(); }
+    try {
+      const r = await api.fetchApi("/object_info");
+      if (!r.ok) throw new Error(String(r.status));
+      objectInfoNames = new Set(Object.keys(await r.json()));
+    } catch { return Object.fromEntries(names.map(n => [n, false])); } // not remembered: asked again next time
   }
   const out = {};
   for (const n of names) out[n] = objectInfoNames.has(n);
@@ -169,12 +173,17 @@ async function registryAvailability(names) {
  * hasn't been restarted since this pack was updated. The backend route is merged in as a
  * cross-check and for the core/missing summaries.
  */
-export async function getNodeAvailability() {
+export async function getNodeAvailability(onAnswer?: () => void) {
   const all = [...MMH3_CORE_NODES, ...MMH3_OPTIONAL_NODES];
+  // ComfyUI does not answer: nothing is known about its nodes (`available` stays empty so that the next run asks again)
+  const offline = { ok: false, offline: true, available: {}, core_ok: false, missing_core: [], missing_optional: [] };
+  let r;
+  try { r = await api.fetchApi(`${API}/node_availability`); } catch { return offline; }
+  if (isOfflineStatus(r.status)) return offline;
+  onAnswer?.(); // connected; the full node list below can take a minute right after a ComfyUI start
   const local = await registryAvailability(all);
   let remote = {}, install = {};
   try {
-    const r = await api.fetchApi(`${API}/node_availability`);
     const d = await r.json();
     remote = d.available || {};
     install = {

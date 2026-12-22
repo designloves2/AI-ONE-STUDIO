@@ -71,6 +71,23 @@ async function prepare(source, readInput) {
   const graph = structuredClone(source);
   const info = new Map();
   const sent = new Map();
+  // the name of our copy in the local input folder (each file is sent once)
+  const copy = async (name) => {
+    if (!sent.has(name)) {
+      let file;
+      try { file = await readInput(name); } catch { sent.set(name, name); }   // already in the local input folder
+      if (file) {
+        const form = new FormData();
+        form.set('image', new Blob([file.data]), file.filename);
+        form.set('type', 'input');
+        const r = await call('/upload/image', { method: 'POST', body: form }, 900_000);
+        if (!r.ok) throw new Error(`could not copy ${name} to the local ComfyUI (HTTP ${r.status})`);
+        const d = await r.json();
+        sent.set(name, d.subfolder ? `${d.subfolder}/${d.name}` : d.name);
+      }
+    }
+    return sent.get(name);
+  };
   for (const node of Object.values(graph)) {
     // the screens list RunningHub's flat file names; the same file here may sit in a sub folder
     for (const [key, value] of Object.entries(node.inputs)) {
@@ -86,21 +103,15 @@ async function prepare(source, readInput) {
     }
     const field = FILE_INPUTS[node.class_type];
     const name = field && node.inputs[field];
-    if (typeof name !== 'string' || !name) continue;
-    if (!sent.has(name)) {
-      let file;
-      try { file = await readInput(name); } catch { sent.set(name, name); }   // already in the local input folder
-      if (file) {
-        const form = new FormData();
-        form.set('image', new Blob([file.data]), file.filename);
-        form.set('type', 'input');
-        const r = await call('/upload/image', { method: 'POST', body: form }, 900_000);
-        if (!r.ok) throw new Error(`could not copy ${name} to the local ComfyUI (HTTP ${r.status})`);
-        const d = await r.json();
-        sent.set(name, d.subfolder ? `${d.subfolder}/${d.name}` : d.name);
-      }
+    if (typeof name === 'string' && name) node.inputs[field] = await copy(name);
+    if (node.class_type === 'TJ_MultiImageLoader') {   // names its files in a JSON list
+      let list;
+      try { list = JSON.parse(node.inputs.image_paths_json); } catch { /* left as it is */ }
+      if (!Array.isArray(list)) continue;
+      // a full path or anything that is not a name stays as it is
+      for (const [i, v] of list.entries()) if (typeof v === 'string' && v && !/^([\\/]|[a-z]:)/i.test(v)) list[i] = await copy(v);
+      node.inputs.image_paths_json = JSON.stringify(list);
     }
-    node.inputs[field] = sent.get(name);
   }
   return graph;
 }

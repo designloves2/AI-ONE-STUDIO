@@ -8,6 +8,7 @@
 ### Fixed
 - `h3-headless` Face Refine matches the web app: ComfyUI-H3-FaceRefine-Plus paste-back, no broken last frames, denoise 0.30 (PORT_LEDGER 197).
 - RunningHub mode: a Face Refine job that runs on the local ComfyUI (H3 First Block Cache, for example) copies its clip for every loader, not only one (PORT_LEDGER 198).
+- RunningHub mode: pictures read by the built-in ComfyUI LLM on the local ComfyUI are copied there first (PORT_LEDGER 199).
 
 ## [0.63.0] — 2026-12-22
 

@@ -6,10 +6,10 @@
 //                    Requests go to the Vite dev server, which proxies every ComfyUI route to
 //                    127.0.0.1:8188 (see vite.config.ts). No CORS, no cookies. This is the only
 //                    thing that works now that ComfyUI runs with `--enable-cors-header
-//                    https://studio.tjtj.cloud` — a direct :8774→:8188 fetch is cross-origin and
+//                    https://studio.tjnode.cloud` — a direct :8774→:8188 fetch is cross-origin and
 //                    that flag pins Allow-Origin to the tunnel, so the browser blocks it.
 //
-//   external      →  getComfyBase() returns VITE_COMFY_URL (e.g. https://comfy.tjtj.cloud).
+//   external      →  getComfyBase() returns VITE_COMFY_URL (e.g. https://comfy.tjnode.cloud).
 //                    Cross-origin, behind Cloudflare Access — callers add credentials:"include"
 //                    so the CF_Authorization cookie (SameSite=None) rides along.
 //
@@ -63,7 +63,7 @@ export function getComfyBase(): string {
       "then restart the dev server. (see .env.example; local 127.0.0.1 access is unaffected — it " +
       "goes through the Vite dev proxy.)"
   );
-  return "https://comfy.tjtj.cloud";
+  return "https://comfy.tjnode.cloud";
 }
 
 /** ws:// (or wss://) base that matches getComfyBase().

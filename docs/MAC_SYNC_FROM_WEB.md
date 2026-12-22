@@ -67,6 +67,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-21 · v0.61.0 · 커밋만(푸시·태그 전)** — 모든 갤러리·선택 창 Load All, 영상 선택 창 Masonry, 영상 카드는 정지 그림(`videoStill.ts`). 맥 영향: 확인(WKWebView에서 INPUT 영상 첫 장면 추출)
 - **2026-12-21 · v0.60.2 / v0.60.3 / v0.61.0 푸시·태그·릴리즈(ba3266b)** — Windows 설치 파일은 0.61.0에만. 맥 영향: 위 항목대로 확인.
 - **2026-12-22 · v0.62.0 · 릴리즈 커밋 · v0.62.0** — 아이콘 스위치 줄, H3 CodecOPSD·TaoMate-RefVSR(백엔드 PC에 노드 팩 필요), Split Sigma 재사용. 맥 영향: 없음(웹 코드만; macOS 로컬 ComfyUI에서는 CodecOPSD 불가).
+- **2026-12-22 · 버전 변경 없음 · 커밋만** — 외부 접속 기본 주소를 tjtj.cloud에서 tjnode.cloud로 변경(`comfyBase.ts`, `vite.config.ts`; 개발 서버는 옛 studio 주소도 허용). 맥 영향: 확인(옛 주소를 쓰고 있으면 새 주소로).
 - **2026-12-20 · v0.59.0 · 릴리즈 커밋 · v0.59.0** — 번역 설정 Thinking 선택. 맥 영향: 없음(웹 코드만)
 - **2026-12-20 · v0.58.2 · 릴리즈 커밋 · v0.58.2** — RunningHub에서 AnyFlow2 차단. 맥 영향: 없음(웹 코드만)
 - **2026-12-20 · v0.58.1 · 릴리즈 커밋 · v0.58.1** — Windows 설치 배치에 AnyFlow2 팩 추가. 맥 영향: 없음

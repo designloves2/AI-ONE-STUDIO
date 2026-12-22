@@ -87,13 +87,13 @@ export default defineConfig({
   },
   server: {
     // true = bind 0.0.0.0 so another machine on the LAN can reach http://<this PC's LAN IP>:8774
-    // directly. External tunnels forward to this same port; studio.tjtj.cloud stays allowed via
+    // directly. External tunnels forward to this same port; studio.tjnode.cloud stays allowed via
     // allowedHosts. (127.0.0.1-only used to leave LAN visitors' HMR socket unable to connect,
     // looping reconnects/refreshes — host must actually be open for the HMR client too.)
     host: true,
     port: 8774,
     strictPort: true,
-    allowedHosts: ["studio.tjtj.cloud"],
+    allowedHosts: ["studio.tjnode.cloud", "studio.tjtj.cloud"],
     proxy: {
       ...Object.fromEntries(comfyPaths.map((p) => [p, longProxy()])),
       // ComfyUI-TJ_NODE's Reference Asset Library REST (the H3 Asset tab). Its guard only accepts a request whose

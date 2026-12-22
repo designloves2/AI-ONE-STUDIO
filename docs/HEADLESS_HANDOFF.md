@@ -52,7 +52,7 @@ node <pkg>/index.mjs --config comfy.json --job job.json [--dry-run] [--out ./res
 
 ```json
 {
-  "baseUrl": "https://comfy.tjtj.cloud",
+  "baseUrl": "https://comfy.tjnode.cloud",
   "headers": {
     "CF-Access-Client-Id": "<service-token-id>.access",
     "CF-Access-Client-Secret": "<service-token-secret>"
@@ -180,7 +180,7 @@ reachable without Access (e.g. `http://127.0.0.1:8188` on the same box).
   "promptId": "1c3bc239-...",
   "outputs": [
     { "type": "image", "filename": "K2_00125_.png", "subfolder": "one_krea2",
-      "url": "https://comfy.tjtj.cloud/view?filename=K2_00125_.png&subfolder=one_krea2&type=output" }
+      "url": "https://comfy.tjnode.cloud/view?filename=K2_00125_.png&subfolder=one_krea2&type=output" }
   ],
   "localFiles": ["/tmp/out/K2_00125_.png"],
   "seed": 12345, "steps": 8,

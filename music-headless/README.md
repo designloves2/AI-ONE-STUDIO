@@ -20,7 +20,7 @@ Same file the other AI-ONE-STUDIO headless packages use:
 
 ```json
 {
-  "baseUrl": "https://comfy.tjtj.cloud",
+  "baseUrl": "https://comfy.tjnode.cloud",
   "headers": {
     "CF-Access-Client-Id": "<token-id>.access",
     "CF-Access-Client-Secret": "<token-secret>"
@@ -95,7 +95,7 @@ downloaded via `--out`. Result has `tagged:true` (or `tagError` if tagging faile
   "promptId": "…",
   "outputs": [
     { "type": "audio", "filename": "ACE_00042_.flac", "subfolder": "one_music",
-      "url": "https://comfy.tjtj.cloud/view?filename=ACE_00042_.flac&subfolder=one_music&type=output" }
+      "url": "https://comfy.tjnode.cloud/view?filename=ACE_00042_.flac&subfolder=one_music&type=output" }
   ],
   "localFiles": ["/tmp/out/ACE_00042_.flac"],
   "seed": 12345,

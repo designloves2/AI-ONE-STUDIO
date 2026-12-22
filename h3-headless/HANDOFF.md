@@ -36,7 +36,7 @@ node ~/.hermes/skills/h3-generate/index.mjs \
 
 ```json
 {
-  "baseUrl": "https://studio.tjtj.cloud",
+  "baseUrl": "https://studio.tjnode.cloud",
   "headers": {
     "CF-Access-Client-Id": "<service-token-id>.access",
     "CF-Access-Client-Secret": "<service-token-secret>"
@@ -122,7 +122,7 @@ then the skill just calls it by name.
   "ok": true,
   "promptId": "bf45cede-...",
   "outputs": [
-    { "type": "video", "filename": "MMH3_clip001_00001_.mp4", "subfolder": "one_minimax_h3", "url": "https://studio.tjtj.cloud/view?..." }
+    { "type": "video", "filename": "MMH3_clip001_00001_.mp4", "subfolder": "one_minimax_h3", "url": "https://studio.tjnode.cloud/view?..." }
   ],
   "localFiles": ["/tmp/h3-out-<id>/MMH3_clip001_00001_.mp4"],
   "preset": { "source": "user", "name": "pdd-8step" },

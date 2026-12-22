@@ -71,6 +71,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-22 · 버전 변경 없음 · 커밋만** — README, 헤드리스 안내 문서 3개, `hermes-job-json` 스킬의 예시 주소도 tjnode.cloud로 변경(문서만). 맥 영향: 확인(헤드리스 설정의 `baseUrl`이 옛 주소면 새 주소로).
 - **2026-12-22 · v0.63.0 · 릴리즈 커밋 · v0.63.0** — H3 Face Refine 붙이기 교체(백엔드 PC에 ComfyUI-H3-FaceRefine-Plus 필요), Qwen 2.1 ANGLE, 스위치 줄 정리. 맥 영향: 없음(웹 코드만).
 - **2026-12-22 · 버전 변경 없음 · 커밋만** — `h3-headless` Face Refine 붙이기 교체. 맥 영향: 없음(맥 앱). 맥에서 헤드리스 CLI를 쓰면 새 폴더로 바꾸고, ComfyUI PC에 ComfyUI-H3-FaceRefine-Plus 필요.
+- **2026-12-22 · 버전 변경 없음 · 커밋만** — RunningHub 모드에서 로컬로 넘어간 Face Refine의 클립 복사(서버 코드 `server-lib/cloud/local.mjs`). 맥 영향: 없음.
 - **2026-12-20 · v0.59.0 · 릴리즈 커밋 · v0.59.0** — 번역 설정 Thinking 선택. 맥 영향: 없음(웹 코드만)
 - **2026-12-20 · v0.58.2 · 릴리즈 커밋 · v0.58.2** — RunningHub에서 AnyFlow2 차단. 맥 영향: 없음(웹 코드만)
 - **2026-12-20 · v0.58.1 · 릴리즈 커밋 · v0.58.1** — Windows 설치 배치에 AnyFlow2 팩 추가. 맥 영향: 없음

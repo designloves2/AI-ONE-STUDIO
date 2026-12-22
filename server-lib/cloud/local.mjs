@@ -65,7 +65,7 @@ export async function expandAssets(graph, inputDir) {
 }
 
 // inputs that name a file in ComfyUI's input folder
-const FILE_INPUTS = { LoadImage: 'image', LoadImageMask: 'image', LoadAudio: 'audio', LoadVideo: 'file', VHS_LoadVideo: 'video' };
+const FILE_INPUTS = { LoadImage: 'image', LoadImageMask: 'image', LoadAudio: 'audio', LoadVideo: 'file', VHS_LoadVideo: 'video', VHS_LoadVideoFFmpeg: 'video', H3FaceSelect: 'video' };
 
 async function prepare(source, readInput) {
   const graph = structuredClone(source);

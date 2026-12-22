@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## Unreleased
+
+### Fixed
+- `h3-headless` Face Refine matches the web app: ComfyUI-H3-FaceRefine-Plus paste-back, no broken last frames, denoise 0.30 (PORT_LEDGER 197).
+
 ## [0.63.0] — 2026-12-22
 
 Run `install_comfyui_dependencies.bat` again (new pack: ComfyUI-H3-FaceRefine-Plus), then restart ComfyUI.

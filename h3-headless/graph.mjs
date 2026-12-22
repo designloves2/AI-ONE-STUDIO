@@ -583,12 +583,12 @@ function findPresetById(id, userPresets) {
 
 // ── H3 Face Refine (generationMode "facerefine") ────────────────────────────────────────────
 // Post-process an existing clip: detect/track a face, crop it to fill a canvas, re-render just
-// that crop through H3 as img2img (H3InjectVideoLatent), then stitch the refined crop back over
-// the original frames. Ported node-for-node from graphBuilder.ts buildFaceRefineGraph. Headless
+// that crop through H3 as img2img (H3InjectVideoLatent), then put the refined crop back with
+// ComfyUI-H3-FaceRefine-Plus (stitch, flow lock, tone match). Ported node-for-node from graphBuilder.ts buildFaceRefineGraph. Headless
 // drops only the live sampling preview (ModelPreviewOverrideKJ) — UI-only, out of scope.
 const FR = {
   load: "FR:load", select: "FR:select", track: "FR:track", inject: "FR:inject",
-  denoise: "FR:denoise", stitch: "FR:stitch", video: "FR:video", save: "FR:save",
+  denoise: "FR:denoise", stitch: "FR:stitch", flow: "FR:flow", toneSrc: "FR:toneSrc", tone: "FR:tone", video: "FR:video", save: "FR:save",
   lora: (i) => `FR:lora${i}`,
 };
 
@@ -600,6 +600,8 @@ export function buildFaceRefineGraph(state, avail, opts) {
   if (!sourceFile) throw new Error("Face Refine: pick a source clip (already uploaded to ComfyUI's input/).");
   if (!state.faceDetector || state.faceDetector === "none")
     throw new Error("Face Refine: set a face detector (job.faceDetector / config faceDetector).");
+  for (const n of ["H3FaceStitchPlus", "H3FaceFlowLock", "H3FaceToneMatch"])
+    if (avail?.[n] === false) throw new Error("Face Refine needs ComfyUI-H3-FaceRefine-Plus. Run install_requirements, then restart ComfyUI.");
   const isManual = state.frSelect === "manual";
   const confirmedPick = confirmedPickOverride ?? state.frConfirmedPick;
   if (isManual && !String(confirmedPick || "").trim())
@@ -657,7 +659,8 @@ export function buildFaceRefineGraph(state, avail, opts) {
     throw new Error("Face Refine: set frUnet (or turn off frUseCustomModel).");
   if (useCustomModel && (!clipFile || clipFile === "none"))
     throw new Error("Face Refine: set frClip (or turn off frUseCustomModel).");
-  const refState = { ...state, generationMode: "reference", unetReference: unetFile };
+  // CodecOPSD belongs to Reference video only: its LoRA must not come along with the borrowed mode
+  const refState = { ...state, generationMode: "reference", unetReference: unetFile, codecOpsd: { ...state.codecOpsd, on: false } };
   if (state.frTurboOn) {
     const preset = findPresetById(state.frTurboPreset, userPresets)
       || (userPresets || []).find((p) => p.turbo && p.turbo !== "none")
@@ -694,7 +697,12 @@ export function buildFaceRefineGraph(state, avail, opts) {
   buildConditioning(g, refState, String(promptText || "").trim(), canvasW, canvasH, frameCount,
     { refImages: refImages ?? state.refImages }, avail);
 
-  g[FR.inject] = { class_type: "H3InjectVideoLatent", inputs: { av_latent: [N.cond, 1], images: cropsLink, vae: [N.vaeV, 0] } };
+  // H3 renders 17k+5 frames. A clip off that grid was filled up with reference content, which bled into its last frames:
+  // repeat the last crop instead (16 = the most that can be missing; the inject node cuts off what is too much).
+  g["FR:tail_frame"] = { class_type: "ImageFromBatch", inputs: { image: cropsLink, batch_index: -1, length: 1 } };
+  g["FR:tail"] = { class_type: "RepeatImageBatch", inputs: { image: ["FR:tail_frame", 0], amount: 16 } };
+  g["FR:padded"] = { class_type: "ImageBatch", inputs: { image1: cropsLink, image2: ["FR:tail", 0] } };
+  g[FR.inject] = { class_type: "H3InjectVideoLatent", inputs: { av_latent: [N.cond, 1], images: ["FR:padded", 0], vae: [N.vaeV, 0] } };
 
   g[N.audioLock] = { class_type: "TJ_H3_AudioLock", inputs: {
     av_latent: [FR.inject, 0], audio: audioLink, audio_vae: [N.vaeA, 0],
@@ -704,10 +712,8 @@ export function buildFaceRefineGraph(state, avail, opts) {
 
   g[FR.denoise] = { class_type: "H3PerFrameDenoise", inputs: {
     model: modelLink, av_latent: [N.audioLock, 0], transform: transformLink,
-    denoise_multiplier_small_face: state.frDenoiseMulSmall ?? 1.0,
-    denoise_multiplier_large_face: state.frDenoiseMulLarge ?? 0.35,
-    scale_mode: "absolute_px",
-    face_px_small: state.frFacePxSmall ?? 30.0, face_px_large: state.frFacePxLarge ?? 120.0,
+    denoise_multiplier_small_face: 1.0, denoise_multiplier_large_face: 1.0,   // the same strength for every face size
+    scale_mode: "absolute_px", face_px_small: 30.0, face_px_large: 120.0,
     gamma: 1.0, smooth_frames: 9,
   } };
   const denoisedModel = [FR.denoise, 2];
@@ -725,7 +731,7 @@ export function buildFaceRefineGraph(state, avail, opts) {
   } else {
     g[N.sampSel] = { class_type: "KSamplerSelect", inputs: { sampler_name: state.frSampler || "euler" } };
   }
-  g[N.sched] = { class_type: "BasicScheduler", inputs: { model: denoisedModel, scheduler: state.frScheduler || "simple", steps, denoise: state.frDenoise ?? 0.40 } };
+  g[N.sched] = { class_type: "BasicScheduler", inputs: { model: denoisedModel, scheduler: state.frScheduler || "simple", steps, denoise: state.frDenoise ?? 0.30 } };
   let condLink = [N.cond, 0];
   if (has(avail, "TJ_FreeTextEncoderVRAM")) {
     g[N.freeClipVram] = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: [N.clip, 0], trigger: condLink } };
@@ -737,19 +743,30 @@ export function buildFaceRefineGraph(state, avail, opts) {
   } };
   g[N.decode] = { class_type: "VAEDecode", inputs: { samples: [N.sampler, 0], vae: [N.vaeV, 0] } };
 
-  g[FR.stitch] = { class_type: "H3FaceStitch", inputs: {
+  // StitchPlus keeps the shot's own colour and light, FlowLock removes the wobble the pass adds, ToneMatch evens out the rest.
+  g[FR.stitch] = { class_type: "H3FaceStitchPlus", inputs: {
     base_images: imagesLink, refined_crops: [N.decode, 0], transform: transformLink,
-    paste_region: state.frPasteRegion || "face_only",
-    mask_dilation: 16, feather: state.frFeather ?? 6,
-    colour_match: state.frColourMatch ?? 1.0, blend: state.frBlend ?? 1.0,
+    paste_region: state.frPasteRegion || "face_only", mask_dilation: 24, feather: 24,
+    tone_mode: "freq_sep", lowpass_face_frac: 0.15, detail_gain: 1.4, blend: state.frBlend ?? 1.0,
     undetected_frames: state.frUndetected || "fade_out",
   } };
+  g[FR.flow] = { class_type: "H3FaceFlowLock", inputs: {
+    refined_images: [FR.stitch, 0], base_images: imagesLink, sigma_frac: 1 / 150, threshold: 4, base_offset: 0,
+  } };
+  // ToneMatch compares with the source read as BT.709, which only the ffmpeg loader does (the whole clip, as above)
+  g[FR.toneSrc] = { class_type: "VHS_LoadVideoFFmpeg", inputs: {
+    video: sourceFile, force_rate: 0, custom_width: 0, custom_height: 0, frame_load_cap: 0, start_time: 0, format: "AnimateDiff",
+  } };
+  g[FR.tone] = { class_type: "H3FaceToneMatch", inputs: {
+    processed_images: [FR.flow, 0], source_images: [FR.toneSrc, 0],
+    sigma_luma_frac: 0.01, sigma_chroma_frac: 1 / 300, source_offset: 0, lip_fix: true, face_detector: String(state.faceDetector).split(/[\\/]/).pop(),
+  } };
 
-  saveVideoNode(g, { video: FR.video, save: FR.save }, [FR.stitch, 0], [N.audioLock, 1], FPS, `${folder}/${stem}_FACEREFINE`, avail);
+  saveVideoNode(g, { video: FR.video, save: FR.save }, [FR.tone, 0], [N.audioLock, 1], FPS, `${folder}/${stem}_FACEREFINE`, avail);
 
   return {
     graph: g,
-    meta: { faceRefine: true, source: sourceFile, select: state.frSelect, denoise: state.frDenoise ?? 0.40, steps, turboMode, seed: useSeed, videoNode: FR.save, lastFrameNode: null },
+    meta: { faceRefine: true, source: sourceFile, select: state.frSelect, denoise: state.frDenoise ?? 0.30, steps, turboMode, seed: useSeed, videoNode: FR.save, lastFrameNode: null },
   };
 }
 

@@ -215,7 +215,8 @@ covering the first 3 beats and let the 4th carry the rest, rather than forcing 7
 See `node index.mjs --help` for the full `job.json` field list per mode. Briefly:
 
 - **`facerefine`** — `job.sourceFile` (a rendered/uploaded clip), `job.prompt`, `job.faceDetector`,
-  optional `job.refImages`. Re-renders a small/distant face crop through H3 and stitches it back.
+  optional `job.refImages`. Re-renders a small/distant face crop through H3 and puts it back.
+  Needs both ComfyUI-H3-FaceRefine and ComfyUI-H3-FaceRefine-Plus on the ComfyUI server.
 - **`imagegen_t2i` / `imagegen_ref2i`** — a still image via the same H3 pipeline at 8 frames,
   read back as one frame. `final:true` (default) adds the studio's second latent-upscale pass.
   `imgLatentMode` (`"basic"` default | `"fizgig"`): `"fizgig"` uses ComfyUI-Fizgig-H3-Still's one-frame

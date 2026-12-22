@@ -135,11 +135,16 @@ MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. 
 ### 업스케일 · 이미지 생성 · 네이티브 LLM 옵션 / Upscale, image generation, native LLM options
 - **ReCaVSR · RelayVSR**: H3 왼쪽 Upscale 섹션과 Postprocess ▸ C. Upscale 에서 고를 수 있는 두 영상 초해상 방식입니다. 모델 파일은 설정(⚙) ▸ UpScale Model 탭에서 고릅니다(ReCaVSR 는 `ComfyUI-ReCaVSR` 팩, RelayVSR 는 ComfyUI 코어 노드). ReCaVSR 옵션: Scale · Color fix · Decoder · Kernels · Encoder · Seed · KV offload. RelayVSR 옵션: **Seed 하나**(기본 42 고정, 같은 클립이면 같은 결과; 바꾸면 다른 변주). 배율은 모델이 정합니다(x2 파일은 2배, x4 파일은 4배; 16GB 카드는 x2 쌍 권장).
   *ReCaVSR and RelayVSR are two video super-resolution methods in the H3 Upscale section and in Postprocess > C. Upscale. Pick the model files in Settings > UpScale Model. RelayVSR has one option, **Seed** (fixed at 42 by default, so the same clip gives the same result); its scale is the model's own.*
+- **TaoMate-RefVSR**: H3 왼쪽 Upscale 섹션과 Postprocess ▸ C. Upscale의 방식. 영상을 H3로 다시 그려 디테일을 올립니다(2배, 클립의 레퍼런스 이미지 최대 3장 사용). 10초 영상을 2.0MP로 올리는 데 16GB 카드에서 7~14분, 원본은 약 0.5MP까지 권장. 한계를 넘으면 시작 전에 멈춥니다(**Max load**). 색과 대비가 진해지고 흰 배경이 누렇게 되거나 작은 로고·화장이 바뀔 수 있습니다. 로컬 전용. 모델 3개는 설정 ▸ UpScale Model에서 고릅니다: `TaoMate-RefVSR-1550-raw-PCA-r16.safetensors`(`models/loras/`) · `TaoMate-RefVSR-upsampler.safetensors`(`models/latent_upscale_models/`) ([다운로드](https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR)), H3 모델은 `minimax_h3_ref2va_pruned_int8_convrot`.
+  *Redraws the clip with H3 to add detail (2×, up to 3 of the clip's reference images). 7–14 min for 10 s to 2.0 MP on a 16GB card; use a source of about 0.5 MP. A run above **Max load** is refused before it starts. Colors get deeper, a white background can turn yellowish, and small logos or makeup can change. Local only.*
+- **CodecOPSD**: Reference 모드의 켜기/끄기 아이콘(SEED 위). 레퍼런스의 중복 데이터를 줄여 생성이 10~15% 빨라집니다(레퍼런스 3장 기준). 손동작과 작은 디테일이 달라질 수 있습니다. AnyFlow2에서는 Tiled 업스케일러일 때만 켤 수 있습니다. **비상업 라이선스라 자동으로 설치되지 않습니다** → [설치 방법](#codecopsd-install). 로컬 전용.
+  *On/off icon of Reference mode (above SEED). Skips repeated reference data: 10–15% faster with 3 reference images. Hand motion and small details can change. Non-commercial license, so it is not installed automatically → [how to install](#codecopsd-install). Local only.*
+- **아이콘 한 줄 / One icon row**: Grain · Camera · Turbo · CodecOPSD 켜기/끄기가 SEED 위 한 줄에 있습니다. 그 화면에서 쓸 수 없는 것은 흐리게 보이고, 옵션은 켰을 때만 아래에 열립니다. / *The four switches sit in one row above SEED; what a screen cannot use is greyed out, and options open below only while a switch is on.*
 - **Image Generator (Text to Image / Reference to Image)** 는 공식 MiniMax H3 Image 노드를 씁니다(Character Sheet 는 그대로). 해상도는 Aspect + MP 한 칸, **Sampling 패널**(Sampler · Scheduler · Steps 6 · CFG 1 · Use Shift + Shift 값; 켜면 `MiniMaxH3SigmaShift`), T2I 전용 **H3 prompt weight**(기본 켜짐: 검은 1024x1024를 참조 0번으로), R2I 전용 **Warn if no reference image**(기본 켜짐), 결과 이미지 휠 확대·드래그 이동·더블클릭 맞춤 + ⛶ 전체화면, T2I 최종 결과의 **➡ Send to R2I**, 이미지 전용 MODEL/CLIP/VAE 는 설정 ▸ H3 Model(비우면 영상 모델 사용). 프롬프트 줄은 **Auto Enhance → Refine → Prompt Edit → Templates** 순서이고, 시스템 프롬프트는 모드에 따라 `MiniMax H3 Image (T2I)` / `(R2I)` 모델 포맷이 자동으로 선택됩니다.
 - **ComfyUI native Generate Text 옵션**: 모든 LLM 설정에 "ComfyUI native — Generate Text details" 블록(max_length · Sampling · temperature · top_k · top_p · min_p · penalties · seed · thinking · mtp)이 있고 H3 · LTX · MusicMaker · 번역의 네이티브 호출이 같은 값을 씁니다. 서버에 `TextGenerateV2` 가 있으면 그것을, 없으면 `TextGenerate` 를 씁니다.
 - 로컬 LLM(llama) **n_ctx 기본값은 16000** 입니다(이미 저장한 값은 그대로).
-- **Split Sigma**: 전체 스텝은 **Turbo step**(4 / 6 / 8 스텝 로라 지원)이고 **LOW + HIGH = Turbo step** 입니다. LOW 스텝은 작게, 잠시 뒤 잠재 업스케일, 이어서 HIGH 스텝을 Final MP로 돌립니다(H3 Latent Upscaler · Tiled 모두, HIGH 기본 1; Tiled는 느려서 HIGH 1 권장). **Postprocess ▸ Latent Upscale (Use H3)** 는 `Turbo step` / `HIGH Sigma step` 을 따로 받고, 클립 메타에 H3 프롬프트가 있으면 LLM 없이 기록된 방식(REF2VA는 저장된 레퍼런스 이미지가 input에 모두 있을 때) 그대로 돌립니다. 메타가 없으면 첫·끝 프레임 2장만 읽어 FL2VA 프롬프트를 씁니다. H3 영상 Sampler / Scheduler 목록은 ComfyUI 전체 목록입니다.
-  *Split Sigma: the whole schedule is the Turbo step and LOW + HIGH = Turbo step. Postprocess Latent Upscale (Use H3) has its own Turbo step / HIGH boxes and uses the clip's saved H3 prompt first; only without it are the first and last frame read by the LLM.*
+- **Split Sigma**: 전체 스텝은 **Turbo step**(4 / 6 / 8 스텝 로라 지원)이고 **LOW + HIGH = Turbo step** 입니다. LOW 스텝은 작게, 잠시 뒤 잠재 업스케일, 이어서 HIGH 스텝을 Final MP로 돌립니다(H3 Latent Upscaler · Tiled 모두, HIGH 기본 1; Tiled는 느려서 HIGH 1 권장). **Postprocess ▸ Latent Upscale (Use H3)** 는 `Turbo step` / `HIGH Sigma step` 을 따로 받고, 클립 메타에 H3 프롬프트가 있으면 LLM 없이 기록된 방식(REF2VA는 저장된 레퍼런스 이미지가 input에 모두 있을 때) 그대로 돌립니다. 메타가 없으면 첫·끝 프레임 2장만 읽어 FL2VA 프롬프트를 씁니다. H3 영상 Sampler / Scheduler 목록은 ComfyUI 전체 목록입니다. 시드와 Start MP가 같으면 다음 실행에서 LOW 스텝을 다시 계산하지 않습니다.
+  *Split Sigma: the whole schedule is the Turbo step and LOW + HIGH = Turbo step. Postprocess Latent Upscale (Use H3) has its own Turbo step / HIGH boxes and uses the clip's saved H3 prompt first; only without it are the first and last frame read by the LLM. The LOW steps are not recomputed when the seed and Start MP stay the same.*
 
 Every prompt-LLM picker (MiniMax H3 Brief / Vision / LTX Upscale, the image tools' Prompt Enhance and
 Image → Prompt Write, MusicMaker) offers **Connect Custom** (any OpenAI-compatible server). API keys are held only in
@@ -351,6 +356,56 @@ run.</sub>
 
 끝나면 ComfyUI를 재시작하라고 안내합니다.
 <br><sub>Prints a "restart ComfyUI" reminder when done.</sub>
+
+<a id="codecopsd-install"></a>
+### CodecOPSD 직접 설치 / Installing CodecOPSD yourself
+
+> ⚠ **CodecOPSD는 비상업 라이선스라 `install_comfyui_dependencies.bat`로 자동 설치되지 않습니다.** 연구 목적 사용은 무료이고, 상업적 이용(제품·서비스·수익 목적)은 저작자의 별도 허락이 필요합니다. **유튜브 수익이나 판매용 영상처럼 돈과 관련된 용도라면 저작자에게 먼저 문의하세요.** 설치하기 전에 [라이선스 원문](https://github.com/Kiteretsu77/CodecOPSD/blob/main/LICENSE)을 확인하세요. LoRA 파일은 [MiniMax Community License](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/main/LICENSE)를 따릅니다.
+> ⚠ **CodecOPSD has a non-commercial license, so `install_comfyui_dependencies.bat` does not install it.** Research use is free; commercial use needs a separate license from its authors. **For anything that involves money, such as monetized YouTube videos or videos made for sale, ask the authors first.** Read the [license](https://github.com/Kiteretsu77/CodecOPSD/blob/main/LICENSE) first. The LoRA file follows the [MiniMax Community License](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/main/LICENSE).
+
+필요한 것: Windows 또는 Linux(macOS 불가), NVIDIA RTX 30 시리즈 이상. / Needs Windows or Linux (no macOS) and an NVIDIA RTX 30 series card or newer.
+
+**1. 노드 받기 / Get the node**
+
+[CodecOPSD 저장소](https://github.com/Kiteretsu77/CodecOPSD)에서 **Code → Download ZIP**으로 받아 압축을 풀고, 그 안의 **`comfyui` 폴더만** `custom_nodes`에 복사한 뒤 이름을 `ComfyUI-CodecOPSD`로 바꿉니다. 저장소 전체를 `custom_nodes`에 넣으면 안 됩니다.
+<sub>Download the repository as a ZIP, unzip it, copy **only its `comfyui` folder** into `custom_nodes` and rename it to `ComfyUI-CodecOPSD`. Do not put the whole repository there.</sub>
+
+**2. LoRA 받기 / Get the LoRA**
+
+[`codecopsd_minimax_h3_ref2va.safetensors`](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/main/codecopsd_minimax_h3_ref2va.safetensors)(2.6GB)를 받아 `models/loras`에 넣습니다. `models/loras/MinimaxH3`처럼 하위 폴더에 넣어도 됩니다.
+<sub>Put the 2.6 GB file into `models/loras`; a subfolder is fine.</sub>
+
+두 가지를 넣은 뒤의 폴더 모양 / The folders afterwards:
+
+```text
+ComfyUI/
+├─ custom_nodes/
+│  └─ ComfyUI-CodecOPSD/          ← 저장소의 comfyui 폴더 / the repository's comfyui folder
+│     ├─ __init__.py              ← 이 파일이 바로 보여야 정상 / must be directly here
+│     ├─ nodes.py
+│     ├─ requirements.txt
+│     └─ codecopsd_lib/
+└─ models/
+   └─ loras/
+      └─ codecopsd_minimax_h3_ref2va.safetensors
+```
+
+**3. 필요한 파이썬 패키지 설치 / Install its Python packages**
+
+ComfyUI를 끄고, `custom_nodes/ComfyUI-CodecOPSD` 폴더에서 명령 창을 열어 실행합니다.
+<sub>Close ComfyUI, open a terminal in `custom_nodes/ComfyUI-CodecOPSD` and run:</sub>
+
+```bat
+..\..\..\python_embeded\python.exe -m pip install -r requirements.txt
+```
+
+포터블이 아니면 ComfyUI가 쓰는 파이썬으로 `python -m pip install -r requirements.txt`를 실행합니다.
+<sub>Not portable: run `python -m pip install -r requirements.txt` with the Python ComfyUI uses.</sub>
+
+**4. 켜기 / Turn it on**
+
+ComfyUI를 다시 시작하고 브라우저를 새로고침합니다. MiniMax H3의 **Reference to Video**에서 SEED 위 **CodecOPSD** 아이콘이 켜져 있으면, 그 아래 칸에서 LoRA를 한 번 고릅니다. 고른 LoRA는 기억되고, 고르기 전에는 적용되지 않습니다. 아이콘이 흐리면 마우스를 올려 이유를 확인하세요(설치 안 됨, 또는 AnyFlow2인데 Tiled 업스케일러가 아님).
+<sub>Restart ComfyUI and refresh the page. In **Reference to Video** the **CodecOPSD** icon above SEED is on; pick the LoRA once under it (it is remembered, and nothing is applied until then). If the icon is greyed out, hover over it for the reason (not installed, or AnyFlow2 without the Tiled upscaler).</sub>
 
 ### `ai-one-studio-run.bat` — 매번 웹 앱을 켤 때 (선택)
 
@@ -603,3 +658,10 @@ The Ideogram 4.6 screen runs the Ideogram 4.6 dev model on your ComfyUI. The mod
 Krea2의 EDIT 탭(지시문으로 바뀌는 영역만 다시 그림, 로컬 전용)은 [BenDLH/comfyui-krea2-efficient-edit](https://github.com/BenDLH/comfyui-krea2-efficient-edit) 노드(Apache-2.0)를 씁니다. 감사합니다, **BenDLH**. 바탕이 되는 [comfyui-krea2edit](https://github.com/lbouaraba/comfyui-krea2edit)와 Identity Edit LoRA를 만든 **Conrad Locke** 님께도 감사드립니다.
 
 The Krea2 EDIT tab (an instruction edit that redraws only the changed region, local only) runs on BenDLH's region edit node (Apache-2.0). Thanks to **BenDLH**, and to **Conrad Locke** for comfyui-krea2edit and the Identity Edit LoRA it builds on.
+
+## TaoMate-RefVSR · CodecOPSD
+
+감사합니다 / Thanks to:
+
+- [1Kynx/ComfyUI-TaoMate-RefVSR](https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR) · [TaoLiveAIGC/TaoMate-RefVSR](https://github.com/TaoLiveAIGC/TaoMate-RefVSR) — 레퍼런스 기반 H3 영상 업스케일 / reference-guided H3 video upscale
+- [Kiteretsu77/CodecOPSD](https://github.com/Kiteretsu77/CodecOPSD) — H3 레퍼런스 토큰 절약과 LoRA([HikariDawn/CodecOPSD-H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA)). **비상업 라이선스(연구 목적 무료, 상업적 이용은 저작자 허락 필요)라 이 저장소에 포함하지 않고 자동으로 설치하지도 않습니다. 유튜브 수익이나 판매용 영상처럼 돈과 관련된 용도라면 저작자에게 먼저 문의하세요** → [설치 방법](#codecopsd-install) / H3 reference token pruning and its LoRA. Non-commercial license (free for research, commercial use needs a license from the authors), so it is neither bundled nor installed automatically. For anything that involves money, such as monetized YouTube videos or videos made for sale, ask the authors first

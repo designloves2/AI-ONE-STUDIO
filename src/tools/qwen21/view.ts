@@ -17,6 +17,7 @@ import {
 } from "./core";
 import { mountPromptButtons } from "../../shared/promptHeader";
 import { createGrainControl, applyGrain } from "../../shared/filmGrain";
+import { switchStrip } from "../../shared/switchStrip";
 import { createCameraControl } from "../../shared/cameraControl";
 import { getComfyBase } from "../../shared/comfyBase";
 import { createTurboToggle, applyTurboTemp, chainRestore } from "../../shared/turboLora";
@@ -413,9 +414,7 @@ export function renderQwen21(root: HTMLElement) {
   const turboCtx: any = { persist };
   turboCtx.rerender = () => renderLeftPanel();
   const turboToggle = createTurboToggle(state as any, turboCtx);
-  seedGenWrap.appendChild(createGrainControl(state, { persist }).el);   // Film Grain, Camera Prompt, Turbo Mode, SEED
-  seedGenWrap.appendChild(cameraCtl.el);
-  seedGenWrap.appendChild(turboToggle.el);
+  seedGenWrap.appendChild(switchStrip(createGrainControl(state, { persist }), cameraCtl, turboToggle));
   seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
   leftBottomBar.appendChild(seedGenWrap);
 

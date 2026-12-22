@@ -1,5 +1,5 @@
-// turboLora.ts — one Turbo LoRA per image node: picked in ⚙ Settings (Model tab), switched on / off with a capsule
-// toggle above SEED in the left menu. While it is on, the LoRA is put in front of the node's own LoRA list for the
+// turboLora.ts — one Turbo LoRA per image node: picked in ⚙ Settings (Model tab), switched on / off with an icon
+// button above SEED in the left menu. While it is on, the LoRA is put in front of the node's own LoRA list for the
 // time the graph is built (the list itself is restored right after, so nothing is saved into the LoRA slots).
 // Port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/turbo_lora.js.
 //
@@ -9,8 +9,8 @@
 // shares the toggle (and turboStrength).
 import { fetchLoraNames, refreshOnApproach } from "./loraList";
 import { getComfyBase } from "./comfyBase";
+import { iconSwitch } from "./switchStrip";
 
-const BRAND = "#7612DA";
 const T = { bg2: "#181818", border: "#2a2a2a", text: "#dedede", muted: "#8a8a8a", warn: "#ffb347" };
 
 type TurboState = { turboLora?: string; turboStrength?: number; turboMode?: boolean; loras?: any[]; turboSteps?: number; stepsBeforeTurbo?: Record<string, number | null> | null; steps?: number; editSteps?: number; cfg?: number; editCfg?: number };
@@ -70,38 +70,11 @@ function h(tag: string, props: Record<string, any> = {}, kids: (Node | null)[] =
   return e as HTMLElement;
 }
 
-// ── capsule toggle (left menu, above SEED) ───────────────────────────────────
+// ── icon switch (left menu, above SEED) ───────────────────────────────────
 // onChange(on) runs after the state changed; refresh() re-reads the state (Settings call it when the LoRA changes).
 // ownSteps: the tool sets its step count itself (Anima)
 export function createTurboToggle(state: TurboState, ctx: TurboCtx, { onChange, ownSteps = false }: { onChange?: (on: boolean) => void; ownSteps?: boolean } = {}) {
-  const wrap = h("div", { style: { display: "flex", alignItems: "center", gap: "8px", padding: "2px 2px" } });
-  const lab = h("div", { text: "Turbo Mode", style: { fontSize: "11px", color: T.text, fontWeight: "600", flex: "1" } });
-  const stat = h("div", { style: { fontSize: "10px", color: T.muted } });
-  const cap = h("button", { type: "button", style: {
-    position: "relative", width: "46px", height: "22px", borderRadius: "11px", border: "none", padding: "0",
-    flexShrink: "0", transition: "background .15s", fontFamily: "inherit",
-  } }) as HTMLButtonElement;
-  const knob = h("div", { style: { position: "absolute", top: "3px", width: "16px", height: "16px", borderRadius: "50%", background: "#fff", transition: "left .15s" } });
-  cap.appendChild(knob);
-  wrap.append(lab, stat, cap);
-
-  function refresh() {
-    const usable = hasTurbo(state);
-    if (!usable && state.turboMode) state.turboMode = false;   // the LoRA was removed in Settings
-    const on = !!state.turboMode && usable;
-    if (!ownSteps) { if (on) stepsOn(state); else stepsOff(state); }
-    cap.disabled = !usable;
-    cap.style.background = on ? BRAND : "#3a3a3a";
-    cap.style.opacity = usable ? "1" : "0.45";
-    cap.style.cursor = usable ? "pointer" : "not-allowed";
-    knob.style.left = on ? "27px" : "3px";
-    stat.textContent = usable ? (on ? "ON" : "OFF") : "no Turbo LoRA";
-    stat.style.color = on ? BRAND : T.muted;
-    wrap.title = usable
-      ? `Turbo LoRA: ${state.turboLora}`
-      : "Pick a Turbo LoRA in ⚙ Settings (Model tab) to enable this switch.";
-  }
-  cap.addEventListener("click", () => {
+  const btn = iconSwitch("turbo", "Turbo", () => {
     if (!hasTurbo(state)) return;
     state.turboMode = !state.turboMode;
     refresh();
@@ -109,9 +82,19 @@ export function createTurboToggle(state: TurboState, ctx: TurboCtx, { onChange, 
     ctx.persist?.();
     try { onChange?.(!!state.turboMode); } catch {}
   });
+
+  function refresh() {
+    const usable = hasTurbo(state);
+    if (!usable && state.turboMode) state.turboMode = false;   // the LoRA was removed in Settings
+    const on = !!state.turboMode && usable;
+    if (!ownSteps) { if (on) stepsOn(state); else stepsOff(state); }
+    btn.set({ on, usable, title: usable
+      ? `Turbo Mode: ${on ? "ON" : "OFF"}. Turbo LoRA: ${state.turboLora}`
+      : "Turbo Mode: pick a Turbo LoRA in ⚙ Settings (Model tab) to enable this switch." });
+  }
   refresh();
   ctx.refreshTurbo = refresh;     // Settings call this after changing the LoRA
-  return { el: wrap, refresh };
+  return { el: btn.el, refresh };
 }
 
 // ── Settings: Turbo LoRA + strength (Model tab) ──────────────────────────────

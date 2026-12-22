@@ -385,6 +385,9 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   recavsrScale: number; recavsrColorFix: string; recavsrSeed: number; recavsrDecoder: string; recavsrKernels: string;
   recavsrKvOffload: boolean; recavsrEncoder: string;
   recavsrTransformer: string; recavsrVae: string; relayvsrUnet: string; relayvsrVae: string;
+  taoUnet: string; taoLora: string; taoUpsampler: string; taoScale: number; taoSteps: number; taoSeed: number;
+  taoShortEdge: number; taoUseRefs: boolean; taoMaxMp: number;
+  turboLast: string; codecOpsd: { on: boolean; lora: string; strength: number } | null; codecLora: string;
   relayvsrSeed: number;   // fixed by default, editable (same idea as recavsrSeed)
   // official MiniMax H3 Image nodes (T2I / R2I): own steps + optional image-only models (empty = fall back to the video models)
   imgOfficialSteps: number; imgSampler: string; imgScheduler: string; imgCfg: number; imgShiftOn: boolean; imgShift: number; imgPromptWeight: boolean; imgWarnNoRef: boolean; imgAutoEnhance: boolean; cameraOn: boolean; camera: any; cameraApplied: Record<string, any>; imgUnetT2i: string; imgUnetRef2i: string; imgClip: string; imgVae: string;
@@ -1695,7 +1698,10 @@ export const UPSCALE_MODES = [
   { key: "flashvsr", label: "FlashVSR VSR" },
   { key: "recavsr",  label: "ReCaVSR" },
   { key: "relayvsr", label: "RelayVSR" },
+  { key: "taomate",  label: "TaoMate-RefVSR" },
 ];
+// TaoMate-RefVSR runs the whole clip at once: the biggest load (MP of the padded output for a 10 s clip) a 16GB card took
+export const TAOMATE_MAX_MP = 2.7;
 // FlashVSRInitPipe's own combo choices (lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast) — read straight
 // off /object_info/FlashVSRInitPipe, not guessed.
 export const FLASHVSR_MODELS = ["FlashVSR", "FlashVSR-v1.1"];
@@ -2352,6 +2358,9 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     // Library assets / project the whole node uses (Asset tab). When set for the current mode
     // they replace the file slots; empty = the file slots work as before.
     assetRef: normalizeAssetRef(saved.assetRef),
+    turboLast: saved.turboLast || "",         // what the Turbo icon switches back on
+    codecOpsd: saved.codecOpsd || null,       // CodecOPSD layer of Reference mode (codecopsd.ts); null = on
+    codecLora: saved.codecLora || "",         // its LoRA, remembered for new nodes (server config)
     refMod: normalizeRefMod(saved.refMod),   // RefMod layer of Reference mode (ComfyUI-MiniMaxH3Mod)
     refSource: saved.refSource === "library" || normalizeAssetRef(saved.assetRef) ? "library" : "files",
     refVideos: Array.isArray(saved.refVideos) ? saved.refVideos.slice(0, 3).map((v) => ({ file: v.file || "", start: v.start ?? 0, end: v.end ?? 5, withAudio: v.withAudio !== false, mp: v.mp ?? 0, srcW: v.srcW ?? 0, srcH: v.srcH ?? 0 })) : [],
@@ -2455,6 +2464,16 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     recavsrVae:         saved.recavsrVae         || "",
     relayvsrUnet:       saved.relayvsrUnet       || "",
     relayvsrVae:        saved.relayvsrVae        || "",
+    // TaoMate-RefVSR: model files in Settings -> UpScale Model, the rest in the Upscale panel
+    taoUnet:      saved.taoUnet      || "",
+    taoLora:      saved.taoLora      || "",
+    taoUpsampler: saved.taoUpsampler || "",
+    taoScale:     saved.taoScale     ?? 2,
+    taoSteps:     saved.taoSteps     ?? 2,
+    taoSeed:      saved.taoSeed      ?? 42,
+    taoShortEdge: saved.taoShortEdge ?? 768,
+    taoUseRefs:   saved.taoUseRefs   !== false,
+    taoMaxMp:     saved.taoMaxMp     ?? TAOMATE_MAX_MP,
     relayvsrSeed:       saved.relayvsrSeed       ?? 42,   // fixed by default, editable (same idea as recavsrSeed)
     shiftVideo: saved.shiftVideo ?? 12,
     shiftAudio: saved.shiftAudio ?? 3,

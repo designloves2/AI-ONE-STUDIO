@@ -8,6 +8,7 @@ import {
 import * as api from "./api";
 import { queuePrompt } from "../krea2/comfyClient";
 import { createGrainControl, applyGrain } from "../../shared/filmGrain";
+import { switchStrip } from "../../shared/switchStrip";
 import { rhMaybe, rhDone, rhOn, mountRhSwitch } from "../../shared/rhScreen";
 import { isCloud } from "../../shared/cloudMode";
 import { viewListener } from "../../shared/viewScope";
@@ -237,7 +238,7 @@ export function renderUpscale(container: HTMLElement) {
   const runBtn = el("button", { type: "button", text: "▶ Upscale", style: { flex: "1", cursor: "pointer", fontFamily: "inherit", fontSize: "14px", fontWeight: "700", padding: "10px", borderRadius: "8px", border: "none", background: BRAND, color: "#fff" } }) as HTMLButtonElement;
   const stopBtn = el("button", { type: "button", text: "■ Stop", style: { cursor: "pointer", fontFamily: "inherit", fontSize: "12px", padding: "10px 16px", borderRadius: "8px", border: "none", background: "#7a1f1f", color: "#fff", display: "none" } }) as HTMLButtonElement;
   right.append(view, sendWrap, status);
-  left.append(createGrainControl(s, { persist }).el);   // optional film grain on the upscaled picture
+  left.append(switchStrip(createGrainControl(s, { persist })));   // optional film grain on the upscaled picture
   left.append(el("div", { style: { display: "flex", gap: "8px", flexShrink: "0" } }, [runBtn, stopBtn]));
 
   // Each method keeps its own result: switching the method tab shows that one against the source

@@ -26,6 +26,7 @@ import {
   UPSCALE_MODES,
   FLASHVSR_MODELS,
   FLASHVSR_MODES,
+  TAOMATE_MAX_MP,
   RECAVSR_COLOR_FIX,
   RECAVSR_DECODERS,
   RECAVSR_KERNELS,
@@ -133,10 +134,12 @@ import { needs, localDead } from "../../shared/installDetect";
 import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
 import { createCameraControl, type CameraControl } from "../../shared/cameraControl";
 import { createGrainControl, applyGrain } from "../../shared/filmGrain";
+import { iconSwitch, switchStrip } from "../../shared/switchStrip";
+import { codecOf, codecAvailable, codecBlocked, expandForCodec, CODEC_NODES } from "./codecopsd";
 import { mountPromptButtons } from "../../shared/promptHeader";
 import { reflib } from "../../shared/reflibApi";
 import { mountLibraryRefs, emptyAssetRef, sourceToggle } from "../../shared/reflibRefpanel";
-import { buildClipGraph, buildLtxUpscaleGraph, buildFaceRefineGraph, buildOfficialImageGraph, buildCharacterSheetVideoGraph, buildCharacterSheetGridGraph, buildPostprocessGraph, NODE_IDS, ONE_TAKE_OVERLAP_FRAMES, previewNodeKey, turboEffective, turboFallbackReason, effectiveSteps } from "./graphBuilder";
+import { buildClipGraph, buildLtxUpscaleGraph, buildFaceRefineGraph, buildOfficialImageGraph, buildCharacterSheetVideoGraph, buildCharacterSheetGridGraph, buildPostprocessGraph, NODE_IDS, ONE_TAKE_OVERLAP_FRAMES, previewNodeKey, turboEffective, turboFallbackReason, effectiveSteps, TAOMATE_NODES, taomateParamsFromState } from "./graphBuilder";
 import { hiresActive, hiresSizes, hiresMp, hiresSplitStep, hiresTotalSteps, hiresHighSteps, sizeForMp, ppH3State, ppH3Kind, PP_H3_UP_MODELS, tiledTileCount, normalizeAssetRef, h3ProtectWords } from "./core";
 import { attachBilingual, type BilingualHandle } from "../../shared/bilingualUi";
 import { ensureEnglish, fieldNeedsEnglish, fieldSetBoth } from "../../shared/bilingual";
@@ -201,7 +204,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   const mpState = (): MinimaxState => (rhGen() ? { ...state, hiresUpscaler: "h3" } : state);
   const cacheNow = () => (rhGen() && state.blockCache === "fbcache" ? "none" : state.blockCache);
   const optNow = () => (rhGen() && state.h3Optimizer === "memory_sparse" ? "memory" : state.h3Optimizer);
-  const upNow = () => (rhGen() && state.upscaleMode === "recavsr" ? "none" : state.upscaleMode);
+  const upNow = () => (rhGen() && ["recavsr", "taomate"].includes(state.upscaleMode) ? "none" : state.upscaleMode);
   const rhNote = () => el("div", { text: `${RH_NO}. 저장해 둔 설정은 그대로이며, 로컬로 바꾸면 다시 적용됩니다.`, style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } });
   function rhStrip(rs: MinimaxState, clips: number) {
     const off: string[] = [];
@@ -210,6 +213,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     if (rs.continuityMode === "onetake") { rs.continuityMode = rhContinuity(rs); if (clips > 1) off.push("One-Take"); }
     if (rs.hiresFinish && rs.hiresUpscaler === "tiled") { rs.hiresUpscaler = "h3"; off.push("Tiled 업스케일러 → H3 Latent Upscaler"); }
     if (rs.upscaleMode === "recavsr") { rs.upscaleMode = "none"; off.push("ReCaVSR"); }
+    if (rs.upscaleMode === "taomate") { rs.upscaleMode = "none"; off.push("TaoMate-RefVSR"); }
+    rs.codecOpsd = { ...codecOf(rs), on: false };   // on by default, so no notice: its icon is already greyed out
     if (rs.blockCache === "fbcache") { rs.blockCache = "none"; off.push("FirstBlockCache"); }
     if (rs.h3Optimizer === "memory_sparse") { rs.h3Optimizer = "memory"; off.push("H3 Sparse"); }
     return off;
@@ -2922,6 +2927,29 @@ export function renderMinimaxH3(container: HTMLElement) {
           + "(install_requirements) and restart ComfyUI.", style: small(C.warn) }) : null,
       ] as (HTMLElement | null)[]).filter(Boolean) as HTMLElement[];
     }
+    if (kind === "taomate") {
+      return ([
+        row([
+          col([labelHelp("Scale (×)", "Output size = input size × scale (2–4). 2× of a 0.5 MP clip is what a 16GB card can do for 10 seconds."),
+            numberField(state.taoScale ?? 2, (v) => { state.taoScale = Math.min(4, Math.max(2, Math.round(v))); persist(); }, 1)]),
+          col([labelHelp("Steps", "1 or 2 are the official settings (2 is the default); 3 and 4 are experimental."),
+            numberField(state.taoSteps ?? 2, (v) => { state.taoSteps = Math.min(4, Math.max(1, Math.round(v))); persist(); }, 1)]),
+        ]),
+        row([
+          col([label("Seed"), numberField(state.taoSeed ?? 42, (v) => { state.taoSeed = Math.max(0, Math.round(v)); persist(); }, 1)]),
+          col([labelHelp("Max load", "Safety stop. Load = the output size in MP (sides padded to 128 px) × length ÷ 10 s. Above this the run is refused before it starts, "
+            + "because a 16GB card then falls back to the CPU and does not finish. Raise it on a bigger card."),
+            numberField(state.taoMaxMp ?? TAOMATE_MAX_MP, (v) => { state.taoMaxMp = Math.max(0.5, v); persist(); }, 0.1)]),
+        ]),
+        checkboxRow("Use the clip's reference images", state.taoUseRefs !== false, (v) => { state.taoUseRefs = v; persist(); renderLeft(); },
+          { title: "Reference mode clips: the first 3 reference images guide the details. Asset Library references are not used here." }),
+        state.taoUseRefs !== false ? col([labelHelp("Reference short edge", "512–2048 px. Bigger keeps more reference detail and uses more VRAM."),
+          numberField(state.taoShortEdge ?? 768, (v) => { state.taoShortEdge = Math.min(2048, Math.max(512, Math.round(v / 32) * 32)); persist(); }, 32)]) : null,
+        picked("Model", state.taoUnet), picked("LoRA", state.taoLora), picked("Upsampler", state.taoUpsampler),
+        el("div", { text: "Slow: 7–14 minutes for a 10 s clip to 2.0 MP on a 16GB card. Colors and contrast get deeper, a white background can turn yellowish, and small logos or makeup can change.", style: small(C.muted) }),
+        TAOMATE_NODES.some(n => !av[n]) ? el("div", { html: "⚠ <code>ComfyUI-TaoMate-RefVSR</code> is not installed — install it and restart ComfyUI.", style: small(C.warn) }) : null,
+      ] as (HTMLElement | null)[]).filter(Boolean) as HTMLElement[];
+    }
     const x4 = /x4/i.test(base(state.relayvsrUnet) || "");
     return ([
       picked("UNET", state.relayvsrUnet),
@@ -5225,7 +5253,7 @@ export function renderMinimaxH3(container: HTMLElement) {
               (v) => { state.deblurStrength = v; persist(); renderLeft(); }
             )),
           ]),
-          col([label("Upscale"), select(UPSCALE_MODES.map((m) => { const why = rhGen() && m.key === "recavsr" ? RH_NO : ""; return { value: m.key, disabled: !!why, label: why ? `${m.label} — ${why}` : m.label }; }), upNow(), (v) => { state.upscaleMode = v; persist(); renderLeft(); })]),
+          col([label("Upscale"), select(UPSCALE_MODES.map((m) => { const why = rhGen() && ["recavsr", "taomate"].includes(m.key) ? RH_NO : ""; return { value: m.key, disabled: !!why, label: why ? `${m.label} — ${why}` : m.label }; }), upNow(), (v) => { state.upscaleMode = v; persist(); renderLeft(); })]),
           ...(state.upscaleMode === "rtx"
             ? [
                 col([label("Quality"), select(["LOW", "MEDIUM", "HIGH", "ULTRA"].map((q) => ({ value: q, label: q })), state.rtxQuality || "ULTRA", (v) => { state.rtxQuality = v; persist(); })]),
@@ -5273,7 +5301,7 @@ export function renderMinimaxH3(container: HTMLElement) {
               ]
             : []),
           // ReCaVSR / RelayVSR — all their options (the model files are in Settings → UpScale Model)
-          ...((upNow() === "recavsr" || state.upscaleMode === "relayvsr")
+          ...((["recavsr", "taomate"].includes(upNow()) || state.upscaleMode === "relayvsr")
             ? [col(vsrOptionRows(state.upscaleMode))]
             : []),
           // SPEC_MINIMAX_H3_INLINE_POSTPROCESS_META.md §6 — only meaningful once deblur or
@@ -5626,6 +5654,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       { value: "flashvsr", label: "FlashVSR" },
       { value: "recavsr", label: "ReCaVSR" },
       { value: "relayvsr", label: "RelayVSR" },
+      { value: "taomate", label: "TaoMate-RefVSR" },
       { value: "ltx", label: "LTX 2.5 Upscale" },
       { value: "rtx", label: "RTX VSR(TJ)" },
       { value: "model", label: "Model" },
@@ -5654,7 +5683,7 @@ export function renderMinimaxH3(container: HTMLElement) {
             col([label("Scale"), numberField(state.flashvsrScale ?? 2, (v) => { state.flashvsrScale = Math.min(4, Math.max(2, Math.round(v))); persist(); }, 1)]),
             col([label("Tile"), numberField(state.flashvsrTileSize ?? 384, (v) => { state.flashvsrTileSize = Math.max(32, Math.round(v)); persist(); }, 32)]),
           ]));
-        } else if (method === "recavsr" || method === "relayvsr") {
+        } else if (method === "recavsr" || method === "relayvsr" || method === "taomate") {
           kids.push(...vsrOptionRows(method));
         } else if (method === "rtx") {
           kids.push(...rtxSizeControlsKeyed(RTX_KEYS_SOLO));
@@ -6209,6 +6238,17 @@ export function renderMinimaxH3(container: HTMLElement) {
       // Latent Upscale (Use H3) also trims the clip to a valid H3 length; that is not a preview range
       const loadCap = h3Cap ? (frameLoadCap ? Math.min(frameLoadCap, h3Cap) : h3Cap) : frameLoadCap;
 
+      let taoOpts: any = null;
+      if (state.ppUpscaleOn && ppMethod === "taomate") {
+        const fm: any = state.ppSourceFullMeta || {}, si: any = _ppSrcInfo || {};
+        const total = si.frames || srcMeta.frames || Math.round((si.duration || srcMeta.duration || 0) * srcFps);
+        const frames = Math.round((loadCap || Math.max(0, total - skipFirstFrames)) * FPS / srcFps);
+        let refs: string[] = fm.generationMode === "reference" && !fm.assetRef && Array.isArray(fm.refImages) ? fm.refImages.filter(Boolean).slice(0, 3) : [];
+        const there = await Promise.all(refs.map((f) => fetch(viewUrl(f), { method: "HEAD", credentials: "include" }).then((r) => r.ok).catch(() => false)));
+        refs = refs.filter((_, k) => there[k]);
+        taoOpts = { ...taomateParamsFromState(state, refs), srcW: srcMeta.w || si.width, srcH: srcMeta.h || si.height, frames, hasAudio: si.has_audio !== false };
+      }
+
       // A preview writes into ComfyUI's own temp/ dir (preview:true -> save_output:false in buildPostprocessGraph/saveVideoNode),
       // under one fixed subfolder (TEMP_PREVIEW_SUBFOLDER) shared by every tool's preview runs — never touches the real output/ gallery.
       const ppArgs: any = {
@@ -6245,6 +6285,7 @@ export function renderMinimaxH3(container: HTMLElement) {
             kvOffload: state.recavsrKvOffload, encoder: state.recavsrEncoder,
           },
           relayvsr: { unet: state.relayvsrUnet, vae: state.relayvsrVae, seed: state.relayvsrSeed ?? 42 },
+          taomate: taoOpts,
         },
         skinRetouch: {
           enabled: state.ppSkinRetouchOn, evenness: state.ppSkinEvenness, smoothing: state.ppSkinSmoothing,
@@ -6285,7 +6326,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       // Big clips run in pieces (node v1.96.12): a frame budget per piece, joined at the end with ffmpeg (trim 0, overlap 0, the
       // pieces keep their own audio — the source-audio override goes through -shortest and drops the last frames)
       let chunkPlan: any = null;
-      if (!segPlan && !useRh && !isCloud()) {
+      if (!segPlan && !useRh && !isCloud() && !(state.ppUpscaleOn && ["ltx", "h3lat", "taomate"].includes(ppMethod))) {
         let fw = srcMeta.w || 0, fh = srcMeta.h || 0, fframes = srcMeta.frames || 0;
         if (!fw || !fh || !fframes) {
           const d: any = await getMediaInfo(state.ppSource);
@@ -6822,6 +6863,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     if (running) return;
     const useRh = rhOn("minimax_h3");   // every clip of this run goes the same way
     running = true;
+    let cleanFinish = false;
     stopRequested = false;
     genBtn.disabled = true;
     genBtn.textContent = resume ? "⏳ Reconnecting to previous run…" : "⏳ Preparing…";
@@ -6973,6 +7015,9 @@ export function renderMinimaxH3(container: HTMLElement) {
 
         const { assets, firstFrame, modeForClip, clipState, isOneTake, checkpointName, built } = setupClip(pos, i);
 
+        // a reattached clip is already queued: its graph is not sent again
+        if (built.codecExpand && !(pos === (resume?.pos ?? -1) && resumePromptId)) built.graph = await expandForCodec(built.graph);
+
         setStatus(`Clip ${curClip}/${totClip} · queued`);
         samplingActive = true;
         applyPreviewOffState();
@@ -7006,9 +7051,13 @@ export function renderMinimaxH3(container: HTMLElement) {
           setHiresBannerText(tiledText(), true); hiresBanner.style.display = "flex";
           setStatus(`Clip ${curClip}/${totClip} · ${tiledText().replace("\n", " · ")}`);
         };
-        const progressNodes = [NODE_IDS.sampler, ...(hiresOn ? [NODE_IDS.hrSampler] : []), ...(tiledOn ? [NODE_IDS.hrTiled] : []), ...(fvsrOn ? [NODE_IDS.fvsr] : [])];
+        const progressNodes = [NODE_IDS.sampler, ...(hiresOn ? [NODE_IDS.hrSampler] : []), ...(tiledOn ? [NODE_IDS.hrTiled] : []), ...(fvsrOn ? [NODE_IDS.fvsr] : []), ...(clipState.upscaleMode === "taomate" ? [NODE_IDS.taoSampler] : [])];
         const onClipProgress = (v: number, m: number, nodeId?: string) => {
           if (nodeId === NODE_IDS.hrSampler) hiresBanner.style.display = "flex";
+          else if (nodeId === NODE_IDS.taoSampler) {
+            setHiresBannerText(`TaoMate-RefVSR ${v}/${m}`, false); hiresBanner.style.display = "flex";
+            setStatus(`Clip ${curClip}/${totClip} · TaoMate-RefVSR step ${v}/${m}`);
+          }
           else if (nodeId === NODE_IDS.hrTiled) {
             if (m === 1 && v >= 1) { tiledDurs.push(Date.now() - tiledMark); tiledMark = Date.now(); tiledDone++; }
             showTiled();
@@ -7067,6 +7116,7 @@ export function renderMinimaxH3(container: HTMLElement) {
             // clip, not re-derived, so it can never drift from what really ran.
             stepsEffective: built.meta.stepsEffective, samplerUsed: built.meta.samplerUsed,
             turboFile: built.meta.turboFile, pddNfe: built.meta.pddNfe,
+            codecOpsd: built.meta.codecOpsd || null,
             // SPEC_MINIMAX_H3_INLINE_POSTPROCESS_META.md — post-decode frame ops wired into
             // this clip's graph (null when not run).
             deblur: built.meta.deblur || null, upscale: built.meta.upscale || null,
@@ -7219,6 +7269,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       }
 
       barInner.style.width = "100%";
+      cleanFinish = true;
     } catch (e: any) {
       if (e.message === "cancelled") {
         setStatus("Cancelled.");
@@ -7229,7 +7280,9 @@ export function renderMinimaxH3(container: HTMLElement) {
       }
     } finally {
       delete (state as any)._extendFrom; // one-shot: never let a stale flag stitch a later run
-      try { await freeMemory(); } catch {}
+      // A clean Split Sigma run keeps ComfyUI's node cache (about 5 GB of RAM for a 10 s clip): with the same
+      // seed, changing only the upscaler or the final MP then reuses the LOW steps. Anything else clears it.
+      try { await freeMemory({ emptyCache: !(cleanFinish && hiresActive(state)) }); } catch {}
       running = false;
       stopRequested = false;
       genBtn.disabled = false;
@@ -7371,6 +7424,8 @@ export function renderMinimaxH3(container: HTMLElement) {
       if (meta.pddFile != null) state.pddFile = meta.pddFile;
       if (meta.pddFileReference != null) state.pddFileReference = meta.pddFileReference;
       if (meta.pddNfe != null) state.pddNfe = String(meta.pddNfe);
+      if (meta.codecOpsd) state.codecOpsd = { on: true, lora: meta.codecOpsd.lora || "", strength: meta.codecOpsd.strength ?? 1 };
+      else if (meta.mode === "reference") state.codecOpsd = { ...codecOf(state), on: false };   // the clip was made without it
       if (meta.anyflowFile) state.anyflowFile = meta.anyflowFile;
       if (meta.anyflowFileReference) state.anyflowFileReference = meta.anyflowFileReference;
       if (meta.anyflowSteps) state.anyflowSteps = meta.anyflowSteps;
@@ -7600,12 +7655,57 @@ export function renderMinimaxH3(container: HTMLElement) {
       return file ? viewUrl(file) : "";   // no time stamp: the panel reloads the picture whenever the address changes
     },
   });
-  seedGenWrap.prepend(cameraCtl.el);   // hidden outside Image Generator T2I / R2I
-  // Film Grain switch (same as the image tools), above Camera Prompt; Image Generator T2I / R2I only
-  const grainCtl = createGrainControl(state, { persist });
-  const syncGrainVis = () => { grainCtl.el.style.display = (state.generationMode === "imagegen" && state.imageGenMode !== "charsheet") ? "" : "none"; };
-  syncGrainVis(); viewInterval(syncGrainVis, 400);
-  seedGenWrap.prepend(grainCtl.el);
+  // Film Grain switch (same as the image tools); Image Generator T2I / R2I only — its options show only while it is on
+  const grainCtl = createGrainControl(state, { persist, visible: () => state.generationMode === "imagegen" && state.imageGenMode !== "charsheet" });
+  // CodecOPSD (Reference video only): drops repeated reference tokens, so every step is shorter. Its settings show while it is on.
+  const codecCtl = (() => {
+    const opts = el("div", { style: { display: "none", flexDirection: "column", gap: "4px", padding: "6px", background: C.bg2, border: `1px solid ${C.border}`, borderRadius: "6px" } });
+    const set = (patch: Record<string, any>) => { state.codecOpsd = { ...codecOf(state), ...patch }; persist(); refresh(); };
+    const btn = iconSwitch("codec", "CodecOPSD", () => set({ on: !codecOf(state).on }));
+    let drawn = "";
+    function refresh() {
+      const known = ctx.availability && Object.keys(ctx.availability).length;
+      const show = state.generationMode === "reference";
+      const why = (isCloud() || rhOn("minimax_h3")) ? RH_NO : known && !codecAvailable(ctx.availability) ? `설치 필요: ${CODEC_NODES.filter((n) => !ctx.availability?.[n]).join(", ")}` : codecBlocked(state);
+      const c = codecOf(state), on = c.on && !why;
+      btn.set({ on, usable: !why, show, title: why ? `CodecOPSD: ${why}`
+        : `CodecOPSD: ${on ? "ON" : "OFF"}. Skips repeated reference data: 10–15% faster with 3 reference images. Best with the pika 5+1 setup; hand motion and small details can change. Non-commercial license.` });
+      opts.style.display = on && show ? "flex" : "none";
+      const all = ["none", ...((ctx.availableModels?.loras) || []).filter((x: string) => /codecopsd/i.test(x) && !/image/i.test(x.split(/[\\/]/).pop() || ""))];
+      if (c.lora && !all.includes(c.lora)) all.push(c.lora);
+      const sig = JSON.stringify([all, c.lora, c.strength]);
+      if (!on || sig === drawn) return;
+      drawn = sig;
+      opts.replaceChildren();
+      opts.append(row([
+        col([label("CodecOPSD LoRA"), loraSelect(all, c.lora || "none", (v) => { state.codecLora = v === "none" ? "" : v; rememberImgConfig({ codec_lora: state.codecLora }); set({ lora: state.codecLora }); }).el]),
+        el("div", { style: { flex: "0 0 62px" } }, [label("Strength"), numberField(c.strength, (v) => { state.codecOpsd = { ...codecOf(state), strength: v }; persist(); }, 0.05)]),
+      ]));
+      if (!c.lora) opts.append(el("div", { text: "⚠ Not used yet: pick the CodecOPSD LoRA (codecopsd_minimax_h3_ref2va).", style: { fontSize: "10px", color: C.warn } }));
+    }
+    return { el: btn.el, opts, refresh };
+  })();
+  // Turbo: off = None in the Turbo panel, on = the turbo that was picked there last
+  const turboCtl = (() => {
+    const NAME: Record<string, string> = { pdd: "Turbo LoRA (Basic)", anyflow2: "AnyFlow2" };
+    const btn = iconSwitch("turbo", "Turbo", () => {
+      const v = NAME[state.turboMode] ? "none" : state.turboLast;
+      state.turboMode = v; rememberImgConfig({ turbo_mode: v }); persist(); renderLeft(); refresh();
+    });
+    function refresh() {
+      const on = !!NAME[state.turboMode];
+      if (on) state.turboLast = state.turboMode;
+      const last = NAME[state.turboLast];
+      btn.set({ on, usable: on || !!last, show: ["t2v", "firstlast", "reference"].includes(state.generationMode),
+        title: on || last ? `Turbo: ${on ? "ON" : "OFF"} (${last || NAME[state.turboMode]}). Settings are in the Turbo panel.` : "Turbo: pick one in the Turbo panel first." });
+    }
+    return { el: btn.el, refresh };
+  })();
+  const strip = switchStrip(grainCtl, cameraCtl, turboCtl, codecCtl);   // greyed out in the modes they do not work in
+  const syncStrip = () => { strip.style.display = state.generationMode === "postprocess" ? "none" : "flex";   // Postprocess has no seed row, so no switches (node: ppPreviewWrap)
+    grainCtl.refresh(); codecCtl.refresh(); turboCtl.refresh(); };
+  syncStrip(); viewInterval(syncStrip, 400);
+  seedGenWrap.prepend(strip);
   const imgPromptEditOv = createImagePromptEdit({
     state, persist, showPopup,
     camera: () => cameraCtl,

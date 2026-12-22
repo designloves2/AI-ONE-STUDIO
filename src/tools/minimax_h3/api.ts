@@ -89,6 +89,7 @@ export interface MmhConfig {
   turbo_mode?: string;
   upscale_model?: string;
   recavsr_transformer?: string; recavsr_vae?: string; relayvsr_unet?: string; relayvsr_vae?: string;
+  tao_unet?: string; tao_lora?: string; tao_upsampler?: string; codec_lora?: string;
   save_subfolder?: string;
   prompt_suffix?: string;
   avg_minutes_per_clip?: number;
@@ -319,7 +320,12 @@ export const MMH3_OPTIONAL_NODES = [
   // ReCaVSR (PedroMarinhoDev/ComfyUI-ReCaVSR) and RelayVSR (ComfyUI core: RelayVSRConditioning / VSRDecode) — two more
   // Upscale / Postprocess methods; GetVideoComponents (core) turns ReCaVSR's VIDEO back into frames.
   "MiniMaxH3ImageConditioning", "ConditioningZeroOut", "ResizeImageMaskNode",
-  "ReCaVSRLoader", "ReCaVSRUpscale", "RelayVSRConditioning", "VSRDecode", "GetVideoComponents",
+  "ReCaVSRLoader", "ReCaVSRUpscale",
+  // TaoMate-RefVSR (1Kynx/ComfyUI-TaoMate-RefVSR) — Upscale / Postprocess; the latent upscale node is ComfyUI core
+  "TaoMateUpsamplerLoader", "TaoMateVSRPrepare", "TaoMateVSRConditioning", "TaoMateVSRSampling", "TaoMateVSRFinish", "MiniMaxH3LatentUpscaleWithModel",
+  // CodecOPSD (Kiteretsu77/CodecOPSD) — on / off layer of Reference mode
+  "CodecOPSDRef2VAEncode", "CodecOPSDLoRA",
+  "RelayVSRConditioning", "VSRDecode", "GetVideoComponents",
   // Postprocess mode (PORT_LEDGER row 428) — Deblur/Denoise/Upscale(RTX VSR TJ)/Skin Retouch/
   // Resize are TJ_NODE-native; GLSLShader/SplitImageWithAlpha are ComfyUI core (Add Grain step —
   // GLSLShader's own IMAGE0 output is RGBA, SplitImageWithAlpha strips it back to RGB for

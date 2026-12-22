@@ -1,5 +1,5 @@
 // @ts-nocheck
-// cameraControl.ts — port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/camera_control.js (v1.69.0). Differences: server
+// cameraControl.ts — port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/camera_control.js (v1.99.0). Differences: server
 // address (getComfyBase), screen-scoped timer, UI language, and the phone layout at the end of createCameraControl.
 // camera_control.js — Camera Control for the image nodes: an on / off switch above SEED, a panel in the left menu that
 // looks and works like the ANGLE panel (qwen2511/ui_angle_qe.js), and the camera sentence that travels with the prompt.
@@ -10,6 +10,7 @@
 // cameraApplied ({} — per mode: the LLM result that already carries the camera, so it is not added twice).
 import { getComfyBase } from "./comfyBase";
 import { viewInterval } from "./viewScope";
+import { iconSwitch } from "./switchStrip";
 import { COL_H, DEFAULT_STATE, HEIGHTS, ANGLE_BUTTONS, ANGLES, DISTANCES, LATERALS, FRAMES, LENSES, FOCUSES, VIEW_NAMES,
   HEIGHT_V, ANGLE_V, COL_Y, DIST_Z, nearestKey, nearestAzimuth, normalizeState, createScene } from "./cameraScene";
 
@@ -95,7 +96,7 @@ function similar(marked, current) {
 // getPrompt: () => the current mode's English prompt. visible: () => false hides it (modes without a prompt).
 // getKey: () => the promptsByMode key the graph reads. usesSuffix: () => false if the graph ignores promptSuffix.
 // emptyFallsBack: true if the graph uses state.prompt when the mode prompt is empty.
-// Returns { el: the switch row (above SEED), panel: the ANGLE-style panel (top of the left menu, shown while on), ... }.
+// Returns { el: the icon switch (above SEED), panel: the ANGLE-style panel (top of the left menu, shown while on), ... }.
 export interface CameraControlOptions {
   persist?: () => void;
   getReference?: () => boolean;
@@ -126,20 +127,12 @@ export function createCameraControl(state: any, { persist, getReference = () => 
     return !!m && m.sig === sig() && similar(m.text, getPrompt());
   };
 
-  // ── switch row above SEED ─────────────────────────────────────────────────
-  const row = h("div", "display:flex;align-items:center;gap:8px;padding:2px 2px;");
-  const stat = h("div", `font-size:10px;color:${C.muted};flex:1;text-align:right;white-space:nowrap;overflow:hidden;`);
-  const cap = h("button", "position:relative;width:46px;height:22px;border-radius:11px;border:none;padding:0;flex-shrink:0;cursor:pointer;");
-  cap.type = "button";
-  cap.dataset.cloud = "camera"; // RunningHub backend: cannot be switched on (cloudMode.ts)
-  const knob = h("div", "position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;");
-  cap.appendChild(knob);
-  row.append(h("div", `font-size:11px;color:${C.text};font-weight:600;`, s("title")), stat, cap);
-  cap.addEventListener("click", () => {
-    if (!available) return;
+  // ── icon switch above SEED ─────────────────────────────────────────────────
+  const btn = iconSwitch("camera", "Camera", () => {
     state.cameraOn = !state.cameraOn;
     persist?.(); refresh();
   });
+  btn.el.dataset.cloud = "camera"; // RunningHub backend: cannot be switched on (cloudMode.ts)
 
   // ── panel: layout and styles of the ANGLE panel ───────────────────────────
   const panel = h("div", `display:none;flex-direction:column;flex-shrink:0;background:${C.bg1};border-radius:10px;padding:8px;border:1px solid ${C.border};color:${C.text};font:11px 'Segoe UI',sans-serif;`);
@@ -318,17 +311,11 @@ export function createCameraControl(state: any, { persist, getReference = () => 
   }
 
   function refresh() {
-    row.style.display = visible() ? "flex" : "none";
     const on = !!state.cameraOn && available;
-    cap.dataset.on = state.cameraOn ? "1" : "0";
-    cap.disabled = !available;
-    cap.style.background = on ? BRAND : "#3a3a3a";
-    cap.style.opacity = available ? "1" : "0.45";
-    knob.style.left = on ? "27px" : "3px";
     const applied = on && isApplied();
-    stat.textContent = applied ? "✓ " + s("applied") : (on ? s("on") : s("off"));
-    stat.style.color = applied ? C.ok : on ? BRAND : C.muted;
-    row.title = available ? "" : s("missing");
+    btn.el.dataset.on = state.cameraOn && visible() ? "1" : "0";
+    btn.set({ on, usable: available, show: visible(), note: applied ? "✓ Camera" : "",
+      title: available ? `${s("title")}: ${applied ? s("applied") : on ? s("on") : s("off")}` : s("missing") });
     panel.style.display = on && visible() ? "flex" : "none";
     appliedBox.style.display = applied ? "flex" : "none";
     if (on && visible()) { watchImage(); paint(); refreshSentence(); }
@@ -391,6 +378,6 @@ export function createCameraControl(state: any, { persist, getReference = () => 
   }
 
   refresh();
-  return { el: row, panel, refresh, isOn, llmText, markResult, applyTemp, applyText };
+  return { el: btn.el, panel, refresh, isOn, llmText, markResult, applyTemp, applyText };
 }
 

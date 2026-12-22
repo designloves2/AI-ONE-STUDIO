@@ -42,6 +42,14 @@ This repository is **not open source**. See [LICENSE](LICENSE) for the full text
 
 - **Ideogram 4.6** (모델 가중치, 이 저장소에 포함하지 않음): **Ideogram 4.6 Non-Commercial** 라이선스 — 비상업 용도만. https://huggingface.co/ideogram-ai
 
+### TaoMate-RefVSR (separate pack, not bundled)
+- Node pack: https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR (Apache-2.0), an adaptation of https://github.com/TaoLiveAIGC/TaoMate-RefVSR. Cloned unmodified by the installer; no code is copied here.
+- Models: https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR (MiniMax H3 Community license), downloaded by the user.
+
+### CodecOPSD (not bundled, not installed by the installer)
+- https://github.com/Kiteretsu77/CodecOPSD and https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA — the code is free for research use; commercial use needs a license from the authors (LICENSE in that repository). The LoRA follows the MiniMax Community License.
+- This app only calls its nodes `CodecOPSDRef2VAEncode` and `CodecOPSDLoRA` when the user has installed them.
+
 ## 문의 / Contact
 
 사용·복사·재배포 허가가 필요하면 저장소 소유자

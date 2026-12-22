@@ -307,7 +307,11 @@ set "BRANCH[33]=anyflow2-comfyui"
 rem Krea2 Efficient Edit (Apache-2.0) - the Krea2 EDIT tab; needs comfyui-krea2edit above.
 set REPOS[34]=https://github.com/BenDLH/comfyui-krea2-efficient-edit
 
-set COUNT=35
+rem TaoMate-RefVSR (Apache-2.0) - MiniMax H3's Upscale / Postprocess "TaoMate-RefVSR". The LoRA and latent upsampler are
+rem NOT downloaded here - https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR (models\loras, models\latent_upscale_models).
+set REPOS[35]=https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR
+
+set COUNT=36
 
 rem ComfyUI Manager names some packs' folders after their pyproject "name", not
 rem the repo. Clone under that name so a later Manager install/update doesn't drop
@@ -333,7 +337,7 @@ echo.
 
 rem The whole loop body lives in a called subroutine instead of a nested
 rem parenthesized for/if block, so "do" only ever runs a single command.
-for /L %%i in (0,1,34) do call :InstallRepo %%i
+for /L %%i in (0,1,35) do call :InstallRepo %%i
 goto AFTER_REPOS
 
 :InstallRepo

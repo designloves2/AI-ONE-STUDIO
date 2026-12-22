@@ -3,6 +3,17 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.62.0] — 2026-12-22
+
+### Added
+- One icon row above SEED: Grain, Camera, Turbo, CodecOPSD, on every image tool, UPSCALE, H3 video and H3 Image Generator. What a screen cannot use is greyed out; options open below only while on (node v1.99.0, PORT_LEDGER 195).
+- H3 Reference: CodecOPSD (local only, on by default; nothing is applied until its LoRA is picked). Non-commercial license, so it is not installed automatically; README explains how to install it.
+- H3 Upscale and Postprocess C. Upscale: TaoMate-RefVSR (local only). Runs above "Max load" are refused before they start. The installer script adds its node pack.
+
+### Changed
+- Split Sigma keeps the node cache after a clean finish, so the LOW steps are not computed again when the seed and Start MP stay the same.
+- README and NOTICE credit TaoMate-RefVSR and CodecOPSD.
+
 ## [0.61.0] — 2026-12-21
 
 ### Added

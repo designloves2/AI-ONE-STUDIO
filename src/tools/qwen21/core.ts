@@ -1,7 +1,7 @@
 // core.ts — QWEN IMAGE 2.1 ONE STUDIO 상수/상태/헬퍼.
 // 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/qwen21/core_qwen21.js + web/one_node_qwen21.js.
 // 백엔드 nodes.py의 SUBFOLDER("one_qwen21")/API 접두사("/qwenimage21_one")와 반드시 일치해야 한다.
-// 2511과 달리 Faceswap/Angle 모드가 없고, Model Sampling은 ModelSamplingFlux(max_shift/base_shift)를
+// 2511과 달리 Faceswap 모드가 없고, Model Sampling은 ModelSamplingFlux(max_shift/base_shift)를
 // 쓰며, QwenImage21Cache/PathchSageAttentionKJ 토글이 있다. Model Override(node input socket)와
 // Language 셀렉터는 이 웹앱이 LiteGraph 노드가 아니므로 2511 포팅 때와 동일하게 이식하지 않는다
 // (src/tools/qwen2511/view.ts·settings.ts에 그 두 기능이 없는 것이 그 전례).
@@ -12,7 +12,7 @@ export const SUBFOLDER = "one_qwen21";
 export const API = "/qwenimage21_one";
 export const LS_KEY = "qwenimage21_one_tj_state_v1";
 
-export type Q21Mode = "t2i" | "i2i" | "edit" | "inpaint" | "pose";
+export type Q21Mode = "t2i" | "i2i" | "edit" | "inpaint" | "pose" | "angle";
 export type I2ISubMode = "i2i" | "ref2img";
 export type PaintSubMode = "inpaint" | "outpaint";
 
@@ -38,6 +38,7 @@ const ALL_TARGETS: { mode: Q21Mode; label: string; field: string; subMode?: Pain
   { mode: "inpaint", label: "→ Inpaint", field: "inpaintImage", subMode: "inpaint" },
   { mode: "inpaint", label: "→ Outpaint", field: "inpaintImage", subMode: "outpaint" },
   { mode: "pose", label: "→ Pose (Character)", field: "poseCharacterImage" },
+  { mode: "angle", label: "→ Angle", field: "angleCameraImage" },
 ];
 export const SEND_TO: Record<Q21Mode, typeof ALL_TARGETS> = {
   t2i: ALL_TARGETS,
@@ -45,6 +46,7 @@ export const SEND_TO: Record<Q21Mode, typeof ALL_TARGETS> = {
   edit: ALL_TARGETS.filter((t) => t.mode !== "edit"),
   inpaint: ALL_TARGETS.filter((t) => t.mode !== "inpaint"),
   pose: ALL_TARGETS.filter((t) => t.mode !== "pose"),
+  angle: ALL_TARGETS.filter((t) => t.mode !== "angle"),
 };
 
 export interface Q21State {
@@ -180,6 +182,14 @@ export interface Q21State {
   poseCamera: { position: [number, number, number]; target: [number, number, number] } | null;
   poseCharacterImage: string | null;
 
+  // ANGLE mode (QMA camera-angle LoRA) — same panel and keys as Qwen 2511's ANGLE
+  angleCameraImage: string | null;
+  angleHorizontal: number;
+  angleVertical: number;
+  angleZoom: number;
+  angleLoraModel: string;
+  angleLoraStrength: number;
+
   // Settings — VNCCS PoseStudio LoRA + SAM3D model file + editable/resettable system prompt.
   poseLoraModel: string;
   poseLoraStrength: number;
@@ -214,6 +224,7 @@ export const MODES: { key: Q21Mode; label: string }[] = [
   { key: "edit", label: "EDIT" },
   { key: "inpaint", label: "PAINT" },
   { key: "pose", label: "POSE" },
+  { key: "angle", label: "ANGLE" },
 ];
 
 export function loadState(): Partial<Q21State> {
@@ -349,6 +360,13 @@ export function defaultState(saved: Partial<Q21State> = {}): Q21State {
     poseMeshSub: saved.poseMeshSub || "",
     poseCamera: saved.poseCamera || null,
     poseCharacterImage: saved.poseCharacterImage || null,
+
+    angleCameraImage: saved.angleCameraImage || null,
+    angleHorizontal: saved.angleHorizontal ?? 0,
+    angleVertical: saved.angleVertical ?? 0,
+    angleZoom: saved.angleZoom ?? 5,
+    angleLoraModel: saved.angleLoraModel || "none",
+    angleLoraStrength: saved.angleLoraStrength ?? 1,
 
     poseLoraModel: saved.poseLoraModel || "none",
     poseLoraStrength: saved.poseLoraStrength ?? 1,

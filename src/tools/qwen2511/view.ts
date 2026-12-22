@@ -39,7 +39,7 @@ import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore"
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
 function saveLlmState(s: PromptEditLlmState) { saveLLMSettings(s); }
 import { createMaskEditor } from "./maskEditor";
-import { createAngleScene, ANGLE_H_OPTS, ANGLE_V_OPTS, ANGLE_Z_OPTS } from "./angleScene";
+import { mountAngleLeft } from "./anglePanel";
 import { withCurrent } from "../../shared/samplerLists";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
@@ -631,77 +631,6 @@ export function renderQwen2511(root: HTMLElement) {
     ]);
   }
 
-  // ── ANGLE 모드 전용 패널 ────────────────────────────────────────────────
-  function angleSection() {
-    const wrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } });
-
-    const uploadWrap = el("div", { style: { border: `2px dashed ${C.border}`, borderRadius: "8px", padding: "8px", textAlign: "center", cursor: "pointer", position: "relative", background: C.bg2 } });
-    const hint = el("div", { text: "Click or drag to upload a subject image (optional)", style: { color: C.muted, fontSize: "11px" } });
-    const fileIn = el("input", { type: "file", accept: "image/*", style: { display: "none" } });
-    uploadWrap.append(hint, fileIn);
-    let subjectImg: HTMLImageElement | null = null;
-    async function handleFile(file: File) {
-      hint.textContent = "Uploading…";
-      try {
-        const name = await api.uploadImage(file, file.name);
-        state.angleCameraImage = name;
-        persist();
-        hint.textContent = "Click or drag to upload a subject image (optional)";
-        loadSubjectPreview(name);
-      } catch (e: any) { hint.textContent = "Upload failed: " + (e.message || e); }
-    }
-    uploadWrap.addEventListener("click", () => fileIn.click());
-    fileIn.addEventListener("change", () => { if (fileIn.files?.[0]) handleFile(fileIn.files[0]); });
-    uploadWrap.addEventListener("dragover", (e) => { e.preventDefault(); uploadWrap.style.borderColor = BRAND; });
-    uploadWrap.addEventListener("dragleave", () => { uploadWrap.style.borderColor = C.border; });
-    uploadWrap.addEventListener("drop", (e) => { e.preventDefault(); uploadWrap.style.borderColor = C.border; const f = e.dataTransfer?.files?.[0]; if (f) handleFile(f); });
-    wrap.appendChild(panel([label("Subject Image"), uploadWrap]));
-
-    const promptPreview = el("div", { style: { fontSize: "11px", color: C.muted, fontFamily: "monospace", padding: "6px 8px", background: C.bg2, borderRadius: "6px", wordBreak: "break-all" } });
-    function updatePromptPreview() {
-      promptPreview.textContent = buildAnglePrompt(state.angleHorizontal, state.angleVertical, state.angleZoom);
-    }
-
-    const scene = createAngleScene(state, () => subjectImg, (axis, val) => {
-      if (axis === "h") state.angleHorizontal = val;
-      else if (axis === "v") state.angleVertical = val;
-      else state.angleZoom = val;
-      persist();
-      scene.draw();
-      updatePromptPreview();
-    });
-    function loadSubjectPreview(name: string) {
-      const im = new Image();
-      im.onload = () => { subjectImg = im; scene.draw(); };
-      im.src = api.viewUrl(name, "", "input", Date.now());
-    }
-    if (state.angleCameraImage) loadSubjectPreview(state.angleCameraImage);
-
-    const canvasWrap = el("div", { style: { display: "flex", justifyContent: "center", padding: "8px", background: C.bg1, borderRadius: "8px", border: `1px solid ${C.border}` } });
-    canvasWrap.appendChild(scene.el);
-    wrap.appendChild(canvasWrap);
-
-    const legend = el("div", { style: { display: "flex", gap: "10px", justifyContent: "center", fontSize: "10px", color: C.muted } }, [
-      el("span", { text: "● H (azimuth)", style: { color: "#e91e8c" } }),
-      el("span", { text: "● V (elevation)", style: { color: "#00e5c8" } }),
-      el("span", { text: "● Z (zoom)", style: { color: "#ffd740" } }),
-    ]);
-    wrap.appendChild(legend);
-
-    const hSel = select(ANGLE_H_OPTS.map((o) => ({ value: String(o.value), label: o.label })), String(state.angleHorizontal), (v) => { state.angleHorizontal = Number(v); persist(); scene.draw(); updatePromptPreview(); });
-    const vSel = select(ANGLE_V_OPTS.map((o) => ({ value: String(o.value), label: o.label })), String(state.angleVertical), (v) => { state.angleVertical = Number(v); persist(); scene.draw(); updatePromptPreview(); });
-    const zSel = select(ANGLE_Z_OPTS.map((o) => ({ value: String(o.value), label: o.label })), String(state.angleZoom), (v) => { state.angleZoom = Number(v); persist(); scene.draw(); updatePromptPreview(); });
-    wrap.appendChild(panel([
-      label("Presets"),
-      row([col([label("H"), hSel]), col([label("V"), vSel]), col([label("Z"), zSel])]),
-      button("Reset to Front", () => { state.angleHorizontal = 0; state.angleVertical = 0; state.angleZoom = 5; persist(); hSel.value = "0"; vSel.value = "0"; zSel.value = "5"; scene.draw(); updatePromptPreview(); }),
-    ]));
-
-    wrap.appendChild(panel([label("Prompt Preview (auto-generated, appended to the prompt)"), promptPreview]));
-    updatePromptPreview();
-    return wrap;
-  }
-
   function renderLeftPanel() {
     clear(leftScroll);
     if (state.mode === "t2i") {
@@ -792,9 +721,7 @@ export function renderQwen2511(root: HTMLElement) {
       leftScroll.appendChild(el("div", { text: "⚠ Face LoRA is applied separately from regular LoRAs — max 1.", style: { color: "#FFD700", fontSize: "11px", fontWeight: "600", padding: "6px 8px", background: "rgba(255,215,0,0.08)", border: "1px solid rgba(255,215,0,0.3)", borderRadius: "6px" } }));
       leftScroll.appendChild(panel([label("Face LoRA"), bfsLoraSection()]));
     } else if (state.mode === "angle") {
-      leftScroll.appendChild(angleSection());
-      leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
-      leftScroll.appendChild(el("div", { text: "⚠ Camera Angle LoRA, once selected in Settings, is applied automatically to ANGLE-mode generation.", style: { color: "#FFD700", fontSize: "11px", fontWeight: "600", padding: "6px 8px", background: "rgba(255,215,0,0.08)", border: "1px solid rgba(255,215,0,0.3)", borderRadius: "6px" } }));
+      mountAngleLeft(leftScroll, state, { persist, buildPrompt: buildAnglePrompt, api });
     }
     leftScroll.prepend(cameraCtl.panel);
     cameraCtl.refresh();
@@ -892,6 +819,7 @@ export function renderQwen2511(root: HTMLElement) {
       const _turbo = chainRestore(cam?.restore ?? null, applyTurboTemp(state as any));
       let graph: any;
       try { graph = buildGraph(state); } finally { _turbo?.(); }
+      const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       await addLivePreview(graph, "qwen2511", comfyApi);
       const result = await queuePrompt(applyGrain(graph, state), {
         onProgress: (v, m) => {
@@ -906,7 +834,7 @@ export function renderQwen2511(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, mode: runMode, prompt: getModePrompt(state, runMode), ...(cam?.meta || {}) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...runState, mode: runMode, prompt: getModePrompt(runState, runMode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

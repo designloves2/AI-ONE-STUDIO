@@ -42,6 +42,12 @@ This repository is **not open source**. See [LICENSE](LICENSE) for the full text
 
 - **Ideogram 4.6** (모델 가중치, 이 저장소에 포함하지 않음): **Ideogram 4.6 Non-Commercial** 라이선스 — 비상업 용도만. https://huggingface.co/ideogram-ai
 
+### H3 Face Refine and Face Refine Plus (separate packs, not bundled)
+- https://github.com/Carasibana/ComfyUI-H3-FaceRefine (MIT) and https://github.com/AnniCodex/ComfyUI-H3-FaceRefine-Plus (MIT). Cloned unmodified by the installer; no code is copied here.
+
+### Qwen Image 2.1 camera-angle LoRA (not bundled, downloaded by the user)
+- https://huggingface.co/gribbliest/qwen-image-2.1-qma-camera-angles by gribbliest (Apache-2.0). Used by the ANGLE mode of Qwen Image 2.1.
+
 ### TaoMate-RefVSR (separate pack, not bundled)
 - Node pack: https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR (Apache-2.0), an adaptation of https://github.com/TaoLiveAIGC/TaoMate-RefVSR. Cloned unmodified by the installer; no code is copied here.
 - Models: https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR (MiniMax H3 Community license), downloaded by the user.

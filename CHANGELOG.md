@@ -3,6 +3,24 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.63.0] — 2026-12-22
+
+Run `install_comfyui_dependencies.bat` again (new pack: ComfyUI-H3-FaceRefine-Plus), then restart ComfyUI.
+
+### Added
+- Qwen Image 2.1: ANGLE mode after POSE, with the Qwen 2511 camera panel. Needs the LoRA `qwen-image-2.1-qma-camera-angles.safetensors`, picked in Settings. "→ Angle" is in every Send to list (node v1.100.0, PORT_LEDGER 196).
+
+### Changed
+- H3 Face Refine puts the face back with ComfyUI-H3-FaceRefine-Plus (fixed values). One Denoise strength (0.30) replaces the size multipliers; Feather and Colour match are gone. A saved 0.40 moves to 0.30 once. RunningHub still uses the old paste-back.
+- The CodecOPSD icon shows only on H3 video screens. Switch settings open above the icon row, so the icons stay in place.
+- Qwen 2511 ANGLE uses the node's panel: degree values, lists that follow the drag, gallery pick, and dragging by touch.
+
+### Fixed
+- H3 Face Refine: broken last frames when the length is not 17k+5; the CodecOPSD LoRA no longer loads there.
+- Qwen 2511 ANGLE: high-angle and low-angle were swapped in the prompt.
+- A picture keeps the settings it was made with, even when the panel changes during the render (image models and H3 Image).
+- Postprocess TaoMate-RefVSR uses the references of every Reference clip, and reads the clip's size first when it is not known.
+
 ## [0.62.0] — 2026-12-22
 
 ### Added

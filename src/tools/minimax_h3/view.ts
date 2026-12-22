@@ -3583,20 +3583,8 @@ export function renderMinimaxH3(container: HTMLElement) {
         ...(frMode === "none" ? [col([label("Sampler"), select(SAMPLERS.map((s) => ({ value: s, label: s })), state.frSampler || "euler", (v) => { state.frSampler = v; persist(); })])] : []),
       ]));
       kids.push(row([
-        col([label("Base denoise"), numberField(state.frDenoise ?? 0.40, (v) => { state.frDenoise = Math.min(1, Math.max(0.01, v)); persist(); }, 0.01)]),
+        col([label("Denoise strength"), numberField(state.frDenoise ?? 0.30, (v) => { state.frDenoise = Math.min(1, Math.max(0.01, v)); persist(); }, 0.01)]),
       ]));
-      kids.push(row([
-        col([label("Small-face ×"), numberField(state.frDenoiseMulSmall ?? 1.0, (v) => { state.frDenoiseMulSmall = Math.min(1, Math.max(0, v)); persist(); }, 0.05)]),
-        col([label("Large-face ×"), numberField(state.frDenoiseMulLarge ?? 0.35, (v) => { state.frDenoiseMulLarge = Math.min(1, Math.max(0, v)); persist(); }, 0.05)]),
-      ]));
-      kids.push(row([
-        col([label("Small face px"), numberField(state.frFacePxSmall ?? 30.0, (v) => { state.frFacePxSmall = Math.max(1, v); persist(); }, 1)]),
-        col([label("Large face px"), numberField(state.frFacePxLarge ?? 120.0, (v) => { state.frFacePxLarge = Math.max(1, v); persist(); }, 1)]),
-      ]));
-      kids.push(el("div", {
-        text: "Base denoise and the two multipliers are tuned as a set — the default 0.40 base is gentled down per frame by these (small face = full strength, large face = ×0.35). Change one, expect to retune the others.",
-        style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" },
-      }));
       return kids;
     }));
 
@@ -3647,10 +3635,6 @@ export function renderMinimaxH3(container: HTMLElement) {
           { value: "face_ellipse", label: "Face (ellipse)" },
           { value: "full_crop", label: "Full crop" },
         ], state.frPasteRegion || "face_only", (v) => { state.frPasteRegion = v; persist(); })]),
-        col([label("Feather"), numberField(state.frFeather ?? 6, (v) => { state.frFeather = Math.max(0, Math.round(v)); persist(); }, 2)]),
-      ]),
-      row([
-        col([label("Colour match"), numberField(state.frColourMatch ?? 1.0, (v) => { state.frColourMatch = Math.min(1, Math.max(0, v)); persist(); }, 0.05)]),
         col([label("Blend"), numberField(state.frBlend ?? 1.0, (v) => { state.frBlend = Math.min(1, Math.max(0, v)); persist(); }, 0.05)]),
       ]),
     ]));
@@ -4585,6 +4569,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         savePreview: !!state.imgPreviewSaveToGallery,
       });
       applyGrain(built.graph, state);   // optional film grain in front of the save / preview node
+      const run = JSON.parse(JSON.stringify(state)) as MinimaxState;   // saved with the picture: the panel may change while it renders
       // samplingActive clears the "waiting in the ComfyUI queue" banner on the first step and lets live frames through;
       // the KSampler gets a live preview like the other image tools (shared/livePreview.ts, needs KJNodes).
       samplingActive = true;
@@ -4621,21 +4606,21 @@ export function renderMinimaxH3(container: HTMLElement) {
       assetBtn.style.display = lastImgOut && state.generationMode === "imagegen" ? "block" : "none";
       if (opts.final) {
         await saveMeta(o.filename, o.subfolder || (state.imgSaveSubfolder || state.saveSubfolder || SUBFOLDER), {
-          created: Date.now(), prompt: state.imgPrompt || "",
+          created: Date.now(), prompt: run.imgPrompt || "",
           w: finalRes.width, h: finalRes.height,
-          imgAspect: state.imgAspect || "2:3 Portrait",
-          imgPreviewMp: state.imgPreviewMp ?? 0.2, imgFinalMp: state.imgOfficialMp ?? 16,
-          imgLoras: state.imgLoras || [], subMode, ...(cam?.meta || {}),
-          refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : (state.imgRefImages || [])) : [],
-          ...(libRun ? { refSource: "library", assetRef: state.imgAssetRef, resolvedPrompt: libRun.prompt } : {}),
-          refImageSize: state.imgRefImageSize || "max", seed,
-          imgSampler: state.imgSampler || "euler", imgScheduler: state.imgScheduler || "simple", imgCfg: state.imgCfg ?? 1,
-          imgShiftOn: !!state.imgShiftOn, imgShift: state.imgShift ?? 3, imgPromptWeight: state.imgPromptWeight !== false,
-          imgOfficialSteps: state.imgOfficialSteps ?? 6, imgSteps: state.imgSteps ?? 20, imgSecondPassSteps: state.imgSecondPassSteps ?? 3,
-          imgLatentMode: state.imgLatentMode === "fizgig" ? "fizgig" : "basic",
-          imgTurboOn: !!state.imgTurboOn,
-          imgTurboLora: state.imgTurboOn ? ((state as any)[turboKey] || null) : null,
-          imgTurboLoraStrength: state.imgTurboLoraStrength ?? 1.0,
+          imgAspect: run.imgAspect || "2:3 Portrait",
+          imgPreviewMp: run.imgPreviewMp ?? 0.2, imgFinalMp: run.imgOfficialMp ?? 16,
+          imgLoras: run.imgLoras || [], subMode, ...(cam?.meta || {}),
+          refImages: subMode === "ref2i" ? (libRun ? libRun.refImages : (run.imgRefImages || [])) : [],
+          ...(libRun ? { refSource: "library", assetRef: run.imgAssetRef, resolvedPrompt: libRun.prompt } : {}),
+          refImageSize: run.imgRefImageSize || "max", seed,
+          imgSampler: run.imgSampler || "euler", imgScheduler: run.imgScheduler || "simple", imgCfg: run.imgCfg ?? 1,
+          imgShiftOn: !!run.imgShiftOn, imgShift: run.imgShift ?? 3, imgPromptWeight: run.imgPromptWeight !== false,
+          imgOfficialSteps: run.imgOfficialSteps ?? 6, imgSteps: run.imgSteps ?? 20, imgSecondPassSteps: run.imgSecondPassSteps ?? 3,
+          imgLatentMode: run.imgLatentMode === "fizgig" ? "fizgig" : "basic",
+          imgTurboOn: !!run.imgTurboOn,
+          imgTurboLora: run.imgTurboOn ? ((run as any)[turboKey] || null) : null,
+          imgTurboLoraStrength: run.imgTurboLoraStrength ?? 1.0,
         }).catch(() => {});
       }
       setStatus(`✓ Image Generator done${opts.final ? "" : " (preview)"}.`);
@@ -6187,6 +6172,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         const av = await getNodeAvailability();
         ctx.availability = av.available || {}; ctx.availabilityInfo = av;
       }
+      if (!_ppSrcInfo) await loadPpSrcInfo();   // an uploaded source has no saved size: read it again after a page reload
       // Generate always runs the whole clip — the range fields only ever apply to Preview's own short-look run, never
       // to a real/final one.
       const ppMethod = (state.upscaleMode && state.upscaleMode !== "none" ? state.upscaleMode : "flashvsr") as string;
@@ -6243,9 +6229,10 @@ export function renderMinimaxH3(container: HTMLElement) {
         const fm: any = state.ppSourceFullMeta || {}, si: any = _ppSrcInfo || {};
         const total = si.frames || srcMeta.frames || Math.round((si.duration || srcMeta.duration || 0) * srcFps);
         const frames = Math.round((loadCap || Math.max(0, total - skipFirstFrames)) * FPS / srcFps);
-        let refs: string[] = fm.generationMode === "reference" && !fm.assetRef && Array.isArray(fm.refImages) ? fm.refImages.filter(Boolean).slice(0, 3) : [];
+        let refs: string[] = (fm.mode || fm.generationMode) === "reference" && !fm.assetRef && Array.isArray(fm.refImages) ? fm.refImages.filter(Boolean).slice(0, 3) : [];
         const there = await Promise.all(refs.map((f) => fetch(viewUrl(f), { method: "HEAD", credentials: "include" }).then((r) => r.ok).catch(() => false)));
         refs = refs.filter((_, k) => there[k]);
+        if (!(srcMeta.w || si.width) || !(srcMeta.h || si.height) || !(frames > 0)) throw new Error("Could not read the clip's size and length. Pick the source again.");
         taoOpts = { ...taomateParamsFromState(state, refs), srcW: srcMeta.w || si.width, srcH: srcMeta.h || si.height, frames, hasAudio: si.has_audio !== false };
       }
 
@@ -7666,6 +7653,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     function refresh() {
       const known = ctx.availability && Object.keys(ctx.availability).length;
       const show = state.generationMode === "reference";
+      btn.el.style.display = state.generationMode === "imagegen" ? "none" : "flex";   // images never use it
       const why = (isCloud() || rhOn("minimax_h3")) ? RH_NO : known && !codecAvailable(ctx.availability) ? `설치 필요: ${CODEC_NODES.filter((n) => !ctx.availability?.[n]).join(", ")}` : codecBlocked(state);
       const c = codecOf(state), on = c.on && !why;
       btn.set({ on, usable: !why, show, title: why ? `CodecOPSD: ${why}`

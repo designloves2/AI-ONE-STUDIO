@@ -659,6 +659,11 @@ Krea2의 EDIT 탭(지시문으로 바뀌는 영역만 다시 그림, 로컬 전�
 
 The Krea2 EDIT tab (an instruction edit that redraws only the changed region, local only) runs on BenDLH's region edit node (Apache-2.0). Thanks to **BenDLH**, and to **Conrad Locke** for comfyui-krea2edit and the Identity Edit LoRA it builds on.
 
+## H3 Face Refine Plus · Qwen Image 2.1 ANGLE
+
+- H3 Face Refine은 [Carasibana/ComfyUI-H3-FaceRefine](https://github.com/Carasibana/ComfyUI-H3-FaceRefine)과 [AnniCodex/ComfyUI-H3-FaceRefine-Plus](https://github.com/AnniCodex/ComfyUI-H3-FaceRefine-Plus)(둘 다 MIT)를 씁니다. `install_comfyui_dependencies.bat`를 다시 실행하고 ComfyUI를 재시작하세요. / H3 Face Refine needs both packs: run the installer again, then restart ComfyUI.
+- Qwen Image 2.1의 ANGLE 탭은 한 이미지를 다른 카메라 위치에서 본 모습으로 바꿉니다. [gribbliest/qwen-image-2.1-qma-camera-angles](https://huggingface.co/gribbliest/qwen-image-2.1-qma-camera-angles)(Apache-2.0)의 `qwen-image-2.1-qma-camera-angles.safetensors`를 `models/loras/`에 넣고 ⚙ Settings에서 고르세요. / The ANGLE tab shows one picture from another camera position: put the LoRA in `models/loras/` and pick it in Settings.
+
 ## TaoMate-RefVSR · CodecOPSD
 
 감사합니다 / Thanks to:

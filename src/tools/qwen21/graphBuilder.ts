@@ -232,6 +232,30 @@ export function buildEditGraph(state: Q21State): Record<string, any> {
   return g;
 }
 
+// ── ANGLE — the source picture seen from another camera position (QMA camera-angle LoRA) ──
+// The LoRA's own sentence: {azimuth} {elevation} {distance}, no trigger word.
+export function buildAnglePrompt(h: number, v: number, z: number): string {
+  const AZ = ["front view", "front-right quarter view", "right side view", "back-right quarter view", "back view", "back-left quarter view", "left side view", "front-left quarter view"];
+  const az = AZ[Math.round((((h % 360) + 360) % 360) / 45) % 8];
+  const elev = v < -15 ? "low-angle shot" : v < 15 ? "eye-level shot" : v < 45 ? "elevated shot" : "high-angle shot";
+  const dist = z < 4 ? "close-up" : z < 7 ? "medium shot" : "wide shot";
+  return `${az} ${elev} ${dist}`;
+}
+
+export function buildAngleGraph(state: Q21State): Record<string, any> {
+  if (!state.angleCameraImage) throw new Error("No source image uploaded for ANGLE.");
+  if (!state.angleLoraModel || state.angleLoraModel === "none") throw new Error("Select the Camera Angle LoRA in ⚙ Settings.");
+  const { g, modelLink, clipLink, vaeLink } = buildBaseGraph({ ...state,
+    loras: [{ name: state.angleLoraModel, strength: state.angleLoraStrength ?? 1, triggerWord: "", enabled: true }, ...(state.loras || [])] });
+  const promptText = [buildAnglePrompt(state.angleHorizontal ?? 0, state.angleVertical ?? 0, state.angleZoom ?? 5), buildPromptText(state, "angle")].filter(Boolean).join(", ");
+  g[`${P}:loadImg1`] = { class_type: "LoadImage", inputs: { image: state.angleCameraImage } };
+  const { posLink, negLink, latentLink } = addConditioning(g, clipLink, vaeLink, promptText, state.negativePrompt || "", state.width || 1024,
+    [resizeToMp(g, `${P}:img1Mp`, [`${P}:loadImg1`, 0], state.refMaxMegapixels)]);
+  addKSampler(g, modelLink, latentLink, state, 1.0, posLink, negLink);
+  addDecodeAndSave(g, vaeLink, state);
+  return g;
+}
+
 // ── INPAINT — 마스크 파일 없음: 마킹된(annotated) 이미지 하나만 <image1>로 전송 ─────
 // 원본은 annotation으로 "대체"된다 — EDIT의 Image 1과 동일한 원칙(원본+마킹을 별도 두 장으로
 // 보내면 인덱스가 밀리는 버그가 있었다). 사용자 확정: "인페인트의 Draw mask 방식도 같은 방식
@@ -419,6 +443,7 @@ export function buildPoseGraph(state: Q21State, poseRenderFilename: string, late
 export function buildGraph(state: Q21State): Record<string, any> {
   if (state.mode === "i2i") return state.i2iSubMode === "ref2img" ? buildRefToImageGraph(state) : buildI2IGraph(state);
   if (state.mode === "edit") return buildEditGraph(state);
+  if (state.mode === "angle") return buildAngleGraph(state);
   if (state.mode === "inpaint") return state.paintSubMode === "outpaint" ? buildOutpaintGraph(state) : buildInpaintGraph(state);
   return buildT2IGraph(state);
 }

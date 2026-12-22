@@ -53,7 +53,7 @@ export function createAngleScene(st: AngleSceneState, imgElGetter: () => HTMLIma
   const W = 280, SH = 280;
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = SH;
-  cv.style.cssText = `width:${W}px;height:${SH}px;display:block;margin:0 auto;cursor:default;border-radius:8px;`;
+  cv.style.cssText = `width:${W}px;height:${SH}px;display:block;margin:0 auto;cursor:default;border-radius:8px;touch-action:none;`;
   const ctx = cv.getContext("2d")!;
 
   const VIEW_ELEV = (28 * Math.PI) / 180;
@@ -270,17 +270,19 @@ export function createAngleScene(st: AngleSceneState, imgElGetter: () => HTMLIma
     return cands[0];
   }
 
-  cv.addEventListener("mousedown", (e) => {
+  // pointer events on the canvas itself: mouse and finger, also outside it while dragging
+  cv.addEventListener("pointerdown", (e) => {
     const [mx, my] = getScaled(e);
     const hit = detectLine(mx, my);
     if (hit) {
       dragging = hit.axis;
       onChange(hit.axis, hit.val);
       cv.style.cursor = "grabbing";
+      cv.setPointerCapture(e.pointerId);
       e.preventDefault();
     }
   });
-  document.addEventListener("mousemove", (e) => {
+  cv.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     const [mx, my] = getScaled(e);
     let val: number;
@@ -289,9 +291,9 @@ export function createAngleScene(st: AngleSceneState, imgElGetter: () => HTMLIma
     else val = nearestOnRod(mx, my).value;
     onChange(dragging, val);
   });
-  document.addEventListener("mouseup", () => {
-    if (dragging) { dragging = null; cv.style.cursor = "default"; }
-  });
+  const drop = () => { if (dragging) { dragging = null; cv.style.cursor = "default"; } };
+  cv.addEventListener("pointerup", drop);
+  cv.addEventListener("pointercancel", drop);
   cv.addEventListener("mousemove", (e) => {
     if (dragging) return;
     const [mx, my] = getScaled(e);

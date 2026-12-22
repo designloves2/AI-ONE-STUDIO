@@ -50,17 +50,18 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
   topRow.append(saveAllBtn, closeBtn);
   ov.appendChild(topRow);
 
-  const modelWrap = el("div"), teWrap = el("div"), vaeWrap = el("div"), poseLoraWrap = el("div");
-  let modelSel: ReturnType<typeof searchableSelect>, teSel: ReturnType<typeof searchableSelect>, vaeSel: ReturnType<typeof searchableSelect>, poseLoraSel: ReturnType<typeof searchableSelect>;
+  const modelWrap = el("div"), teWrap = el("div"), vaeWrap = el("div"), poseLoraWrap = el("div"), angleLoraWrap = el("div");
+  let modelSel: ReturnType<typeof searchableSelect>, teSel: ReturnType<typeof searchableSelect>, vaeSel: ReturnType<typeof searchableSelect>, poseLoraSel: ReturnType<typeof searchableSelect>, angleLoraSel: ReturnType<typeof searchableSelect>;
 
   function rebuildModels(data: { diffusion_models?: string[]; gguf?: string[]; text_encoders?: string[]; vaes?: string[]; loras?: string[] }) {
-    [modelWrap, teWrap, vaeWrap, poseLoraWrap].forEach((w) => (w.innerHTML = ""));
+    [modelWrap, teWrap, vaeWrap, poseLoraWrap, angleLoraWrap].forEach((w) => (w.innerHTML = ""));
     const diff = ["none", ...(data.diffusion_models || []), ...(data.gguf || [])];
     const te = ["none", ...(data.text_encoders || [])];
     const vaes = ["none", ...(data.vaes || [])];
     const loras = ["none", ...(data.loras || [])];
     // A saved name that is not (yet) in the loaded list stays selectable instead of silently showing "none".
     if (state.poseLoraModel && state.poseLoraModel !== "none" && !loras.includes(state.poseLoraModel)) loras.splice(1, 0, state.poseLoraModel);
+    if (state.angleLoraModel && state.angleLoraModel !== "none" && !loras.includes(state.angleLoraModel)) loras.splice(1, 0, state.angleLoraModel);
     // (a RunningHub name is not in the local list: with RunningHub on, nothing is reset)
     if (!rhActive()) {
       if ((data.diffusion_models?.length || data.gguf?.length) && !diff.includes(state.model)) state.model = "none";
@@ -71,10 +72,12 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
     teSel = rhSelect("TEXT", "qwen21_textEncoder", te, state.textEncoder, (v) => { state.textEncoder = v; changed(rhActive() ? {} : { selected_text_encoder: v }); });
     vaeSel = rhSelect("VAE", "qwen21_vae", vaes, state.vae, (v) => { state.vae = v; changed(rhActive() ? {} : { selected_vae: v }); });
     poseLoraSel = loraSelect(loras, state.poseLoraModel || "none", (v) => { state.poseLoraModel = v; changed({ pose_lora_model: v }); });
+    angleLoraSel = loraSelect(loras, state.angleLoraModel || "none", (v) => { state.angleLoraModel = v; changed({ angle_lora_model: v }); });
     modelWrap.appendChild(col([label("Diffusion Model (UNETLoader)"), modelSel.el]));
     teWrap.appendChild(col([label("Text Encoder (Qwen3-VL)"), teSel.el]));
     vaeWrap.appendChild(col([label("VAE"), vaeSel.el]));
     poseLoraWrap.appendChild(col([label("POSE — VNCCS PoseStudio LoRA"), poseLoraSel.el]));
+    angleLoraWrap.appendChild(col([label("ANGLE — Camera Angle LoRA (Qwen Image 2.1)"), angleLoraSel.el]));
   }
   rebuildModels({});
 
@@ -115,6 +118,16 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       row([poseLoraWrap, col([label("Strength"), poseStrengthIn])]),
       col([label("SAM3D Body model file"), poseSamIn]),
       col([label("System Prompt (prepended to the PROMPT field, POSE mode only)"), poseSysTA, poseSysResetBtn]),
+    ]),
+  ]));
+
+  // ── ANGLE mode — camera-angle LoRA ──
+  const angleStrengthIn = numberField(state.angleLoraStrength ?? 1, (v) => { state.angleLoraStrength = v; changed({ angle_lora_strength: v }); }, 0.05);
+  angleStrengthIn.style.width = "90px";
+  ov.appendChild(panel([
+    el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [
+      label("ANGLE — Camera Angle Settings"),
+      row([angleLoraWrap, col([label("Strength"), angleStrengthIn])]),
     ]),
   ]));
 
@@ -173,6 +186,8 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       ref_max_megapixels: state.refMaxMegapixels || 0,
       pose_lora_model: state.poseLoraModel || "none",
       pose_lora_strength: state.poseLoraStrength ?? 1,
+      angle_lora_model: state.angleLoraModel || "none",
+      angle_lora_strength: state.angleLoraStrength ?? 1,
       pose_sam_model: state.poseSamModel || POSE_SAM3D_MODEL_DEFAULT,
       pose_system_prompt: state.poseSystemPrompt || POSE_SYSTEM_PROMPT_DEFAULT,
       use_cache: state.useCache !== false,
@@ -200,6 +215,8 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       if (cfg.ref_max_megapixels && !state.refMaxMegapixels) { state.refMaxMegapixels = cfg.ref_max_megapixels; refMpIn.value = String(cfg.ref_max_megapixels); updateRefMpHint(); }
       if (cfg.pose_lora_model && (!state.poseLoraModel || state.poseLoraModel === "none")) state.poseLoraModel = cfg.pose_lora_model;
       if (cfg.pose_lora_strength !== undefined && state.poseLoraStrength === 1) { state.poseLoraStrength = cfg.pose_lora_strength; poseStrengthIn.value = String(cfg.pose_lora_strength); }
+      if (cfg.angle_lora_model && (!state.angleLoraModel || state.angleLoraModel === "none")) state.angleLoraModel = cfg.angle_lora_model;
+      if (cfg.angle_lora_strength !== undefined && state.angleLoraStrength === 1) { state.angleLoraStrength = cfg.angle_lora_strength; angleStrengthIn.value = String(cfg.angle_lora_strength); }
       if (cfg.pose_sam_model && !state.poseSamModel) { state.poseSamModel = cfg.pose_sam_model; poseSamIn.value = cfg.pose_sam_model; }
       if (cfg.pose_system_prompt && state.poseSystemPrompt === POSE_SYSTEM_PROMPT_DEFAULT) { state.poseSystemPrompt = cfg.pose_system_prompt; poseSysTA.value = cfg.pose_system_prompt; }
       if (typeof cfg.use_cache === "boolean") { state.useCache = cfg.use_cache; cacheBtn.textContent = state.useCache !== false ? "Cache: ON" : "Cache: OFF"; }

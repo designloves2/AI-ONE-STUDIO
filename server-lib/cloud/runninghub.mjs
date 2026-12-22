@@ -100,6 +100,22 @@ export function adaptGraph(source) {
     }
   }
   postNodes(g);
+  // Face Refine: RunningHub has the base pack only, so the Plus stages become its own stitch.
+  for (const [id, node] of Object.entries(g)) {
+    const i = node.inputs;
+    if (node.class_type === 'H3FaceStitchPlus') {
+      const keep = Object.fromEntries(['base_images', 'refined_crops', 'transform', 'paste_region', 'blend', 'undetected_frames'].map((k) => [k, i[k]]));
+      g[id] = { class_type: 'H3FaceStitch', inputs: { ...keep, mask_dilation: 16, feather: 6, colour_match: 1.0 } };
+    } else if (node.class_type === 'H3FaceFlowLock' || node.class_type === 'H3FaceToneMatch') {
+      const from = i[node.class_type === 'H3FaceFlowLock' ? 'refined_images' : 'processed_images'];
+      const toneSrc = i.source_images;
+      delete g[id];
+      if (toneSrc && g[toneSrc[0]]?.class_type === 'VHS_LoadVideoFFmpeg') delete g[toneSrc[0]];
+      for (const other of Object.values(g)) {
+        for (const [k, v] of Object.entries(other.inputs)) if (isLink(v) && v[0] === id) other.inputs[k] = from;
+      }
+    }
+  }
   // Face Refine: RunningHub has no audio lock. The latent passes straight through and the source's own audio is saved.
   if (Object.values(g).some((n) => n.class_type === 'H3FaceStitch')) {
     for (const [id, node] of Object.entries(g)) {

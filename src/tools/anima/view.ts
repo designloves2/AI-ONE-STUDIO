@@ -724,6 +724,7 @@ export function renderAnima(root: HTMLElement) {
         state.mode === "anycontrol" ? buildAnyControlGraph(state) :
         buildDepthControlGraph(state);
       } finally { cam?.restore?.(); }
+      const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       await addLivePreview(graph, "anima", comfyApi);
       const result = await queuePrompt(applyGrain(graph, state), {
         onProgress: (v, m) => {
@@ -738,7 +739,7 @@ export function renderAnima(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, mode: runMode, prompt: getModePrompt(state, runMode), ...(cam?.meta || {}) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...runState, mode: runMode, prompt: getModePrompt(runState, runMode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

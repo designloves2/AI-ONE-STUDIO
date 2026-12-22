@@ -12,7 +12,8 @@ const NODES = [
   'MiniMaxH3ImageToVideo', 'MiniMaxH3ReferenceToVideo', 'MiniMaxH3SigmaShift', 'MiniMaxH3ImageConditioning', 'ConditioningZeroOut', 'SamplerCustomAdvanced', 'CreateVideo', 'SaveVideo',
   'VHS_VideoCombine', 'VHS_LoadVideo', 'LoadAudio', 'TrimAudioDuration', 'UpscaleModelLoader', 'ImageUpscaleWithModel',
   // Face Refine
-  'H3FaceSelect', 'H3FaceTrackCrop', 'H3InjectVideoLatent', 'H3PerFrameDenoise', 'H3FaceStitch', 'H3FaceTransformInfo',
+  'H3FaceSelect', 'H3FaceTrackCrop', 'H3InjectVideoLatent', 'H3PerFrameDenoise', 'H3FaceTransformInfo',
+  'H3FaceStitchPlus', 'H3FaceFlowLock', 'H3FaceToneMatch',  // swapped for H3FaceStitch when the graph is sent
   // Split Sigma (7+1)
   'MinimaxH3LatentUpscaler3D', 'BlockSparseAttention', 'H3MemoryOptimization',  // the last one is taken out on the way
    'ModelPatchTorchSettings', 'PathchSageAttentionKJ', 'MiniMaxH3MemoryEfficientSageAttentionPatch',

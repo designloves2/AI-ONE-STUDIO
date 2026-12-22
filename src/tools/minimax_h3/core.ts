@@ -190,17 +190,12 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   frSmoothWindow: number;
   // H3PerFrameDenoise params
   frDenoise: number;
-  frDenoiseMulSmall: number;
-  frDenoiseMulLarge: number;
-  frFacePxSmall: number;
-  frFacePxLarge: number;
+  frDefaults: number;
   frSteps: number;
   frSampler: string;
   frScheduler: string;
-  // H3FaceStitch params
+  // H3FaceStitchPlus params
   frPasteRegion: string;     // face_only | face_ellipse | full_crop
-  frFeather: number;
-  frColourMatch: number;
   frBlend: number;
   frUndetected: string;      // fade_out | skip | composite_anyway
   // configured once in ⚙ Settings → FaceRefine Model
@@ -2253,17 +2248,14 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     frCanvasWidth: saved.frCanvasWidth ?? 768,
     frCanvasHeight: saved.frCanvasHeight ?? 768,
     frSmoothWindow: saved.frSmoothWindow ?? 21,
-    frDenoise: saved.frDenoise ?? 0.40,
-    frDenoiseMulSmall: saved.frDenoiseMulSmall ?? 1.0,
-    frDenoiseMulLarge: saved.frDenoiseMulLarge ?? 0.35,
-    frFacePxSmall: saved.frFacePxSmall ?? 30.0,
-    frFacePxLarge: saved.frFacePxLarge ?? 120.0,
+    // One strength for every frame. The old per-size multipliers (large face x0.35) left mid-size faces half
+    // denoised and broken, so they are gone; an old saved 0.40 (the former default) moves to the new default.
+    frDenoise: (saved.frDefaults === 2 || saved.frDenoise !== 0.4 ? saved.frDenoise : null) ?? 0.30,
+    frDefaults: 2,
     frSteps: saved.frSteps ?? 8,
     frSampler: saved.frSampler || "euler",
     frScheduler: saved.frScheduler || "simple",
     frPasteRegion: saved.frPasteRegion || "face_only",
-    frFeather: saved.frFeather ?? 6,
-    frColourMatch: saved.frColourMatch ?? 1.0,
     frBlend: saved.frBlend ?? 1.0,
     frUndetected: saved.frUndetected || "fade_out",
     faceDetector: saved.faceDetector || "",

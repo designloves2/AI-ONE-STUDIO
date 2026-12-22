@@ -311,7 +311,10 @@ rem TaoMate-RefVSR (Apache-2.0) - MiniMax H3's Upscale / Postprocess "TaoMate-Re
 rem NOT downloaded here - https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR (models\loras, models\latent_upscale_models).
 set REPOS[35]=https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR
 
-set COUNT=36
+rem H3 Face Refine Plus (MIT) - Face Refine's stitch-back stage (colour, wobble, detail). Needs ComfyUI-H3-FaceRefine above.
+set REPOS[36]=https://github.com/AnniCodex/ComfyUI-H3-FaceRefine-Plus
+
+set COUNT=37
 
 rem ComfyUI Manager names some packs' folders after their pyproject "name", not
 rem the repo. Clone under that name so a later Manager install/update doesn't drop
@@ -325,6 +328,7 @@ set "ALT[28]=comfyui-vosr2"
 set "ALT[29]=comfyui-h3-facerefine"
 set "ALT[31]=comfyui-recavsr"
 set "ALT[33]=AnyFlow2"
+set "ALT[36]=comfyui-h3-facerefine-plus"
 
 echo [NOTE] pip may print "dependency resolver" conflict warnings below
 echo        (e.g. protobuf version clashes between RMBG and audio tools) -

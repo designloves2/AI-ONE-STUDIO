@@ -28,7 +28,8 @@ import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
 import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { createAssetTab } from "../../shared/assetTab";
 import { imageSlot } from "../minimax_h3/imagesPanel";
-import { buildGraph, buildPoseExtractGraph, buildPoseMeshGraph, buildPoseGraph } from "./graphBuilder";
+import { buildGraph, buildPoseExtractGraph, buildPoseMeshGraph, buildPoseGraph, buildAnglePrompt } from "./graphBuilder";
+import { mountAngleLeft } from "../qwen2511/anglePanel";
 import { queuePrompt, comfyApi } from "./comfyClient";
 import { createSettingsOverlay } from "./settings";
 import { createGalleryOverlay } from "./galleryOverlay";
@@ -172,6 +173,7 @@ export function renderQwen21(root: HTMLElement) {
     if (state.mode === "i2i") return state.i2iSubMode === "ref2img" ? "" : state.i2iImage || "";
     if (state.mode === "edit") return state.editAnnotImage || state.editImage1 || "";
     if (state.mode === "inpaint") return (state.paintSubMode === "inpaint" ? state.inpaintAnnotImage || state.inpaintImage : state.inpaintImage) || "";
+    if (state.mode === "angle") return state.angleCameraImage || "";
     return "";
   }
   function currentSourceType(): "input" | "output" {
@@ -366,7 +368,7 @@ export function renderQwen21(root: HTMLElement) {
     getReference: () => ["i2i", "edit", "inpaint"].includes((state as any).mode),
     getImageURL: () => cameraImg((state as any).mode === "i2i" ? (state as any).i2iImage : (state as any).mode === "edit" ? (state as any).editImage1 : (state as any).mode === "inpaint" ? (state as any).inpaintImage : null),
     getPrompt: () => (state.promptsByMode?.[state.mode] || ""),
-    visible: () => (state as any).mode !== "pose",
+    visible: () => (state as any).mode !== "pose" && (state as any).mode !== "angle",
   });
   function refreshPromptBox() {
     imgBil.refresh();
@@ -477,8 +479,8 @@ export function renderQwen21(root: HTMLElement) {
   wrap.appendChild(helpOv.el);
 
   async function resetAllSettings() {
-    if (!(await confirmDialog("Reset all settings? Model and POSE selections are preserved."))) return;
-    const { model, textEncoder, vae, poseLoraModel, poseLoraStrength, poseSamModel, poseSystemPrompt } = state;
+    if (!(await confirmDialog("Reset all settings? Model, POSE and ANGLE selections are preserved."))) return;
+    const { model, textEncoder, vae, poseLoraModel, poseLoraStrength, poseSamModel, poseSystemPrompt, angleLoraModel, angleLoraStrength } = state;
     Object.assign(state, defaultState({}));
     if (model) state.model = model;
     if (textEncoder) state.textEncoder = textEncoder;
@@ -488,6 +490,8 @@ export function renderQwen21(root: HTMLElement) {
     state.poseLoraStrength = poseLoraStrength;
     state.poseSamModel = poseSamModel;
     state.poseSystemPrompt = poseSystemPrompt;
+    state.angleLoraModel = angleLoraModel;
+    state.angleLoraStrength = angleLoraStrength;
     persist();
     renderModeBar();
     renderLeftPanel();
@@ -1061,6 +1065,11 @@ export function renderQwen21(root: HTMLElement) {
 
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
+    } else if (state.mode === "angle") {
+      // the same panel as Qwen 2511's ANGLE, with Qwen Image 2.1's own LoRA and sentence
+      mountAngleLeft(leftScroll, state, { persist, buildPrompt: buildAnglePrompt, api,
+        notice: "⚠ ANGLE needs the Qwen Image 2.1 Camera Angle LoRA. Select it in ⚙ Settings." });
+      leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
     }
     leftScroll.prepend(cameraCtl.panel);
     cameraCtl.refresh();
@@ -1119,6 +1128,10 @@ export function renderQwen21(root: HTMLElement) {
       if (!state.poseCharacterImage) { warnTag.textContent = "Upload the character image (Image 2)"; return; }
       if (!state.poseLoraModel || state.poseLoraModel === "none") { warnTag.textContent = "Select the VNCCS PoseStudio LoRA in ⚙ Settings"; return; }
     }
+    if (state.mode === "angle") {
+      if (!state.angleCameraImage) { warnTag.textContent = "No source image uploaded for ANGLE."; return; }
+      if (!state.angleLoraModel || state.angleLoraModel === "none") { warnTag.textContent = "Select the Camera Angle LoRA in ⚙ Settings."; return; }
+    }
     warnTag.textContent = "";
 
     if (state.seedMode === "randomize") { state.seed = randomSeed(); seedInput.value = String(state.seed); }
@@ -1170,6 +1183,7 @@ export function renderQwen21(root: HTMLElement) {
       const _turbo = chainRestore(cam?.restore ?? null, applyTurboTemp(state as any));
       let graph: any;
       try { graph = state.mode === "pose" ? await preparePoseGraph() : buildGraph(state); } finally { _turbo?.(); }
+      const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       await addLivePreview(graph, "qwen21", comfyApi);
       const result = await queuePrompt(applyGrain(graph, state), {
         rh: seqRun ? seqRh : undefined,
@@ -1185,7 +1199,7 @@ export function renderQwen21(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, mode: runMode, prompt: getModePrompt(state, runMode), ...(cam?.meta || {}) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...runState, mode: runMode, prompt: getModePrompt(runState, runMode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";
@@ -1246,6 +1260,7 @@ function createHelpOverlay() {
     <b>PAINT — Inpaint</b>: Draw directly on the Source Image to mark the area to change. No separate mask file — the marked-up image is sent as a second reference alongside the original.<br>
     <b>PAINT — Outpaint</b>: Expands the canvas (Up/Down/Left/Right) and fills the new border with Pad Color before asking the model to extend the scene into it.<br>
     <b>POSE</b>: Copies the pose from Image 1 onto the character in Image 2, using the VNCCS PoseStudio LoRA (select it in ⚙ Settings first). Click 🧊 Preview & Angle to build the 3D pose first: it opens a live 3D view in the Image 1 area (drag to rotate, wheel to zoom, right-drag to pan) and the view as shown at Generate is used as the pose image. Without it the pose is rendered automatically from the image as before. The system prompt (editable/resettable in Settings) is automatically prepended to whatever you write in the PROMPT field.<br>
+    <b>ANGLE</b>: Shows the source image from another camera position, using the Camera Angle LoRA for Qwen Image 2.1 (select it in ⚙ Settings first). Drag the pink ring (direction), the teal arc (height) and the yellow line (distance) in the 3D view, or use the H / V / Z lists. The camera sentence is written for you; anything in the PROMPT field is added after it.<br>
     <b>Auto Enhance</b>: when checked, Generate first runs Prompt Enhance on the current prompt and updates the PROMPT field before generating with it.<br>
     <b>Send to / Gallery</b>: Copies the current result into the next mode's Source/Image 1 slot, or browse this tool's own render history in 🖼 Gallery.
   `;
@@ -1253,6 +1268,12 @@ function createHelpOverlay() {
   loraBlock.appendChild(el("div", { text: "POSE — LoRA Download", style: { color: BRAND, fontSize: "12px", fontWeight: "700", marginBottom: "6px" } }));
   loraBlock.appendChild(el("div", {
     html: 'Download <b>VNCCS_QI2_PoseStudioV1.1.safetensors</b> and place it in <code>models/loras/</code>, then select it under ⚙ Settings → POSE — Pose Copy Settings.<br><a href="https://huggingface.co/MIUProject/VNCCS_PoseStudio_QI2.1/blob/main/VNCCS_QI2_PoseStudioV1.1.safetensors" target="_blank" rel="noopener" style="color:' + BRAND + '">huggingface.co/MIUProject/VNCCS_PoseStudio_QI2.1</a>',
+    style: { fontSize: "11.5px", lineHeight: "1.65", color: C.text },
+  }));
+  const angBlock = el("div", { style: { background: C.bg2, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "10px 12px" } });
+  angBlock.appendChild(el("div", { text: "ANGLE — LoRA Download", style: { color: BRAND, fontSize: "12px", fontWeight: "700", marginBottom: "6px" } }));
+  angBlock.appendChild(el("div", {
+    html: 'Download <b>qwen-image-2.1-qma-camera-angles.safetensors</b> and place it in <code>models/loras/</code>, then select it under ⚙ Settings → ANGLE — Camera Angle Settings.<br><a href="https://huggingface.co/gribbliest/qwen-image-2.1-qma-camera-angles" target="_blank" rel="noopener" style="color:' + BRAND + '">huggingface.co/gribbliest/qwen-image-2.1-qma-camera-angles</a>',
     style: { fontSize: "11.5px", lineHeight: "1.65", color: C.text },
   }));
   const sam3dBlock = el("div", { style: { background: C.bg2, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "10px 12px" } });
@@ -1263,7 +1284,7 @@ function createHelpOverlay() {
       '&bull; <code>detection/</code> → <b>sam_3d_body_dinov3_bf16.safetensors</b> — <a href="https://huggingface.co/Comfy-Org/sam-3d-body/resolve/main/detection/sam_3d_body_dinov3_bf16.safetensors" target="_blank" rel="noopener" style="color:' + BRAND + '">download</a>',
     style: { fontSize: "11.5px", lineHeight: "1.65", color: C.text },
   }));
-  box.append(hdr, bodyEl, loraBlock, sam3dBlock);
+  box.append(hdr, bodyEl, loraBlock, angBlock, sam3dBlock);
   ov.appendChild(box);
   ov.addEventListener("click", (e) => { if (e.target === ov) ov.style.display = "none"; });
   return { el: ov, show() { ov.style.display = "flex"; }, hide() { ov.style.display = "none"; } };

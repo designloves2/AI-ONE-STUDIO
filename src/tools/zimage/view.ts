@@ -843,6 +843,7 @@ export function renderZImage(root: HTMLElement) {
       const _turbo = chainRestore(cam?.restore ?? null, applyTurboTemp(state as any));
       let graph: any;
       try { graph = buildGraph(state); } finally { _turbo?.(); }
+      const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       await addLivePreview(graph, "zimage", comfyApi);
       const result = await queuePrompt(applyGrain(graph, state), {
         onProgress: (v, m) => {
@@ -857,7 +858,7 @@ export function renderZImage(root: HTMLElement) {
         restorePreviewForMode();
         renderSendTo();
         if (state.outputMode !== "preview") {
-          await api.saveMeta(im.filename, im.subfolder || "", { ...state, mode: runMode, prompt: getModePrompt(state, runMode), ...(cam?.meta || {}) }).catch(() => {});
+          await api.saveMeta(im.filename, im.subfolder || "", { ...runState, mode: runMode, prompt: getModePrompt(runState, runMode), ...(cam?.meta || {}) }).catch(() => {});
         }
       }
       statusText.textContent = "Done";

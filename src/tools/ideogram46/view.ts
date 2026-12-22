@@ -291,6 +291,7 @@ export function renderIdeogram46(root: HTMLElement) {
       const cam = written ? null : await cameraCtl.applyTemp();   // already in the written JSON
       let graph: any;
       try { graph = await modeHandle.getGraph(); } finally { cam?.restore?.(); }
+      const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       if (!rhOn("ideogram46")) await addLivePreview(graph, "ideogram46", comfyApi);
       statusText.textContent = "Generating…";
       const result = await api.generateGraph(applyGrain(graph, state), (v, m) => { statusText.textContent = `Sampling ${v}/${m}`; });
@@ -298,7 +299,7 @@ export function renderIdeogram46(root: HTMLElement) {
       if (!im) throw new Error("no image in the result");
       modeResults[mode] = { filename: im.filename, subfolder: im.subfolder || "", type: im.type || "output" };
       restorePreview();
-      if (state.outputMode !== "preview") await api.saveMeta(im.filename, im.subfolder || "", { ...state, mode, ...(cam?.meta || written?.meta || {}) });
+      if (state.outputMode !== "preview") await api.saveMeta(im.filename, im.subfolder || "", { ...runState, mode, ...(cam?.meta || written?.meta || {}) });
       statusText.textContent = "Done";
     } catch (e: any) {
       statusText.textContent = e?.message === "cancelled" ? "Stopped" : `Error: ${e.message || e}`;

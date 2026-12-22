@@ -6,20 +6,24 @@
 // of that height, which makes the grid's auto-placement drop each tile into the shortest column. The column count
 // follows the width (auto-fill, minmax(colMin, 1fr)). Tiles added, removed or finished loading, and width
 // changes, re-measure on the next frame. One shared preference (localStorage) drives every mounted gallery.
+import { phoneMedia, wirePhoneHeader } from "./galleryPhone";
+
 const KEY = "tj_gallery_layout";
 const EVENT = "tj-gallery-layout";
 const SIZE_KEY = "tj_gallery_thumb";   // one thumbnail size (px, tile width) shared by every gallery, grid and masonry
+const PHONE_SIZE_KEY = "tj_gallery_thumb_phone";   // phones remember their own size: a desktop size gives tiny pictures there
+const sizeKey = () => (phoneMedia.matches ? PHONE_SIZE_KEY : SIZE_KEY);
 export const THUMB_MIN = 80, THUMB_MAX = 480;
 
 /** The thumbnail width the user chose (null = never chose: each gallery keeps its own default). */
 export function getThumbSize(): number | null {
   try {
-    const v = parseInt(localStorage.getItem(SIZE_KEY) || "", 10);
+    const v = parseInt(localStorage.getItem(sizeKey()) || "", 10);
     return Number.isFinite(v) ? Math.min(THUMB_MAX, Math.max(THUMB_MIN, v)) : null;
   } catch { return null; }
 }
 function setThumbSize(v: number) {
-  try { localStorage.setItem(SIZE_KEY, String(v)); } catch { /* not remembered in a private window */ }
+  try { localStorage.setItem(sizeKey(), String(v)); } catch { /* not remembered in a private window */ }
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -126,6 +130,7 @@ export function mountGalleryLayout(
   size.addEventListener("input", () => setThumbSize(parseInt(size.value, 10)));
   sizeWrap.append(sizeIcon, size);
   topRow.insertBefore(sizeWrap, btn);
+  wirePhoneHeader(topRow);
 
   function relayout() {
     frame = 0;
@@ -144,17 +149,21 @@ export function mountGalleryLayout(
     mode = getGalleryLayout(key, fallback);
     grid.dataset.aosLayout = mode;
     const px = getThumbSize();
-    if (document.activeElement !== size) size.value = String(px ?? colMin);
+    const phone = phoneMedia.matches;
+    // phone: two columns until the user picks a size, and never wider than the screen
+    const cols = (min: number) => (phone ? (px ? `repeat(auto-fill, minmax(min(100%, ${px}px), 1fr))` : "repeat(2, minmax(0, 1fr))") : `repeat(auto-fill, minmax(${min}px, 1fr))`);
+    size.max = String(phone ? 360 : THUMB_MAX);
+    if (document.activeElement !== size) size.value = String(px ?? (phone ? 160 : colMin));
     btn.textContent = mode === "masonry" ? "▦ Grid" : "▤ Masonry";
     btn.title = mode === "masonry" ? "Switch to the regular grid" : "Switch to masonry (original ratios, no gaps)";
     if (mode === "masonry") {
-      grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(${px ?? colMin}px, 1fr))`;
+      grid.style.gridTemplateColumns = cols(px ?? colMin);
       grid.style.gridAutoRows = "1px";
       grid.style.columnGap = `${gap}px`;
       grid.style.rowGap = "0";
       schedule();
     } else {
-      grid.style.gridTemplateColumns = px ? `repeat(auto-fill, minmax(${px}px, 1fr))` : original.cols;
+      grid.style.gridTemplateColumns = px || phone ? cols(px ?? colMin) : original.cols;
       grid.style.gridAutoRows = original.rows;
       grid.style.columnGap = original.colGap;
       grid.style.rowGap = original.rowGap;
@@ -167,5 +176,6 @@ export function mountGalleryLayout(
   new MutationObserver(schedule).observe(grid, { childList: true });
   grid.addEventListener("load", schedule, true);
   window.addEventListener(EVENT, apply);
+  phoneMedia.addEventListener("change", apply);
   apply();
 }

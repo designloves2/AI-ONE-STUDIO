@@ -5,6 +5,7 @@
 import { BRAND, C } from "../tools/krea2/core";
 import { toolFromHash } from "./tools";
 import { navigateToTool } from "./galleryNav";
+import { ensureGalleryPhoneCss } from "./galleryPhone";
 import { applyThumb } from "./thumbCache";
 import { attachSensitiveToggle, wireRevealButton } from "./sensitiveMedia";
 
@@ -201,6 +202,8 @@ export function closeGallery() {
 }
 
 function paintTabs(key: string) {
+  const pick = galBar?.querySelector<HTMLSelectElement>(".tj-gal-tab-select");
+  if (pick) pick.value = key;
   for (const b of Array.from(galBar?.querySelectorAll<HTMLButtonElement>("button[data-k]") || [])) {
     const on = b.dataset.k === key;
     b.style.cssText = btnCss + `font-weight:${on ? 700 : 500};border-color:${on ? BRAND : C.border};background:${on ? BRAND : C.bg2};color:${on ? "#fff" : C.text};`;
@@ -225,9 +228,17 @@ async function showGal(key: ImageKey) {
 /** The screen's 🖼 button. */
 export function openGallery(key: ImageKey) {
   ensureCss();
+  ensureGalleryPhoneCss();
   closeGallery();
   galBar = mk("div", `position:fixed;left:0;right:0;top:0;height:40px;z-index:9999;display:flex;align-items:center;gap:6px;padding:4px 10px;box-sizing:border-box;background:${C.bg1};border-bottom:1px solid ${C.border};overflow-x:auto;`) as HTMLElement;
+  galBar.classList.add("tj-gal-tabs");
   galBar.append(mk("span", "color:#fff;font-size:12px;font-weight:700;margin-right:6px;white-space:nowrap;", "🖼 Gallery"));
+  // phone: the tabs become one dropdown
+  const pick = mk("select", `padding:5px 8px;border-radius:7px;font-size:13px;border:1px solid ${BRAND};background:${C.bg2};color:${C.text};font-family:inherit;`) as HTMLSelectElement;
+  pick.className = "tj-gal-tab-select"; pick.title = "Choose a gallery";
+  pick.append(new Option("All", "all"), ...TABS.map((m) => new Option(m.label, m.key)));
+  pick.onchange = () => { pick.value === "all" ? void showAll() : void showGal(pick.value as ImageKey); };
+  galBar.append(pick);
   const tab = (k: string, label: string, run: () => void) => {
     const b = mk("button", "", label) as HTMLButtonElement;
     b.type = "button"; b.dataset.k = k; b.onclick = run; galBar!.append(b);
@@ -255,7 +266,7 @@ async function showAll() {
   paintTabs("all");
   const ov = mk("div", `position:fixed;left:0;right:0;top:40px;bottom:0;z-index:9998;background:${C.bg0};color:${C.text};display:flex;flex-direction:column;font-family:'Segoe UI',sans-serif;`) as HTMLElement;
   allOv = ov;
-  const head = mk("div", `display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid ${C.border};`);
+  const head = mk("div", `display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-bottom:1px solid ${C.border};`);
   const filt = mk("select", `padding:5px 8px;border-radius:6px;font-size:12px;border:1px solid ${C.border};background:${C.bg2};color:${C.text};`) as HTMLSelectElement;
   filt.append(new Option("All models", "all"), ...TABS.map((m) => new Option(m.label, m.key)));
   const info = mk("span", `font-size:12px;color:${C.muted};flex:1;`, "Loading…");

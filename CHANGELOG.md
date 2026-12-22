@@ -3,6 +3,14 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.64.1] — 2026-12-23
+
+### Changed
+- Phones: galleries are readable again. The folder tree is a dropdown on top instead of a column beside the pictures, pictures start two in a row, and the phone keeps its own picture size (PORT_LEDGER 201).
+- Phones: the gallery header shows Select, Menu, Close, Privacy and Show/Hide; the other buttons are inside Menu. The model tabs are one dropdown.
+
+The desktop layout is unchanged.
+
 ## [0.64.0] — 2026-12-23
 
 ComfyUI side: ComfyUI-TJ_NODE_STUDIO_ONE v1.101.0 or newer is required, then restart ComfyUI.

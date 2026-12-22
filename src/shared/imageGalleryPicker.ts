@@ -311,7 +311,7 @@ export function openImageGalleryPicker(onPick: (filename: string) => void, initi
       const on = activeTool === ASSET_TOOL && activeFolder === cat;
       const r = el("div", { style: { display: "flex", gap: "4px", padding: "4px 6px", paddingLeft: `${6 + depth * 14}px`, borderRadius: "5px", cursor: "pointer", background: on ? BRAND : "", color: on ? "#fff" : C.text, whiteSpace: "nowrap" } });
       r.append(el("span", { text: depth ? "📁" : "📦" }), el("span", { text: label, style: { flex: "1", overflow: "hidden", textOverflow: "ellipsis" } }), el("span", { text: count == null ? "" : String(count), style: { fontSize: "10px", opacity: ".7" } }));
-      r.addEventListener("click", () => showAssets(cat));
+      r.addEventListener("click", () => { sidebar.closeMenu(); showAssets(cat); });
       assetList.appendChild(r);
     };
     entry("", "Asset Library", assetRows?.length, 0);

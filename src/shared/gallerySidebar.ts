@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Port of the node's web/shared/gallery_sidebar.js (SPEC_RELAY_GALLERY_FOLDERS.md §2). Web: ComfyUI calls go to getComfyBase().
 import { getComfyBase } from "./comfyBase";
+import { ensureGalleryPhoneCss } from "./galleryPhone";
 // gallery_sidebar.js — folder tree for the galleries: a file-browser style list on the left, one entry per
 // gallery (tool), each opening into its real sub-folders. Create / rename / delete a sub-folder, and move the
 // picked pictures into one (drag them onto a folder, or "Move to…").
@@ -93,14 +94,22 @@ export function createGallerySidebar({ tools, getSub, onSelect, onChanged, onToa
   const el = h("div", { style: { width: "230px", flexShrink: "0", display: "flex", flexDirection: "column", gap: "6px", minHeight: "0", background: C.bg2, border: `1px solid ${C.border}`, borderRadius: "8px", padding: "6px", boxSizing: "border-box" } });
   const bar = h("div", { style: { display: "flex", gap: "4px", flexShrink: "0" } });
   const list = h("div", { style: { flex: "1", overflowY: "auto", minHeight: "0", fontSize: "12px" } });
-  el.append(bar, list);
+  // phone (web only): the tree is a dropdown; this button shows the folder that is open (galleryPhone.ts)
+  ensureGalleryPhoneCss();
+  el.classList.add("tj-gal-tree"); list.classList.add("tj-gal-tree-list");
+  const phoneName = h("span", { text: `🖼 ${tools[0].label}`, style: { flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" } });
+  const phoneArrow = h("span", { text: "▾" });
+  const phoneBtn = h("button", { type: "button", className: "tj-gal-tree-btn", title: "Choose a folder", onclick: () => setMenu(!el.classList.contains("tj-gal-open")) }, [phoneName, phoneArrow]);
+  phoneBtn.style.cssText = `align-items:center;gap:8px;width:100%;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid ${C.border};background:${C.bg2};color:${C.text};font-family:inherit;font-size:13px;font-weight:600;cursor:pointer`;
+  function setMenu(on) { el.classList.toggle("tj-gal-open", on); phoneArrow.textContent = on ? "▴" : "▾"; }
+  el.append(phoneBtn, bar, list);
 
   // Width: drag the right edge. One width for every gallery, remembered.
   const W_KEY = "tj_gallery_tree_w", W_MIN = 150, W_MAX = 640;
   const clampW = (v) => Math.min(W_MAX, Math.max(W_MIN, v));
   try { const w = parseInt(localStorage.getItem(W_KEY), 10); if (w) el.style.width = clampW(w) + "px"; } catch { /* default width */ }
   el.style.position = "relative";
-  const grip = h("div", { title: "Drag to resize", style: { position: "absolute", top: "0", bottom: "0", right: "-8px", width: "10px", cursor: "col-resize", zIndex: "2", touchAction: "none" } });
+  const grip = h("div", { className: "tj-gal-grip", title: "Drag to resize", style: { position: "absolute", top: "0", bottom: "0", right: "-8px", width: "10px", cursor: "col-resize", zIndex: "2", touchAction: "none" } });
   const gripLine = h("div", { style: { position: "absolute", top: "0", bottom: "0", left: "4px", width: "2px", borderRadius: "1px", background: "transparent", transition: "background .12s" } });
   grip.appendChild(gripLine);
   grip.addEventListener("pointerenter", () => { gripLine.style.background = BRAND; });
@@ -210,6 +219,9 @@ export function createGallerySidebar({ tools, getSub, onSelect, onChanged, onToa
       if (state.open.has(tool.id + ":" + (top.path || ""))) for (const c of node.children || []) addTree(tool, c, 1);
     }
     const t = state.tool;
+    const deep = !!state.path && !(t.nodeKey && state.path === root(t));
+    const shown = t.nodeKey && !t.noCounts ? findNode(t, state.path || root(t)) : null;
+    phoneName.textContent = `${deep ? "📁" : "🖼"} ${deep ? `${t.label} / ${state.path.split("/").pop()}` : t.label}${shown?.files ? ` (${shown.files})` : ""}`;
     const can = !!t.nodeKey;
     const atRoot = can && state.path === root(t);
     newBtn.disabled = !can; renBtn.disabled = !can || atRoot; delBtn.disabled = !can || atRoot;
@@ -221,6 +233,7 @@ export function createGallerySidebar({ tools, getSub, onSelect, onChanged, onToa
     const key = tool.id + ":" + (tool.nodeKey ? root(tool) : "");
     if (!tool.nodeKey || !path) state.open.add(key);
     render();
+    setMenu(false);
     onSelect?.(tool, state.path);
   }
 
@@ -307,5 +320,5 @@ export function createGallerySidebar({ tools, getSub, onSelect, onChanged, onToa
     });
   }
 
-  return { el, refresh, select, moveFiles, pickDestination, state, rerender: render };
+  return { el, refresh, select, moveFiles, pickDestination, state, rerender: render, closeMenu: () => setMenu(false) };
 }

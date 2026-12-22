@@ -3,6 +3,7 @@
 //
 // It lives on the server (config_translate.json), not in a tool: any tool can change it and the server pushes the
 // new value to every open page ("tj_translate_config"), so all tools see the same setting at the same moment.
+// `llama_thinking` is the Thinking switch of ALL LLM calls, not only of translation (thinkingSetting.ts).
 // translateLlm() is the `llm(system, user) => text` function bilingual.ts needs.
 import { isVertexProxy, translateInTurn } from "./gpuGate";
 import { isCloud } from "./cloudMode";

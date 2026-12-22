@@ -66,7 +66,10 @@ async function chat(url, key, payload, timeoutMs, label) {
   let d = null;
   try { d = await r.json(); } catch { /* not JSON */ }
   const err = d?.error;
-  if (!r.ok || err) throw new Error(`${label}${r.ok ? '' : ` ${r.status}`}: ${(typeof err === 'string' ? err : err?.message) || r.statusText}`);
+  if (!r.ok || err) {
+    const detail = (typeof err === 'string' ? err : err?.message) || '';
+    throw Object.assign(new Error(`${label}${r.ok ? '' : ` ${r.status}`}: ${detail || r.statusText}`), { status: r.ok ? 0 : r.status, detail });
+  }
   if (!d) throw new Error(`${label} did not return JSON`);
   return d;
 }
@@ -78,6 +81,20 @@ function answerOf(d) {
   return { content: String(content ?? '').trim(), reasoning: String(msg.reasoning ?? msg.reasoning_content ?? '').trim(), finish: choice.finish_reason ?? '' };
 }
 
+/** The one "Thinking" switch of the LLM settings, for every LLM call (off unless the user turned it on); nodes.py _thinking_on. */
+const thinkingOn = () => translateConfig().llama_thinking;
+
+/** nodes.py _openrouter_post: with the switch off the model is asked not to think; a model that cannot turn it off answers 400,
+ *  and is then asked for the least thinking, then sent the request as it was. */
+async function openrouterPost(payload, key, timeoutMs) {
+  const { effort: _effort, ...rest } = payload.reasoning ?? {};
+  const tries = thinkingOn() ? [payload.reasoning ?? {}] : [{ ...rest, enabled: false }, { ...rest, effort: 'low' }, rest];
+  for (let i = 0; ; i++) {
+    try { return await chat(`${OPENROUTER}/chat/completions`, key, { ...payload, reasoning: tries[i] }, timeoutMs, 'OpenRouter'); }
+    catch (e) { if (e.status !== 400 || i + 1 >= tries.length || !/reasoning|effort/i.test(e.detail)) throw e; }
+  }
+}
+
 /** `user` is a string or a list of content parts */
 async function openrouter(system, user, model, temperature, maxTokens) {
   const key = openrouterKey();
@@ -85,11 +102,11 @@ async function openrouter(system, user, model, temperature, maxTokens) {
   if (!model) throw new Error('No OpenRouter model is set - choose one in Settings.');
   // only what the user wrote ("a|b|c" is their own fallback list); a ":free" model never falls through to the paid one
   const models = model.split('|').map((m) => m.trim()).filter(Boolean);
-  const call = async (tokens, exclude, timeout) => answerOf(await chat(`${OPENROUTER}/chat/completions`, key, {
+  const call = async (tokens, exclude, timeout) => answerOf(await openrouterPost({
     ...(models.length > 1 ? { models } : { model: models[0] }),
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     temperature, max_tokens: tokens, reasoning: exclude ? { exclude: true } : {},
-  }, timeout, 'OpenRouter'));
+  }, key, timeout));
   if (Array.isArray(user)) {   // pictures
     const a = await call(Math.max(maxTokens, 1600), true, 150_000);
     const text = a.content || a.reasoning;
@@ -125,10 +142,19 @@ async function custom(role, baseUrl, model, system, user, context, maxTokens, te
   const base = await customBase(role, baseUrl);
   if (!String(model ?? '').trim()) throw new Error('No model ID set - press Connect & test and pick one.');
   const ctx = Number(context) || 0;
-  const d = await chat(`${base}/chat/completions`, customKeys[role], {
+  const payload = {
     model: String(model).trim(), messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     temperature, max_tokens: ctx > 0 ? Math.max(256, Math.min(maxTokens, Math.floor(ctx / 2))) : maxTokens,
-  }, 180_000, base);
+  };
+  // Thinking off: servers know it under different names (Ollama / OpenAI: reasoning_effort, llama.cpp / vLLM: chat_template_kwargs).
+  // One that rejects a name it does not know (400 / 422) gets the request again without it (nodes.py _h3_custom_chat).
+  const effort = { reasoning_effort: 'none' };
+  const tries = thinkingOn() ? [{}] : [{ ...effort, chat_template_kwargs: { enable_thinking: false } }, effort, {}];
+  let d;
+  for (let i = 0; !d; i++) {
+    try { d = await chat(`${base}/chat/completions`, customKeys[role], { ...payload, ...tries[i] }, 180_000, base); }
+    catch (e) { if ((e.status !== 400 && e.status !== 422) || i + 1 >= tries.length) throw e; }
+  }
   const { content } = answerOf(d);
   if (!content) throw new Error('The custom endpoint returned no text.');
   return stripThinking(content);
@@ -210,7 +236,7 @@ const configAnswer = () => {
   return { ok: true, openrouter_key_set: !!key, openrouter_key_hint: mask(key), or_model: text, or_model_text: text, or_model_vision: vision };
 };
 const TRANSLATE_DEFAULTS = {
-  backend: 'openrouter', native_clip: '', or_model: '', llama_model: '', llama_n_ctx: 16000, llama_max_tokens: 4096,
+  backend: 'openrouter', native_clip: '', or_model: '', llama_model: '', llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false,
   custom_base: '', custom_model: '', custom_ctx: 0,
 };
 const translateConfig = () => {

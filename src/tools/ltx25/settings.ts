@@ -7,6 +7,7 @@ import { autoRefreshModels, pulseModels } from "../../shared/modelRefresh";
 import { loraSelect } from "../../shared/loraList";
 import { C, BRAND, el, clear, SUBFOLDER } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
+import { thinkingRow } from "../../shared/thinkingSetting";
 import { panel, label, button, numberField, row, col } from "./uiCommon";
 import { getModels, getConfig, saveConfig, getNodeAvailability, listVideos, getTempSize, clearTempFiles } from "./api";
 import { customLLMControls } from "../../shared/customLlmControls";
@@ -440,6 +441,8 @@ export function createSettingsOverlay(state, ctx) {
       roleRow("Brief — writes the prompt", "h3BriefBackend", "nativeBriefClip", "h3OrModelBrief", "native"),
       roleRow("Vision — reads reference images", "h3VisionBackend", "nativeVisionClip", "h3OrModelVision", "native"),
     );
+
+    wrap2.append(thinkingRow());
 
     if (anyOR) {
       const keyIn = el("input", { type: "password", placeholder: "sk-or-… (stored in .env, shared)", style: {

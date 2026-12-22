@@ -80,9 +80,10 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-12-23 기준)
-- 최신 릴리즈 **v0.63.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.64.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-23 v0.64.0 (행 200, 노드 v1.101.0 이상 + ComfyUI 재시작 필요; 행 197~199 수정 포함): 모든 LLM 호출에 Thinking 스위치 하나(`shared/thinkingSetting.ts`, 서버 키 `llama_thinking`, 기본 꺼짐). **새 LLM 설정 화면에는 `thinkingRow()`를 달고, 페이지에서 만드는 LLM 그래프는 `thinkingOn()`을 쓸 것.** `server-lib/cloud/llm.mjs`의 새 OpenRouter 호출은 `openrouterPost`로. 확인: 타입 검사·빌드, 설정 화면 전체, 가짜 서버로 재시도 순서. 웹에서 시험 안 함: 실제 LLM 호출(원노드에서 같은 서버 경로로 확인), 생성(사용자 보류), 폰, 설치 앱. `thinkingRow`의 `onTranslateConfig` 등록 해제는 노드와 같게 그대로 둠(스튜디오 결정).
 - 2026-12-22 (릴리즈 없음): 외부 접속 기본 주소를 `tjtj.cloud` → `tjnode.cloud`로 변경(`comfyBase.ts`, `vite.config.ts`). v0.62.0 설치 파일에는 이미 새 주소가 들어 있음(태그 소스에는 없음). README·헤드리스 문서 3개·`hermes-job-json` 스킬의 예시도 새 주소로 바꿈(CHANGELOG·PORT_LEDGER의 옛 기록은 그대로). 미검증: 외부 주소로 실제 접속.
 - 2026-12-22 (릴리즈 없음, 행 199): RunningHub 모드에서 로컬로 넘어간 네이티브 LLM 이미지 분석의 이미지 복사(`cloud/local.mjs` `prepare()`가 `TJ_MultiImageLoader`의 `image_paths_json` 목록을 순서대로 복사). 파일 이름을 목록·JSON으로 받는 노드를 새로 쓰면 여기에도 추가할 것. 확인: 가짜 서버. 시험 안 함: 실제 LLM·생성.
 - 2026-12-22 (릴리즈 없음, 행 198): 로컬로 넘어간 Face Refine의 클립 복사(`cloud/local.mjs` `FILE_INPUTS`). **그래프에 새 파일 로더를 쓰면 `local.mjs`와 `runninghub.mjs`의 `FILE_INPUTS`에 둘 다 확인할 것.** 확인: 가짜 서버. 시험 안 함: 실제 생성.

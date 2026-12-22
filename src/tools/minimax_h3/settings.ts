@@ -5,6 +5,7 @@ import { autoRefreshModels } from "../../shared/modelRefresh";
 import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
+import { thinkingRow } from "../../shared/thinkingSetting";
 import { SUBFOLDER } from "./core";
 import { addRhSearch } from "../../shared/rhModelSearch";
 import { button, checkboxRow, clear, col, el, label, numberField, panel, row, searchableSelect } from "../../shared/ui";
@@ -594,6 +595,8 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     );
     }
 
+    wrap2.append(thinkingRow());
+
     if (state.h3BriefBackend === "openrouter" || state.h3VisionBackend === "openrouter" || (!h3Only && state.ltxVisionBackend === "openrouter")) {
       const keyIn = el("input", { type: "password", placeholder: "sk-or-… (stored in .env, shared)", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px 7px", fontSize: "11px", fontFamily: "inherit" } }) as HTMLInputElement;
       keyIn.addEventListener("blur", () => {
@@ -920,6 +923,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
         el("div", { text: "Translate — Korean ↔ English (the same for every tool)", style: { fontSize: "11px", fontWeight: "700", color: BRAND } }),
         col([label("Backend"), beSel]),
         control,
+        thinkingRow(),
         el("div", { text: "Used by the KO / EN button on every prompt field. Changing it here changes it in all nodes at once.", style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } }),
       );
     }

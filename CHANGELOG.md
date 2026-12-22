@@ -3,7 +3,16 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
-## Unreleased
+## [0.64.0] — 2026-12-23
+
+ComfyUI side: ComfyUI-TJ_NODE_STUDIO_ONE v1.101.0 or newer is required, then restart ComfyUI.
+
+### Added
+- One Thinking switch for every LLM call (prompt writing, picture analysis, translation, MusicMaker), off by default. It is in every LLM settings tab and in Translation, whatever the backend, and a change shows everywhere (node v1.101.0, PORT_LEDGER 200).
+- RunningHub mode: the web server's own OpenRouter and Connect Custom calls follow the switch. A model that cannot turn thinking off is asked for less, then asked as before.
+
+### Changed
+- The `thinking` checkbox of the ComfyUI native Generate Text details is gone; the switch replaces it.
 
 ### Fixed
 - `h3-headless` Face Refine matches the web app: ComfyUI-H3-FaceRefine-Plus paste-back, no broken last frames, denoise 0.30 (PORT_LEDGER 197).

@@ -22,6 +22,7 @@ import { buildMusicGraph, effectiveDuration } from "./graphBuilder";
 import { comfyApi, jget, jpost, playableAudioUrl, uploadCoverAudio } from "./api";
 import { noteNativeGraph } from "../../shared/llmLive";
 import { nativeGenNode, mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
+import { thinkingRow } from "../../shared/thinkingSetting";
 import { openPianoRoll } from "./pianoRoll";
 import { melodySeconds } from "./melodyCore";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -1822,6 +1823,7 @@ export function renderMusic(container: HTMLElement) {
     } else {
       b.appendChild(setNote("LLM — writes the lyrics, style caption and cover-art prompts. Captions need strong instruction-following, so OpenRouter is recommended."));
       b.appendChild(fieldCol("Backend", sel(LLM_BACKENDS.map((x) => ({ value: x.key, label: x.label })), pending.llm_backend ?? cfg.llm_backend, (v) => { pending.llm_backend = v; renderTab(cfg, m); })));
+      b.appendChild(thinkingRow());
       const backend = pending.llm_backend ?? cfg.llm_backend;
       if (backend === "openrouter") {
         if (!orModels) { try { orModels = (await jget("/openrouter_models")).models || []; } catch { orModels = []; } }

@@ -5,6 +5,7 @@
 //   nativeGenNode(clipRef, prompt, { images, maxLength })  → { class_type, inputs } for a queue graph
 //   mountNativeLLMOptions(parent)                          → the settings block (put it in any LLM settings tab)
 import { getComfyBase } from "./comfyBase";
+import { thinkingOn } from "./thinkingSetting";
 
 const KEY = "tj_native_llm_opts_v1";
 
@@ -18,7 +19,6 @@ export interface NativeLlmOpts {
   repetition_penalty: number;
   presence_penalty: number;
   seed: number;
-  thinking: boolean;
   use_default_template: boolean;
   mtp: string;                // auto | on | off  (multi-token prediction)
   pad_color: string;          // fill around reference pictures of another shape (H3 / LTX image analysis)
@@ -34,7 +34,6 @@ export const NATIVE_LLM_DEFAULTS: NativeLlmOpts = {
   repetition_penalty: 1.05,
   presence_penalty: 0,
   seed: 0,
-  thinking: false,
   use_default_template: true,
   mtp: "auto",
   pad_color: "#000000",
@@ -78,11 +77,12 @@ function hasV2(): Promise<boolean> {
  */
 export async function nativeGenNode(clipRef: any, prompt: string, { images = null, maxLength = 0, system = "" }: { images?: any; maxLength?: number; system?: string } = {}) {
   const o = loadNativeLLMOpts();
+  const thinking = await thinkingOn();   // the shared switch (thinkingSetting.ts)
   const isV2 = await hasV2();
   const inputs: Record<string, any> = {
     clip: clipRef, prompt,
     max_length: maxLength > 0 ? Math.max(Number(maxLength), o.max_length) : o.max_length,
-    thinking: !!o.thinking, use_default_template: !!o.use_default_template, mtp: o.mtp || "auto",
+    thinking, use_default_template: !!o.use_default_template, mtp: o.mtp || "auto",
   };
   if (o.sampling) {
     inputs.sampling_mode = "on";
@@ -178,7 +178,6 @@ export function mountNativeLLMOptions(parent: HTMLElement | null, { skip = [] as
   row.append(
     field("Sampling Mode", "on = sample with the values below, off = greedy", sel([["on", "on"], ["off", "off"]], o.sampling ? "on" : "off", (v) => { o.sampling = v === "on"; save(); dim(); })),
     field("mtp", "Multi-token prediction", sel([["auto", "auto"], ["on", "on"], ["off", "off"]], o.mtp, (v) => { o.mtp = v; save(); })),
-    chk("thinking", o.thinking, "Let the model think before answering", (v) => { o.thinking = v; save(); }),
     chk("use_default_template", o.use_default_template, "Wrap the prompt in the model's chat template", (v) => { o.use_default_template = v; save(); }),
   );
   box.appendChild(row);

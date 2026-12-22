@@ -150,7 +150,7 @@ then the skill just calls it by name.
 
 | `job.mode` | builder | fields (beyond `seed`/`aspect`/`megapixels`) |
 |---|---|---|
-| `facerefine` | `buildFaceRefineGraph` | `sourceFile` (required, a clip path), `prompt`, `faceDetector`, `refImages` |
+| `facerefine` | `buildFaceRefineGraph` | `sourceFile` (required, a clip path), `prompt`, `faceDetector`, `refImages`. ComfyUI needs both ComfyUI-H3-FaceRefine and ComfyUI-H3-FaceRefine-Plus |
 | `imagegen_t2i` / `imagegen_ref2i` | `buildImageGenGraph` | `prompt`, `refImages` (ref2i), `steps`, `turboOn`, `turboLora`, `final`, `imgLatentMode` (`basic`|`fizgig`) |
 | `charsheet` | `buildCharacterSheetVideoGraph` + `buildCharacterSheetGridGraph` | `refImages` (required, 1-9), `prompt`, `deblur`, `rtx`, `frameIndices`, `cellWidth`/`cellHeight` |
 | `imageupscale` | `buildImageUpscaleGraph` | `inputFile` (required, a still image), `deblur`, `rtx` |

@@ -35,6 +35,7 @@ cp -r AI-ONE-STUDIO/music-headless   ~/.hermes/skills/music-generate
 cp -r AI-ONE-STUDIO/qwen21-headless  ~/.hermes/skills/qwen21-generate
 # h3-headless was delivered earlier — RE-COPY IT: it gained onetake/facerefine/imagegen/charsheet/imageupscale
 # (and the flashvsr clip-upscale branch). Re-copy music-headless too (YuE2, tagging, melody ABC).
+# (2026-12-22: facerefine changed again and needs ComfyUI-H3-FaceRefine-Plus on the ComfyUI PC)
 ```
 
 ## Call

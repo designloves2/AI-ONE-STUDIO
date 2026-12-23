@@ -23,7 +23,7 @@ function say(text: string, ms = 0) {
   }
   clearTimeout(noteTimer);
   note.textContent = text;
-  document.body.append(note);
+  (document.fullscreenElement || document.body).append(note); // LTX fullscreen shows only what is inside it
   if (ms) noteTimer = window.setTimeout(() => note!.remove(), ms);
 }
 

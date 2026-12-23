@@ -3,7 +3,7 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
-## [Unreleased] — 2026-12-23
+## [0.65.0] — 2026-12-23
 
 ### Added
 - **Free memory** (🗑, left of Settings; in the top bar on phones): unloads every model from VRAM and RAM and clears ComfyUI's cache, then shows how much was freed. One button for every tool; it is disabled while ComfyUI is not connected (PORT_LEDGER 205).

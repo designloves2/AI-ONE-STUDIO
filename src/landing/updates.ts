@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.65.0", date: "2026-12-23", title: "Free memory button for every tool, and a Stop that ends only your own job" },
   { version: "0.64.2", date: "2026-12-23", title: "H3 and LTX say so when ComfyUI is not connected, and recover by themselves" },
   { version: "0.64.1", date: "2026-12-23", title: "Galleries on the phone: bigger pictures, folders in a dropdown on top" },
   { version: "0.64.0", date: "2026-12-23", title: "One Thinking switch for every LLM: off by default, so answers come at once" },

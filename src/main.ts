@@ -3,6 +3,7 @@ declare const __APP_VERSION__: string;
 document.title = `AI ONE STUDIO v${__APP_VERSION__}`;
 import "./style.css";
 import { createTopbar } from "./shared/topbar";
+import { releaseRemovedMedia } from "./shared/mediaRelease";
 import { startLlmLive } from "./shared/llmLive";
 import { installGpuGate } from "./shared/gpuGate";
 import { renderLanding } from "./landing/menu";
@@ -45,6 +46,7 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.className = "flex flex-col h-screen overflow-hidden";
 
 app.appendChild(createTopbar());
+releaseRemovedMedia(document.body); // players taken off the page stop downloading
 installGpuGate(); // one GPU job at a time: LLM or generation
 startLlmLive();   // the LLM live line at the bottom-left (node web/shared/llm_live.js)
 

@@ -1,5 +1,6 @@
 // ui.ts — 원본 6개 도구가 공유하던 ui_common.js의 el()-기반 헬퍼를 그대로 이식.
 // 정사각형 고정폭 대신 %/flex 기반이라 웹 레이아웃에서도 그대로 쓸 수 있다.
+import { releaseIfUnused } from "./mediaRelease";
 import { pulseModels } from "./modelRefresh";
 import { C, BRAND } from "../identity";
 
@@ -22,6 +23,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   (children || []).forEach((c) => {
     if (c) node.appendChild(c);
   });
+  releaseIfUnused(node);
   return node;
 }
 

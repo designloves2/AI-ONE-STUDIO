@@ -8,6 +8,7 @@
 // audioDurationFrames, waveformPeaks }, motionSegments { type: "motion_video", videoFile, fileName, trimStart,
 // videoDurationFrames, videoStrength, videoAttentionStrength, resampleMode }. snapshot() returns the widget values the
 // LTXDirectorTJ25 node takes.
+import { releaseMedia } from "../../shared/mediaRelease";
 import { C } from "../../identity";
 import { emptyTimeline, FPS } from "./core";
 import { comfyApi } from "./comfyClient";
@@ -599,6 +600,7 @@ export function createTimelineHost({ onChange }: { onChange?: () => void } = {})
       vid.onseeked = () => { const c = document.createElement("canvas"); c.width = Math.min(vid.videoWidth, 320); c.height = Math.round((vid.videoHeight / vid.videoWidth) * c.width); c.getContext("2d")!.drawImage(vid, 0, 0, c.width, c.height); resolve({ dur: vid.duration, thumb: c.toDataURL("image/jpeg", 0.7) }); };
       vid.onerror = () => resolve({ dur: 3, thumb: "" });
     });
+    releaseMedia(vid);
     const frs = Math.max(1, Math.ceil(meta.dur * FPS));
     const s = freeSlot("motion", frs, playhead);
     const seg: AnySeg = { id: newId(), type: "motion_video", start: s.start, length: Math.max(MIN_LEN, s.length), trimStart: 0, videoDurationFrames: frs, videoFile: "", fileName: file.name, videoStrength: 1, videoAttentionStrength: 0.65, resampleMode: "nearest", imageB64: meta.thumb, _uploading: true };

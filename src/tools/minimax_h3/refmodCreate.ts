@@ -3,6 +3,7 @@
 // refmod_create.js — "＋ Register mod" of the Asset > Mods tab: turns library assets (images, videos, one audio) into a saved
 // RefMod with the pack's "Create H3 RefMod Master" node. The asset files are copied into ComfyUI's input folder first,
 // then one small graph (loaders -> Master, which saves the .safetensors itself) is queued. Nothing here generates video.
+import { releaseMedia } from "../../shared/mediaRelease";
 import { FPS } from "./core";
 import { el, btn, fieldStyle, C } from "../../shared/reflibDom";
 import { reflib } from "../../shared/reflibApi";
@@ -38,7 +39,8 @@ async function stage(item) {
 function thumbBlob(src, kind) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(src);
-    const done = (b) => { URL.revokeObjectURL(url); resolve(b); };
+    let release = () => {};
+    const done = (b) => { release(); URL.revokeObjectURL(url); resolve(b); };
     const draw = (m, w, h) => {
       const k = Math.min(1, 512 / Math.max(w, h)), c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
@@ -48,6 +50,7 @@ function thumbBlob(src, kind) {
     if (kind === "image") { const i = new Image(); i.onload = () => draw(i, i.naturalWidth, i.naturalHeight); i.onerror = () => done(null); i.src = url; }
     else {
       const v = document.createElement("video"); v.muted = true; v.preload = "auto";
+      release = () => releaseMedia(v);
       v.onloadeddata = () => { v.currentTime = Math.min(0.2, v.duration || 0); };
       v.onseeked = () => draw(v, v.videoWidth, v.videoHeight);
       v.onerror = () => done(null); setTimeout(() => done(null), 15000); v.src = url;

@@ -2,6 +2,7 @@
 // purpose so the behaviour stays byte-for-byte what the node ships; only imports / base URL / colours differ.
 // reflib_dom.js — tiny DOM helpers for the asset library screens. Props go on as properties
 // (value / selected / controls need that, not attributes); children are variadic.
+import { releaseIfUnused } from "./mediaRelease";
 import { C as WebC, BRAND } from "../identity";
 // The node's palette calls the accent colour `lime`; the web identity names the same value BRAND.
 export const C = { ...WebC, lime: BRAND };
@@ -32,6 +33,7 @@ export function el(tag, props = {}, ...kids) {
     else e[k] = props[k];
   }
   kids.flat().forEach(c => c != null && e.append(c));
+  releaseIfUnused(e);
   return e;
 }
 

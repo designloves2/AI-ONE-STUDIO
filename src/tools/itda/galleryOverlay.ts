@@ -18,6 +18,7 @@
 // there's nothing on the ITDA side to wire any of them to. Left out entirely, not shown
 // disabled, matching the node's own "하단에 버튼 비활성화 아니고 있다 갤러리에서는
 // 안보여야지" (not disabled — absent) instruction.
+import { releaseMedia } from "../../shared/mediaRelease";
 import { scrollKeeper } from "../../shared/galleryLayout";
 import { C, BRAND } from "../../identity";
 import { el, clear } from "../../shared/ui";
@@ -137,8 +138,7 @@ export function createItdaGalleryOverlay(root: HTMLElement, ctx: ItdaGalleryOver
   }}) as HTMLVideoElement;
   hoverVideo.muted = true;
   function stopGridVideos() {
-    hoverVideo.pause();
-    hoverVideo.removeAttribute("src");
+    releaseMedia(hoverVideo);
     if (hoverVideo.parentNode) hoverVideo.parentNode.removeChild(hoverVideo);
   }
 
@@ -149,7 +149,7 @@ export function createItdaGalleryOverlay(root: HTMLElement, ctx: ItdaGalleryOver
   }}) as HTMLVideoElement;
   document.body.appendChild(fsVideo);
   fsVideo.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement) { fsVideo.pause(); fsVideo.style.display = "none"; fsVideo.removeAttribute("src"); }
+    if (!document.fullscreenElement) { fsVideo.style.display = "none"; releaseMedia(fsVideo); }
   });
   async function openPlayer(it: ItdaGalleryItem) {
     fsVideo.src = (it as any).video_url || "";

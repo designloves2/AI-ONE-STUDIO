@@ -22,6 +22,8 @@
 - Image tools: a failed prompt translation is recorded as an error by the Next Gen queue instead of counting as done. A Stop is not shown as a failure.
 - MiniMax H3 gallery: the FlashVSR "Seed control" box is now on the screen (it was missing from the Upscale options).
 - Anima and Moss: the button that frees memory did nothing, because its request had no body. Replaced by the shared button below.
+- Video and audio players that are closed, replaced by a redraw, or only read for their size or frames now let go of the file. Left open, a few of them on large files could stop ComfyUI from sending or receiving any other file (PORT_LEDGER 206).
+- Music: when the automatic title could not be written (LLM error), a finished song was marked "Failed" and its settings were not saved. The song is now kept with a title made from its text (PORT_LEDGER 206).
 
 ### Removed
 - Qwen 2.1 and 2511 EDIT: "Output Size Source", which had no effect.

@@ -4,6 +4,7 @@
 // (browse / favourite / delete / copy prompt / open folder / reuse / send-to all work —
 // Reuse and Send-to hop to the generator app).
 import { installGpuGate } from "../shared/gpuGate";
+import { releaseRemovedMedia } from "../shared/mediaRelease";
 import "../style.css";
 import { createTopbar } from "../shared/topbar";
 import { TOOLS, toolFromHash, type ToolId } from "../shared/tools";
@@ -12,6 +13,7 @@ import { getQueueCounts } from "../shared/queueStatus";
 import { isRevealAll, setRevealAll } from "../shared/sensitiveMedia";
 import { createGalleryMount, type GalleryMount } from "./mounts";
 
+releaseRemovedMedia(document.body);
 installGpuGate(); // one GPU job at a time: LLM or generation
 
 // From this separate document, a "go to tool" action must load the generator app.

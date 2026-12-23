@@ -1358,7 +1358,9 @@ export function renderMusic(container: HTMLElement) {
       job.stage = "Finishing…"; job.pct = 100; paintJob(job);
       if (!st.titleTouched || !meta.title) {
         (meta as any).title = "";
-        const tt = await llmOnce("title", st.caption || st.captionBrief || "", { lyrics: st.lyrics || "" });
+        // the audio already exists: a title-LLM failure must not fail the job (node)
+        let tt = "";
+        try { tt = await llmOnce("title", st.caption || st.captionBrief || "", { lyrics: st.lyrics || "" }); } catch { /* title from the text below */ }
         const c = cleanTitle(tt);
         (meta as any).title = (c && c !== "Untitled") ? c : (cleanTitle(st.lyrics || st.caption || "") || "Untitled");
       }

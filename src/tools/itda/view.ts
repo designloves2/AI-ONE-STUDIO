@@ -3,6 +3,7 @@
 // transport bar detail; TJ_NODE_STUDIO_ONE port (itda_style.css/dom_build.js) for the purple
 // header/toolbar chrome and sectioned Properties panel. Built with this repo's own
 // el()/panel()/row()/col() convention (src/shared/ui.ts), not literal DOM-string reuse.
+import { releaseMedia } from "../../shared/mediaRelease";
 import { el, panel, row, label, clear } from "../../shared/ui";
 import { C, BRAND } from "../../identity";
 import * as api from "./api";
@@ -872,7 +873,7 @@ export function renderItda(container: HTMLElement) {
     const clip = state.clipAtFrame(state.playhead);
     if (!clip || clip.kind === "audio" || clip.kind === "stitched") {
       previewVideo.style.display = "none";
-      previewVideo.removeAttribute("src");
+      releaseMedia(previewVideo);
       previewVideo.dataset.src = "";
       previewImage.style.display = "none";
       previewImage.removeAttribute("src");
@@ -882,8 +883,7 @@ export function renderItda(container: HTMLElement) {
     previewPlaceholder.style.display = "none";
     if (clip.kind === "image") {
       previewVideo.style.display = "none";
-      previewVideo.pause();
-      previewVideo.removeAttribute("src");
+      releaseMedia(previewVideo);
       previewVideo.dataset.src = "";
       const src = api.mediaFileUrl(clip.media_path, state.project);
       if (previewImage.dataset.src !== src) {

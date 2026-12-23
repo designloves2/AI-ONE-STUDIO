@@ -134,6 +134,7 @@ function trimEditor(a, f, src, videoEl) {
     ...(canvas ? [canvas] : []),
     el("div", { style: { display: "flex", gap: "4px", alignItems: "center" } }, lbl("in(s)"), f.start, lbl("out(s)"), f.end, whole, play, stopBtn),
     info);
+  if (player && player !== videoEl) { player.style.display = "none"; wrap.append(player); } // on the page, so closing the panel lets the file go
   wrap.stopPlay = stopPlay;
   draw();
   return wrap;

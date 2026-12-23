@@ -3,6 +3,7 @@
 // 우측 프리뷰/프롬프트 구조였다. 여기서는 그 정사각형 제약을 버리고, 넓어진 가로 폭을
 // 살려 좌측 컨트롤 레일(고정폭, 스크롤) + 우측 프리뷰/프롬프트(넓은 가변폭)로 재배치했다.
 // 백엔드 연결은 다음 단계(§4-2) — 지금은 정적 UI + 로컬 상태 저장까지만 동작한다.
+import { releaseMedia } from "../../shared/mediaRelease";
 import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
@@ -632,7 +633,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       ppBackdrop.src = `${comfyApi.base}/view?filename=${encodeURIComponent(backdropFile)}&type=input#t=0.1`;
       ppBackdrop.style.display = "block";
     }
-    if (!on) { ppBackdrop.style.display = "none"; ppBackdrop.removeAttribute("src"); }
+    if (!on) { ppBackdrop.style.display = "none"; releaseMedia(ppBackdrop); }
     if (on) {
       ppBanner.innerHTML = `<div style='font-size:16px;font-weight:700;color:${BRAND};text-shadow:0 0 12px rgba(181,123,255,0.5);padding:24px 16px;'>${
         full ? "후보정을 반영하여 처리중입니다. 잠시 기다려주세요." : "미리보기 처리중입니다. 잠시 기다려주세요."
@@ -1551,6 +1552,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     const v = document.createElement("video");
     v.src = `${comfyApi.base}/view?filename=${encodeURIComponent(srcFile)}&type=input`;
     v.muted = true; v.crossOrigin = "anonymous";
+    try {
     await new Promise<void>((res, rej) => {
       v.addEventListener("loadeddata", () => res(), { once: true });
       v.addEventListener("error", () => rej(new Error("Could not read the source video.")), { once: true });
@@ -1571,6 +1573,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       files.push(await uploadMedia(new File([blob], `ltx_srcframe_${Date.now()}_${i}.png`, { type: "image/png" })));
     }
     return files;
+    } finally { releaseMedia(v); }
   }
   // The ✨ vision setup, its own — not shared with H3. Configured in Settings.
   function ltxVisionLabel() {

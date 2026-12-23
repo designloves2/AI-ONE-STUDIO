@@ -2,6 +2,7 @@
 // core.ts — LTX 2.5 ONE STUDIO state / helpers. Exact copy of ComfyUI-TJ_NODE_STUDIO_ONE/web/ltx25/core_ltx25.js (node ddde88c),
 // kept line-for-line so it stays diffable against the node. Type checking is off on purpose (ported JS).
 // core_ltx25.js — LTX 2.5 ONE STUDIO (TJ) constants, state, helpers
+import { releaseIfUnused } from "../../shared/mediaRelease";
 import { bilingualSlots } from "../../shared/bilingual";
 export const BRAND = "#7612DA";   // pack-wide TJ purple, same as every other ONE STUDIO node
 export const C = {
@@ -1198,6 +1199,7 @@ export function el(tag, props, children) {
     }
   }
   (children || []).forEach(c => { if (c) node.appendChild(c); });
+  releaseIfUnused(node);
   return node;
 }
 

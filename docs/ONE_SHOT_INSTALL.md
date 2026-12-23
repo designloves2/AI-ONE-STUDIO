@@ -69,12 +69,12 @@ ComfyUI 포트 = 8188
   1. `<COMFY>\custom_nodes` 로 이동(없으면 생성).
   2. `git clone https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE.git`
      (이미 있으면 `git -C ComfyUI-TJ_NODE_STUDIO_ONE pull --ff-only`)
-  3. `pyproject.toml`의 `version` 이 1.25.1 이상인지 확인. 낮으면 위 pull 재시도.
+  3. `pyproject.toml`의 `version` 이 1.101.0 이상인지 확인. 낮으면 위 pull 재시도.
      ComfyUI 코어도 **v0.35.0 이상**이어야 합니다(MiniMax H3 PDD Acc 가 코어 네이티브로
      이동 — #15908). EZi 최신 배포판이면 충족.
   4. 의존 팩 + Python 패키지 설치:
        cmd /c ""<COMFY>\custom_nodes\ComfyUI-TJ_NODE_STUDIO_ONE\install_requirements.bat" "<COMFY>"" < nul
-     - 이 스크립트가 <COMFY>의 Python(.venv 또는 python_embeded)을 자동 탐지하고, 24개 의존
+     - 이 스크립트가 <COMFY>의 Python(.venv 또는 python_embeded)을 자동 탐지하고, 36개 의존
        노드 팩을 clone/업데이트하며 각 requirements.txt 를 설치합니다.
      - `ComfyUI-MiniMaxH3-Cache`(구 "H3 Cache")는 **v1.25.1 에서 제거**됨 — import 시점에
        구버전 코어 forward 를 전역 몽키패치해서 ComfyUI 0.35+ 에서 모든 H3 렌더가 깨집니다.
@@ -85,7 +85,7 @@ ComfyUI 포트 = 8188
        LLM 백엔드. `JK-AceStep-Nodes`(REPOS[23], Manager 폴더 `comfyui-ace-step-ksampler`) —
        MusicMaker Ace-Step 엔진 기본 샘플러 `jkass_quality` 를 등록하는 **소프트 의존** 팩
        (없으면 그 샘플러만 실패 → MusicMaker Settings 에서 `euler` 등 코어 샘플러로 변경 가능).
-     - `H3-Latent-Upscale-Tiled-TJ-`(REPOS[26], Manager 폴더 `comfyui-tj_latent_upscale_tiled`) — MiniMax H3 Split Sigma 의
+     - `H3-Latent-Upscale-Tiled-TJ-`(REPOS[29], Manager 폴더 `comfyui-tj_latent_upscale_tiled`) — MiniMax H3 Split Sigma 의
        업스케일러 B(`TJLatentUpscaleTiledMP`). 예전 AI-KIMCHY Kimchy 팩을 대체하므로 둘 다 설치하지 마세요.
      - MiniMax Music 3 · Ace-Step 1.5 의 인코드·latent·sampler-select·`VAEDecodeAudio`·
        `SaveAudioAdvanced` 노드는 ComfyUI 코어(`comfy_extras/`)라 별도 팩이 필요 없습니다
@@ -132,7 +132,7 @@ ComfyUI 포트 = 8188
 
 ════════════════ 금지 사항 ════════════════
 
-  - 모델 파일(.safetensors, .pth, .gguf 등) 다운로드 금지.
+  - 모델 파일(.safetensors, .pth, .gguf 등) 다운로드 금지. (C-4 스크립트가 스스로 받는 Kandinsky 업스케일 모델·VAE는 예외)
   - 시스템 Python 에 pip 설치 금지 — 반드시 <COMFY> 의 Python 만.
   - 되돌리기 어려운 삭제·덮어쓰기 전 사용자 확인.
 
@@ -147,12 +147,12 @@ ComfyUI 포트 = 8188
         - models/vae/              : minimax_h3_video_vae_* , minimax_h3_audio_vae_*
         - models/loras/            : minimax_h3 turbo / PDD Acc LoRA (선택; PDD 는
           `MiniMax-H3-{FL2VA,Ref2VA}-Acc-8Step_pruned_comfy.safetensors` ComfyUI 변환본)
-      · MusicMaker (엔진 2개 — 둘 중 하나만 받아도 그 엔진은 동작). 파일 목록·출처는 노드
+      · MusicMaker (엔진 3개: MiniMax Music 3 · Ace-Step 1.5 · YuE2 — 하나만 받아도 그 엔진은 동작). 파일 목록·출처는 노드
         README 및 각 모델의 공식 배포처를 참고하세요:
         - MiniMax Music 3: DiT(diffusion_models) · text encoder(text_encoders) · audio VAE(vae)
         - Ace-Step 1.5: diffusion model · CLIP ×2 (qwen 0.6b + 4b, text_encoders) · VAE(vae)
         - 앨범 커버 자동 생성은 Krea2 모델을 재사용 (별도 다운로드 불필요)
-      · 다른 툴(Krea2/Z-Image/Klein/Qwen/SDXL) 모델은 노드 README 참고
+      · 다른 툴(LTX 2.5/Krea2/Z-Image/Moss/Klein/Qwen/Ideogram 4.6/SDXL/Anima/UPSCALE) 모델은 노드 README 참고
     (2) 데스크탑이면 Settings 의 실행 인자, (3) 필요시 SageAttention 수동 마무리,
     (4) OpenRouter LLM 을 쓰려면 각 도구 Settings → LLM 탭에서 API 키 1회 입력
         (노드 폴더 `.env` 에 저장, MusicMaker · 이미지 도구 · MiniMax H3 가 같은 키 공유 —

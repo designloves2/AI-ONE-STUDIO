@@ -9,7 +9,7 @@ Covers 7 `job.mode`s: the original single-clip video generator (`ref2va`/`fl2va`
 shot), `facerefine` (H3 Face Refine), `imagegen_t2i`/`imagegen_ref2i` (Image Generator stills),
 `charsheet` (Character Sheet turnaround + grid), and `imageupscale` (still-image Deblur/RTX VSR).
 Out of scope: LTX 2.5 Upscale and the Postprocess mode family (Deblur/Denoise/Upscale/Skin
-Retouch/Grain/Interpolate/Resize chained on an existing clip) — both are UI-adjacent gallery
+Retouch/Grain/Interpolate/Motion Smooth/Resize chained on an existing clip) — both are UI-adjacent gallery
 post-processing features, deliberately excluded from this port.
 
 ```

@@ -52,6 +52,24 @@ This repository is **not open source**. See [LICENSE](LICENSE) for the full text
 - Node pack: https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR (Apache-2.0), an adaptation of https://github.com/TaoLiveAIGC/TaoMate-RefVSR. Cloned unmodified by the installer; no code is copied here.
 - Models: https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR (MiniMax H3 Community license), downloaded by the user.
 
+### AnyFlow2 (separate pack, not bundled)
+- Node pack: https://github.com/NVlabs/AnyFlow (NVIDIA, Apache-2.0), branch `anyflow2-comfyui`. Cloned unmodified by the installer; no code is copied here.
+- LoRA files: https://huggingface.co/dc-ai/AnyFlow2-LoRA-Collections (Apache-2.0; the base models keep their own licenses), downloaded by the user.
+
+### Krea 2 Efficient Edit (separate packs, not bundled)
+- https://github.com/BenDLH/comfyui-krea2-efficient-edit (Apache-2.0, by BenDLH), built on https://github.com/lbouaraba/comfyui-krea2edit (Apache-2.0). Cloned unmodified by the installer; no code is copied here.
+
+### H3 Latent Upscale Tiled (TJ) (separate pack, not bundled)
+- https://github.com/designloves2/H3-Latent-Upscale-Tiled-TJ- (Apache-2.0), a modified copy of ComfyUI-Kimchy-Minimax-H3-Suite (Copyright 2026 Kimchy, Apache-2.0). No code is copied here.
+
+### Other upscalers (separate packs, not bundled)
+Cloned unmodified by the installer; no code is copied here.
+- ReCaVSR: https://github.com/PedroMarinhoDev/ComfyUI-ReCaVSR (GPL-3.0, with an additional Apache-2.0 license file)
+- FlashVSR: https://github.com/lihaoyun6/ComfyUI-FlashVSR_Ultra_Fast (GPL-3.0)
+- VOSR2: https://github.com/ylchen333/ComfyUI-VOSR2 (Apache-2.0)
+- SeedVR2: https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler (Apache-2.0)
+- H3 3D latent upscaler: https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler (MIT)
+
 ### CodecOPSD (not bundled, not installed by the installer)
 - https://github.com/Kiteretsu77/CodecOPSD and https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA — the code is free for research use; commercial use needs a license from the authors (LICENSE in that repository). The LoRA follows the MiniMax Community License.
 - This app only calls its nodes `CodecOPSDRef2VAEncode` and `CodecOPSDLoRA` when the user has installed them.

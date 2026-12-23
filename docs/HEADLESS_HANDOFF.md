@@ -15,9 +15,10 @@ server-side automation. Each runs standalone — copy the folder, `node index.mj
 | `krea2-headless/` | Krea2 image | t2i, i2i, identity-edit (+ optional ControlNet) |
 | `zimage-headless/` | Z-Image Turbo image | t2i, i2i |
 | `klein-headless/` | Flux2 Klein image | t2i, i2i, edit, inpaint, outpaint, faceswap |
+| `qwen21-headless/` | Qwen Image 2.1 | t2i, i2i, ref to image, edit, pose |
 | `upscale-headless/` | SeedVR2 image upscale (shared Krea2/Z-Image graph) | — |
 | `video-rtx-headless/` | RTX video upscale / deblur (RTXVideoSuperResolution + TJ_RTXDeblur) | upscale / deblur / both |
-| `music-headless/` | MusicMaker song / instrumental | engine: acestep \| minimax |
+| `music-headless/` | MusicMaker song / instrumental | engine: acestep \| minimax \| yue2 |
 
 Each folder has its own `README.md` with the full `job.json` schema. This doc is the overview.
 
@@ -49,7 +50,7 @@ node <pkg>/index.mjs --config comfy.json --job job.json [--dry-run] [--out ./res
 - exit `0` ok, `1` failure, `2` bad invocation.
 - Or `import { generate } from ".../index.mjs"`.
 
-## `comfy.json` (one file, shared by all four)
+## `comfy.json` (one file, shared by every package)
 
 ```json
 {

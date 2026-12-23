@@ -127,11 +127,10 @@ export function renderKlein(root: HTMLElement) {
   }
   applyCompareBtnStyle();
 
-  const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", () => unloadVram());
   const settingsBtn = iconBtn("⚙", "Settings", () => settingsOv.show());
   const galleryBtn = iconBtn("🖼", "Gallery", () => openGallery("klein"));
   const helpBtn = iconBtn("?", "Help", () => helpOv.show());
-  subBar.append(modeBarWrap, warnTag, spacer, kvBtn, resetBtn, compareBtn, unloadBtn, settingsBtn, galleryBtn, helpBtn);
+  subBar.append(modeBarWrap, warnTag, spacer, kvBtn, resetBtn, compareBtn, settingsBtn, galleryBtn, helpBtn);
   wrap.appendChild(subBar);
 
   // ── Body: 좌측 패널(Krea2/Z-Image와 동일 450px) + 우측 프리뷰 ────────────────
@@ -443,12 +442,6 @@ export function renderKlein(root: HTMLElement) {
     restorePreviewForMode();
     updateKvBtn();
     syncSeed();
-  }
-
-  async function unloadVram() {
-    unloadBtn.style.opacity = "0.5";
-    try { await api.freeMemory(); }
-    finally { setTimeout(() => (unloadBtn.style.opacity = "1"), 2000); }
   }
 
   function applyReuseMeta(meta: any) {
@@ -821,7 +814,7 @@ export function renderKlein(root: HTMLElement) {
         const enhanced = await promptExpandOv.enhance(getModePrompt(state, state.mode));
         setModePrompt(state, state.mode, enhanced); refreshPromptBox(); persist();
       } catch (e: any) {
-        statusText.textContent = `Auto Enhance failed: ${e.message || e}`;
+        runError = stop.failed(`Auto Enhance failed: ${e.message || e}`);
         samplingActive = false;
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
@@ -833,7 +826,7 @@ export function renderKlein(root: HTMLElement) {
     try {
       statusText.textContent = "Translating…"; await imgBil.ensure(); statusText.textContent = "Queuing…";
     } catch (e: any) {
-      statusText.textContent = `Translate failed: ${e.message || e}`;
+      runError = stop.failed(`Translate failed: ${e.message || e}`);
       samplingActive = false;
       genBtn.style.display = "block";
       stopBtn.style.display = "none";
@@ -904,7 +897,7 @@ function createHelpOverlay() {
     <b>KV Cache</b>: the "KV" button up top cycles Auto/On/Off — Auto uses it only when the model name contains "kv".<br>
     <b>Faceswap</b>: needs a Target (scene) + Source (face) image; the dedicated Face LoRA applies separately from regular LoRAs, max 1.<br>
     <b>Prompt</b>: apply a style template from 📋 Templates, or expand it with a local LLM via 🔍 Expand/LLM.<br>
-    <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · 🗑 Unload VRAM · ⚙ Settings · 🖼 Gallery.
+    <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · ⚙ Settings · 🖼 Gallery.
   `;
   box.append(hdr, body);
   ov.appendChild(box);

@@ -162,16 +162,6 @@ export async function saveMeta(filename: string, subfolder: string, meta: any): 
 
 export { interrupt } from "./comfyClient";
 
-export async function freeMemory(): Promise<void> {
-  await comfyApi
-    .fetchApi("/free", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unload_models: true, free_memory: true }),
-    })
-    .catch(() => {});
-}
-
 export interface QueueStatusResult {
   pending: number;
   running: number;

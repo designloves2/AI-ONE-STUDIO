@@ -6,6 +6,7 @@ import { createSystemMonitorWidget } from "./systemMonitorWidget";
 import { createConsoleLogOverlay } from "./consoleLogOverlay";
 import { createRestartButton } from "./serverRestart";
 import { createBackendSwitch } from "./cloudMode";
+import { createFreeButton } from "./freeMemory";
 import { isCloseGuardEnabled, setCloseGuardEnabled } from "./closeGuard";
 
 export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
@@ -236,6 +237,11 @@ export function createTopbar(opts: { onBrand?: () => void } = {}): HTMLElement {
   closeGuardText.textContent = "Warn on close";
   closeGuardLabel.append(closeGuardChk, closeGuardText);
   bar.appendChild(closeGuardLabel);
+
+  // phones have no menu row: Free memory sits here
+  const freeBtn = createFreeButton();
+  freeBtn.className = "aos-free-phone shrink-0 h-8 px-2 rounded-md text-sm border border-border";
+  bar.appendChild(freeBtn);
 
   const restartBtn = createRestartButton();
   restartBtn.classList.add("aos-restart-btn");

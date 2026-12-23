@@ -5,6 +5,9 @@
 
 ## [Unreleased] — 2026-12-23
 
+### Added
+- **Free memory** (🗑, left of Settings; in the top bar on phones): unloads every model from VRAM and RAM and clears ComfyUI's cache, then shows how much was freed. One button for every tool; it is disabled while ComfyUI is not connected (PORT_LEDGER 205).
+
 ### Fixed
 - MiniMax H3 and ITDA: the settings window no longer covers the two menu rows, so "Close" at the top right can be clicked. Same method as the other tools (PORT_LEDGER 203).
 - MiniMax H3: Postprocess no longer shows "waiting in the ComfyUI queue (0 pending)" while it is running. The waiting notice is now read from ComfyUI's own queue for every H3 run, so it also appears in runs that never showed it (Face Refine, LTX Upscale, clips).
@@ -16,6 +19,9 @@
 - Next Gen and Reuse show the seed and its mode that are really used, on every tool. H3 Image and Character Sheet follow +1 / -1. The FlashVSR "Seed control" setting works, also in the galleries.
 - MiniMax H3: the LIVE preview switch is remembered after a reload.
 - Krea2: the Turbo switch is redrawn when a queue entry is put on the panel.
+- Image tools: a failed prompt translation is recorded as an error by the Next Gen queue instead of counting as done. A Stop is not shown as a failure.
+- MiniMax H3 gallery: the FlashVSR "Seed control" box is now on the screen (it was missing from the Upscale options).
+- Anima and Moss: the button that frees memory did nothing, because its request had no body. Replaced by the shared button below.
 
 ### Removed
 - Qwen 2.1 and 2511 EDIT: "Output Size Source", which had no effect.

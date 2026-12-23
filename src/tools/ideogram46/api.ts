@@ -3,7 +3,7 @@ import { comfyApi } from "../qwen21/comfyClient";
 import { createRunner } from "../../shared/comfyRun";
 import { API, SUBFOLDER } from "./core";
 
-export { uploadImage, viewUrl, outputViewUrl, freeMemory, getQueueStatus } from "../qwen21/api";
+export { uploadImage, viewUrl, outputViewUrl, getQueueStatus } from "../qwen21/api";
 
 // queuePrompt: through the screen's RunningHub switch, else this computer. interrupt also ends Magic Prompt.
 export const { queuePrompt, interrupt } = createRunner("ideogram46", comfyApi);

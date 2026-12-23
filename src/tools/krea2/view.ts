@@ -107,11 +107,10 @@ export function renderKrea2(root: HTMLElement) {
   }
   applyCompareBtnStyle();
 
-  const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", () => unloadVram());
   const settingsBtn = iconBtn("⚙", "Settings", () => settingsOv.show());
   const galleryBtn = iconBtn("🖼", "Gallery", () => openGallery("krea2"));
   const helpBtn = iconBtn("?", "Help", () => helpOv.show());
-  subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, unloadBtn, settingsBtn, galleryBtn, helpBtn);
+  subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, settingsBtn, galleryBtn, helpBtn);
   wrap.appendChild(subBar);
 
   // ── Body: left panel + right preview ─────────────────────────────────────
@@ -444,12 +443,6 @@ export function renderKrea2(root: HTMLElement) {
     renderLeftPanel();
     refreshPromptBox();
     syncSeed();
-  }
-
-  async function unloadVram() {
-    unloadBtn.style.opacity = "0.5";
-    try { await api.freeMemory(); }
-    finally { setTimeout(() => (unloadBtn.style.opacity = "1"), 2000); }
   }
 
   function applyReuseMeta(meta: any) {
@@ -983,7 +976,7 @@ export function renderKrea2(root: HTMLElement) {
         const enhanced = await promptExpandOv.enhance(getModePrompt(state, state.mode));
         setModePrompt(state, state.mode, enhanced); refreshPromptBox(); persist();
       } catch (e: any) {
-        statusText.textContent = `Auto Enhance failed: ${e.message || e}`;
+        runError = stop.failed(`Auto Enhance failed: ${e.message || e}`);
         samplingActive = false;
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
@@ -995,7 +988,7 @@ export function renderKrea2(root: HTMLElement) {
     try {
       statusText.textContent = "Translating…"; await imgBil.ensure(); statusText.textContent = "Queuing…";
     } catch (e: any) {
-      statusText.textContent = `Translate failed: ${e.message || e}`;
+      runError = stop.failed(`Translate failed: ${e.message || e}`);
       samplingActive = false;
       genBtn.style.display = "block";
       stopBtn.style.display = "none";
@@ -1067,7 +1060,7 @@ function createHelpOverlay() {
     <b>ControlNet</b>: enable a Depth or Canny control image in the T2I/I2I left panel. Register the LoRA file once in ⚙ Settings.<br>
     <b>Identity Edit</b>: set the Identity Edit LoRA in ⚙ Settings first. Write the prompt as an instruction.<br>
     <b>Prompt</b>: apply a style/angle/lighting template from 📋 Templates, or expand it with a local LLM (including Model Format/Aesthetic/Seed) or convert an image to a prompt via ⤢ Expand/LLM.<br>
-    <b>Top icons</b>: ↺ Reset (reset current mode) · 🧹 Unload VRAM (unload model) · ⇄ Compare (original/result) · ⚙ Settings · 🖼 Gallery.
+    <b>Top icons</b>: ↺ Reset (reset current mode) · ⇄ Compare (original/result) · ⚙ Settings · 🖼 Gallery.
   `;
   box.append(hdr, body);
   ov.appendChild(box);

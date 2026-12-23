@@ -9,6 +9,7 @@ import { goTo } from "../router";
 import { mountAssetBrowser } from "./reflibBrowser";
 import { assetScreen } from "./studioScreens";
 import { rhSettingsRow } from "./rhScreen";
+import { createFreeButton } from "./freeMemory";
 import { GROUPS, MODELS, UP, SOURCES, openGallery, closeGallery, goScreen, type ImageKey } from "./unifiedGallery";
 
 const TAB_KEY = "tj_image_studio_tab";
@@ -122,7 +123,9 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
     if (sTab) askIfDirty(() => { innerClose(); closeSettings(); });
     else { hideAsset(); const now = current() || ""; void sPick(isVideo(now) ? now : lastModel()); }
   });
-  tail.append(galBtn, gearBtn);
+  const freeBtn = createFreeButton();
+  freeBtn.style.cssText = btnCss(false);
+  tail.append(galBtn, freeBtn, gearBtn);
 
   function paint() {
     const now = current();

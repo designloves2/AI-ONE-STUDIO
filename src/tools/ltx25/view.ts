@@ -3,6 +3,7 @@
 // the node's whole `_buildUI` body, kept as it is (relay loop, Postprocess, Asset tab, gallery, prompt editor, queue
 // handling, resume). Only the ComfyUI-node plumbing is replaced: no LiteGraph widget, the persisted state is the
 // browser copy, the preview events come from comfyClient, the layout is fluid (stacked on small screens).
+import { freeAllMemory, FREE_TITLE } from "../../shared/freeMemory";
 import { registerQueueScreen } from "../../shared/studioQueue";
 import {
   C, BRAND, NODE_W, PREVIEW_SIZE, LEFT_W, PAD, SUBFOLDER, TEMP_PREVIEW_SUBFOLDER, el, clear, loadState, saveState, lastUsedAt, defaultState,
@@ -236,9 +237,10 @@ export function renderLtx25(container: HTMLElement) {
       let settingsOv, helpOv, promptEditOv, galleryOv, commonOv;
       topBar.appendChild(pillsWrap);
       topBar.appendChild(warnTag);
-      topBar.appendChild(iconBtn("🗑", "Unload models / free VRAM", async () => {
-        await freeMemory(); showPopup("VRAM freed.", false);
-      }));
+      // shown only in fullscreen, like ⚙ and 🖼: the shared menu has this button for every tool
+      const freeBtn = iconBtn("🗑", FREE_TITLE, freeAllMemory);
+      freeBtn.classList.add("aos-free-owned");
+      topBar.appendChild(freeBtn);
       const setBtn = iconBtn("⚙", "Settings", () => settingsOv?.show());
       setBtn.classList.add("aos-top-owned"); setBtn.dataset.aos = "settings";
       topBar.appendChild(setBtn);

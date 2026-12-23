@@ -111,11 +111,10 @@ export function renderZImage(root: HTMLElement) {
   }
   applyCompareBtnStyle();
 
-  const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", () => unloadVram());
   const settingsBtn = iconBtn("⚙", "Settings", () => settingsOv.show());
   const galleryBtn = iconBtn("🖼", "Gallery", () => openGallery("zimage"));
   const helpBtn = iconBtn("?", "Help", () => helpOv.show());
-  subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, unloadBtn, settingsBtn, galleryBtn, helpBtn);
+  subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, settingsBtn, galleryBtn, helpBtn);
   wrap.appendChild(subBar);
 
   // ── Body: left panel(Krea2와 동일 450px) + right preview ────────────────────
@@ -436,12 +435,6 @@ export function renderZImage(root: HTMLElement) {
     renderSendTo();
     restorePreviewForMode();
     syncSeed();
-  }
-
-  async function unloadVram() {
-    unloadBtn.style.opacity = "0.5";
-    try { await api.freeMemory(); }
-    finally { setTimeout(() => (unloadBtn.style.opacity = "1"), 2000); }
   }
 
   function applyReuseMeta(meta: any) {
@@ -823,7 +816,7 @@ export function renderZImage(root: HTMLElement) {
         const enhanced = await promptExpandOv.enhance(getModePrompt(state, state.mode));
         setModePrompt(state, state.mode, enhanced); refreshPromptBox(); persist();
       } catch (e: any) {
-        statusText.textContent = `Auto Enhance failed: ${e.message || e}`;
+        runError = stop.failed(`Auto Enhance failed: ${e.message || e}`);
         samplingActive = false;
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
@@ -835,7 +828,7 @@ export function renderZImage(root: HTMLElement) {
     try {
       statusText.textContent = "Translating…"; await imgBil.ensure(); statusText.textContent = "Queuing…";
     } catch (e: any) {
-      statusText.textContent = `Translate failed: ${e.message || e}`;
+      runError = stop.failed(`Translate failed: ${e.message || e}`);
       samplingActive = false;
       genBtn.style.display = "block";
       stopBtn.style.display = "none";
@@ -903,7 +896,7 @@ function createHelpOverlay() {
   body.innerHTML = `
     <b>Modes</b>: T2I, I2I are implemented now. Inpaint/Re-BG/ControlNet/Face Redraw are coming soon.<br>
     <b>Prompt</b>: apply a style/angle/lighting template from 📋 Templates, or expand it with a local LLM or convert an image to a prompt via 🔍 Expand/LLM.<br>
-    <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · 🗑 Unload VRAM · ⚙ Settings · 🖼 Gallery.
+    <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · ⚙ Settings · 🖼 Gallery.
   `;
   box.append(hdr, body);
   ov.appendChild(box);

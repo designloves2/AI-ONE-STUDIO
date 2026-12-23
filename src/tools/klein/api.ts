@@ -149,19 +149,6 @@ export async function saveMeta(filename: string, subfolder: string, meta: any): 
 
 export { interrupt } from "./comfyClient";
 
-// 원본 api_klein.js는 존재하지 않는 /flux_klein/free_memory를 호출해 항상 조용히 실패한다
-// (nodes.py에 해당 라우트가 없음 — Z-Image에만 전용 free_memory 핸들러가 있다). 실제로 동작하도록
-// Krea2와 동일하게 ComfyUI 코어의 범용 /free 엔드포인트를 사용한다.
-export async function freeMemory(): Promise<void> {
-  await comfyApi
-    .fetchApi("/free", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unload_models: true, free_memory: true }),
-    })
-    .catch(() => {});
-}
-
 export interface QueueStatusResult {
   pending: number;
   running: number;

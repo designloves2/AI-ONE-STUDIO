@@ -3,6 +3,7 @@
 // 우측 프리뷰/프롬프트 구조였다. 여기서는 그 정사각형 제약을 버리고, 넓어진 가로 폭을
 // 살려 좌측 컨트롤 레일(고정폭, 스크롤) + 우측 프리뷰/프롬프트(넓은 가변폭)로 재배치했다.
 // 백엔드 연결은 다음 단계(§4-2) — 지금은 정적 UI + 로컬 상태 저장까지만 동작한다.
+import { freeAllMemory, FREE_TITLE } from "../../shared/freeMemory";
 import { assetRegisterButton, assetResult } from "../../shared/assetRegister";
 import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
@@ -466,6 +467,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   subBar.append(
     pillsWrap,
     warnTag,
+    ((b: HTMLElement) => { b.classList.add("aos-free-owned"); return b; })(iconBtn("🗑", FREE_TITLE, freeAllMemory)), // fullscreen only
     ((b: HTMLElement) => { b.classList.add("aos-top-owned"); b.dataset.aos = "settings"; return b; })(iconBtn("⚙", "Settings", () => settingsOv.show())),
     ((b: HTMLElement) => { b.classList.add("aos-top-owned"); b.dataset.aos = "gallery"; return b; })(iconBtn("🖼", "Gallery", () => { if (state.generationMode === "imagegen") imageGalleryOv.show(); else galleryOv.show(); })),
     iconBtn("?", "Help", () => (helpOv.style.display = "flex"))

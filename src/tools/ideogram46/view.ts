@@ -57,10 +57,6 @@ export function renderIdeogram46(root: HTMLElement) {
     clear(modeBarWrap);
     modeBarWrap.appendChild(assetTab.bar(MODES, state.mode, (key) => { state.mode = key; persist(); renderModeBar(); renderMode(); }));
   }
-  const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", async () => {
-    unloadBtn.style.opacity = "0.5";
-    try { await api.freeMemory(); } finally { setTimeout(() => (unloadBtn.style.opacity = "1"), 2000); }
-  });
   const resetBtn = iconBtn("↺", "Reset settings", async () => {
     if (!(await confirmDialog("Reset all settings? Model selection is preserved."))) return;
     const { model, textEncoder, vae } = state;
@@ -76,7 +72,7 @@ export function renderIdeogram46(root: HTMLElement) {
   function applyCompareBtnStyle() {
     compareBtn.style.cssText += `border-radius:6px;padding:4px 8px;font-weight:700;font-size:13px;background:${compareEnabled ? "#ffffff" : C.bg2};color:${compareEnabled ? BRAND : C.muted};border:${compareEnabled ? `2px solid ${BRAND}` : `1px solid ${C.border}`};`;
   }
-  subBar.append(modeBarWrap, el("div", { style: { flex: "1" } }), resetBtn, compareBtn, unloadBtn,
+  subBar.append(modeBarWrap, el("div", { style: { flex: "1" } }), resetBtn, compareBtn,
     iconBtn("⚙", "Settings", () => settingsOv.show()), iconBtn("🖼", "Gallery", () => openGallery("ideogram46")), iconBtn("?", "Manual", () => (helpEl.style.display = "flex")));
   wrap.appendChild(subBar);
 

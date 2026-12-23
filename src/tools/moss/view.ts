@@ -108,11 +108,10 @@ export function renderMoss(root: HTMLElement) {
   }
   applyCompareBtnStyle();
 
-  const unloadBtn = iconBtn("🗑", "Unload RAM/VRAM", () => unloadVram());
   const settingsBtn = iconBtn("⚙", "Settings", () => settingsOv.show());
   const galleryBtn = iconBtn("🖼", "Gallery", () => openGallery("moss"));
   const helpBtn = iconBtn("?", "Help", () => helpOv.show());
-  subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, unloadBtn, settingsBtn, galleryBtn, helpBtn);
+  subBar.append(modeBarWrap, warnTag, spacer, resetBtn, compareBtn, settingsBtn, galleryBtn, helpBtn);
   wrap.appendChild(subBar);
 
   const body = el("div", { style: { flex: "1", minHeight: "0", display: "flex", gap: "10px" } });
@@ -452,12 +451,6 @@ export function renderMoss(root: HTMLElement) {
     renderSendTo();
     restorePreviewForMode();
     syncSeed();
-  }
-
-  async function unloadVram() {
-    unloadBtn.style.opacity = "0.5";
-    try { await api.freeVram(); }
-    finally { setTimeout(() => (unloadBtn.style.opacity = "1"), 2000); }
   }
 
   function applyReuseMeta(meta: any) {
@@ -886,7 +879,7 @@ export function renderMoss(root: HTMLElement) {
         const enhanced = await promptExpandOv.enhance(getModePrompt(state, state.mode));
         setModePrompt(state, state.mode, enhanced); refreshPromptBox(); persist();
       } catch (e: any) {
-        statusText.textContent = `Auto Enhance failed: ${e.message || e}`;
+        runError = stop.failed(`Auto Enhance failed: ${e.message || e}`);
         samplingActive = false;
         genBtn.style.display = "block";
         stopBtn.style.display = "none";
@@ -898,7 +891,7 @@ export function renderMoss(root: HTMLElement) {
     try {
       statusText.textContent = "Translating…"; await imgBil.ensure(); statusText.textContent = "Queuing…";
     } catch (e: any) {
-      statusText.textContent = `Translate failed: ${e.message || e}`;
+      runError = stop.failed(`Translate failed: ${e.message || e}`);
       samplingActive = false;
       genBtn.style.display = "block";
       stopBtn.style.display = "none";
@@ -979,7 +972,7 @@ function createHelpOverlay() {
     <b>INPAINT</b>: paint the area to repaint; only that area follows the prompt, the rest of the picture is kept.<br>
     <b>Size</b>: width and height are snapped to multiples of 16 (1080 renders as 1088).<br>
     <b>Prompt</b>: apply a saved template from 📋 Prompt Preset, or expand it with a local LLM via 🔍 Prompt Edit.<br>
-    <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · 🗑 Unload VRAM · ⚙ Settings · 🖼 Gallery. See the Manual at the bottom of ⚙ Settings for model file details.
+    <b>Top icons</b>: ↺ Reset (full reset, keeps model selection) · ⇌ Compare (original/result) · ⚙ Settings · 🖼 Gallery. See the Manual at the bottom of ⚙ Settings for model file details.
   `;
   box.append(hdr, body);
   ov.appendChild(box);

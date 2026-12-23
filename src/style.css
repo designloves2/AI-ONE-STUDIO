@@ -313,7 +313,11 @@ body {
   body[data-aos-image] main button[title="Reference asset library (images)"] { display: none !important; }
   /* video tools: their Asset / Settings / Gallery buttons too (they come back in fullscreen) */
   .aos-top-owned:not(.aos-fs *):not(:fullscreen *) { display: none !important; }
+  .aos-free-phone { display: none !important; }
 }
+/* Free memory is one shared button (menu row / phone top bar); a tool's own comes back in fullscreen only */
+.aos-free-owned:not(.aos-fs *):not(:fullscreen *) { display: none !important; }
 @media (max-width: 767px) {
+  .aos-free-phone { order: 2 !important; }
   .aos-studio-menu { display: none !important; }
 }

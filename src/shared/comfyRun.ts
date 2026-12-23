@@ -177,5 +177,7 @@ export function createStop(btn: HTMLElement, status: HTMLElement, interrupt: () 
     press() { requested = true; btn.textContent = status.textContent = "Stopping…"; void interrupt(); },
     /** call right before sending */
     check() { if (requested) throw new Error("cancelled"); },
+    /** a step before sending failed: shows it and returns the error for the Next Gen queue ("" after a Stop: a cancel is not a failure) */
+    failed(text: string): string { status.textContent = requested ? "Cancelled." : text; return requested ? "" : text; },
   };
 }

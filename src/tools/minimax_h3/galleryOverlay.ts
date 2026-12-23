@@ -1016,7 +1016,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       el("span", { text: "scale", class: "text-[10.5px]", style: { color: C.muted } }), scaleField,
       el("span", { text: "tile", class: "text-[10.5px]", style: { color: C.muted } }), tileField,
       el("span", { text: "overlap", class: "text-[10.5px]", style: { color: C.muted } }), overlapField,
-      el("span", { text: "seed", class: "text-[10.5px]", style: { color: C.muted } }), seedField,
+      el("span", { text: "seed", class: "text-[10.5px]", style: { color: C.muted } }), seedField, seedModeSel,
       colorFixLabel
     );
   }

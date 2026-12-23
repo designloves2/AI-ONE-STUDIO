@@ -65,7 +65,7 @@ export function renderItda(container: HTMLElement) {
     });
   }
 
-  const root = el("div", { class: "itda-root", style: { display: "flex", flexDirection: "column", height: "100%", background: C.bg0, boxSizing: "border-box", overflow: "hidden", fontFamily: "inherit" } });
+  const root = el("div", { class: "itda-root", style: { position: "relative", display: "flex", flexDirection: "column", height: "100%", background: C.bg0, boxSizing: "border-box", overflow: "hidden", fontFamily: "inherit" } });
   container.appendChild(root);
 
   // ── App Settings (system-wide — Gallery Path + LLM backend/model) ────────

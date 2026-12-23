@@ -29,7 +29,7 @@ export function createItdaSettingsOverlay(): SettingsHandle {
       borderRadius: "10px",
       padding: "16px",
       width: "min(480px, 92vw)",
-      maxHeight: "86vh",
+      maxHeight: "86%",
       overflowY: "auto",
       display: "flex",
       flexDirection: "column",
@@ -41,7 +41,7 @@ export function createItdaSettingsOverlay(): SettingsHandle {
   const ov = el("div", {
     style: {
       display: "none",
-      position: "fixed",
+      position: "absolute", // over the ITDA screen, not the menu rows above it
       inset: "0",
       zIndex: "9998",
       background: "rgba(0,0,0,0.55)",

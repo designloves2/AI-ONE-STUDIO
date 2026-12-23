@@ -57,7 +57,7 @@ export interface SettingsHandle {
 
 export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): SettingsHandle {
   const ov = el("div", {
-    class: "fixed inset-0 z-[9998] flex-col p-3 gap-2 box-border",
+    class: "absolute inset-0 z-[9998] flex-col p-3 gap-2 box-border",
     style: { display: "none", background: "rgba(11,11,11,0.97)" },
   });
 

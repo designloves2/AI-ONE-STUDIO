@@ -3,6 +3,13 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [Unreleased] — 2026-12-23
+
+### Fixed
+- MiniMax H3 and ITDA: the settings window no longer covers the two menu rows, so "Close" at the top right can be clicked. Same method as the other tools (PORT_LEDGER 203).
+- MiniMax H3: Postprocess no longer shows "waiting in the ComfyUI queue (0 pending)" while it is running. The waiting notice is now read from ComfyUI's own queue for every H3 run, so it also appears in runs that never showed it (Face Refine, LTX Upscale, clips).
+- MiniMax H3 Face Refine: with a Random seed, the seed on screen is the one that is rendered.
+
 ## [0.64.2] — 2026-12-23
 
 ### Fixed

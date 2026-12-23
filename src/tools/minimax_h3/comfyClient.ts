@@ -102,6 +102,10 @@ export interface QueueResult {
  * checks /history first in case it already finished while the tab was gone, then falls back to
  * listening for the same events a fresh submission would.
  */
+/** ComfyUI prompt ids this page is waiting for (queued here, or reattached after a reload). */
+const ownPrompts = new Set<string>();
+export const isOwnPrompt = (id: string) => ownPrompts.has(id);
+
 export function queuePrompt(
   promptGraph: Record<string, any> | null,
   opts?: {
@@ -131,6 +135,7 @@ export function queuePrompt(
   const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
     let promptId: string | null = opts?.existingPromptId || null;
+    if (promptId) ownPrompts.add(promptId);
     const outputs: Record<string, any> = {};
 
     // Every save path in this pack produces a plain filename_prefix except
@@ -189,6 +194,7 @@ export function queuePrompt(
     };
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     function cleanup() {
+      if (promptId) ownPrompts.delete(promptId);
       comfyApi.removeEventListener("progress", onProgress);
       comfyApi.removeEventListener("executed", onExecuted);
       comfyApi.removeEventListener("execution_success", onSuccess);
@@ -297,6 +303,7 @@ export function queuePrompt(
         return;
       }
       promptId = data.prompt_id;
+      if (promptId) ownPrompts.add(promptId);
       if (promptId) opts?.onQueued?.(promptId);
 
       // /history poll as a completion fallback for the fresh-submission path too — not just

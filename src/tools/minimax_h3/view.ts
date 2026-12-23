@@ -129,7 +129,7 @@ import {
   saveConfig,
   type PromptSetData,
 } from "./api";
-import { comfyApi, queuePrompt } from "./comfyClient";
+import { comfyApi, isOwnPrompt, queuePrompt } from "./comfyClient";
 import { isCloud, RH_NO } from "../../shared/cloudMode";
 import { needs, localDead } from "../../shared/installDetect";
 import { createImagePromptEdit, imageLibraryRef, imageRefCount, resolveLibraryRefs } from "./imagePromptEdit";
@@ -1287,24 +1287,19 @@ export function renderMinimaxH3(container: HTMLElement) {
     window.clearInterval(queuePollTimer);
     const poll = async () => {
       const q = await getQueueStatus();
-      if (running && !samplingActive) {
-        // 이 화면이 방금 큐잉했지만 아직 진행률(step)이 한 번도 안 들어왔다 — 앞에 다른
-        // 작업이 돌고 있어서 ComfyUI 큐에서 대기 중인 상태일 수 있다. samplingActive가
-        // true로 바뀌는 순간(=내 클립의 첫 스텝이 들어오는 순간) 이 배너는 사라진다.
-        if (q.pending > 0 || q.running > 0) {
-          externalQueueBanner.textContent = `⏳ My generation request is waiting in the ComfyUI queue (${q.pending} pending) — it'll start automatically once earlier jobs finish.`;
-          externalQueueBanner.classList.remove("hidden");
-          externalQueueBanner.classList.add("flex");
-        } else {
-          externalQueueBanner.classList.add("hidden");
-          externalQueueBanner.classList.remove("flex");
-        }
+      // Waiting = one of this page's prompts is in ComfyUI's queue and none of them is running yet. Read from the queue itself:
+      // the runs set samplingActive at different moments (Postprocess never does), so it cannot tell waiting from running.
+      const ownPending = q.pendingPromptIds.filter(isOwnPrompt).length;
+      if (running && ownPending && !q.runningPromptIds.some(isOwnPrompt)) {
+        externalQueueBanner.textContent = `⏳ My generation request is waiting in the ComfyUI queue (${q.pending} pending) — it'll start automatically once earlier jobs finish.`;
+        externalQueueBanner.classList.remove("hidden");
+        externalQueueBanner.classList.add("flex");
         return;
       }
       if (running) {
         // 내 클립은 이미 실행 중 — 그 뒤로 추가로 대기 중인 게 있으면(다른 곳에서 더
         // 큐잉한 경우) 그것만 알려준다.
-        const extraPending = Math.max(0, q.pending);
+        const extraPending = Math.max(0, q.pending - ownPending);
         if (extraPending > 0) {
           externalQueueBanner.textContent = `⚠ ComfyUI queue: ${extraPending} more pending besides this screen's generation.`;
           externalQueueBanner.classList.remove("hidden");
@@ -3993,6 +3988,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     else if (state.seedMode === "decrement") { state.seed = Math.max(0, (state.seed || 0) - 1); seedInput.value = String(state.seed); }
     persist();
     const rs: MinimaxState = JSON.parse(JSON.stringify(state));
+    rs.seedMode = "fixed"; // the reroll above already picked the seed; the graph must use the one on screen
     const click = noLocal && rs.frSelect === "manual" ? rs.frClick : null;
     const rh = rhOn("minimax_h3"); // the switch as it is now, for every pass
     cloudIds.clear();
@@ -7735,6 +7731,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   commonBtn.addEventListener("click", () => commonPromptOv.show());
 
   wrap.dataset.tjNode = "minimax_h3";
+  wrap.style.position = "relative"; // the settings window covers this screen, not the menu rows above it
   wrap.append(depBannerEl, subBar, mainRow, assetRow, pop, promptEditOv.el, imgTemplateOv.el, commonPromptOv.el, galleryOv.el, imageGalleryOv.el, settingsOv.el, helpOv);
   container.appendChild(wrap);
   document.body.appendChild(galleryOv.playerEl); // 풀스크린 플레이어는 다른 모든 것 위에 떠야 하므로 body 직속

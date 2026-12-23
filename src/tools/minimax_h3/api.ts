@@ -714,6 +714,8 @@ export async function stitchClips(
 export interface QueueStatus {
   running: number;
   pending: number;
+  runningPromptIds: string[];
+  pendingPromptIds: string[];
 }
 
 /**
@@ -724,11 +726,18 @@ export interface QueueStatus {
 export async function getQueueStatus(): Promise<QueueStatus> {
   try {
     const r = await fetchApi("/queue");
-    if (!r.ok) return { running: 0, pending: 0 };
+    if (!r.ok) return { running: 0, pending: 0, runningPromptIds: [], pendingPromptIds: [] };
     const d = await r.json();
-    return { running: (d.queue_running || []).length, pending: (d.queue_pending || []).length };
+    const running = (d.queue_running || []) as any[];
+    const pending = (d.queue_pending || []) as any[];
+    return {
+      running: running.length,
+      pending: pending.length,
+      runningPromptIds: running.map((e) => e[1]),
+      pendingPromptIds: pending.map((e) => e[1]),
+    };
   } catch {
-    return { running: 0, pending: 0 };
+    return { running: 0, pending: 0, runningPromptIds: [], pendingPromptIds: [] };
   }
 }
 

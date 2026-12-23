@@ -9,6 +9,16 @@
 - MiniMax H3 and ITDA: the settings window no longer covers the two menu rows, so "Close" at the top right can be clicked. Same method as the other tools (PORT_LEDGER 203).
 - MiniMax H3: Postprocess no longer shows "waiting in the ComfyUI queue (0 pending)" while it is running. The waiting notice is now read from ComfyUI's own queue for every H3 run, so it also appears in runs that never showed it (Face Refine, LTX Upscale, clips).
 - MiniMax H3 Face Refine: with a Random seed, the seed on screen is the one that is rendered.
+- Stop ends only this screen's own job on every tool. It no longer sends the global interrupt, so jobs of other apps on the same ComfyUI keep running, and a job that is still waiting is taken out of the queue (PORT_LEDGER 204).
+- Stop also works before anything is sent (prompt being written or translated) and no longer frees the screen after 6 seconds while the job runs on; H3 and LTX do not start the next clip after a Stop.
+- A job that ComfyUI has dropped (restart, queue cleared) ends with a message instead of waiting forever; the Next Gen queue runs it again.
+- Music: cancelling while the lyrics or the cover are being made no longer sends the song.
+- Next Gen and Reuse show the seed and its mode that are really used, on every tool. H3 Image and Character Sheet follow +1 / -1. The FlashVSR "Seed control" setting works, also in the galleries.
+- MiniMax H3: the LIVE preview switch is remembered after a reload.
+- Krea2: the Turbo switch is redrawn when a queue entry is put on the panel.
+
+### Removed
+- Qwen 2.1 and 2511 EDIT: "Output Size Source", which had no effect.
 
 ## [0.64.2] — 2026-12-23
 

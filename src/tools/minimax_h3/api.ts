@@ -7,6 +7,8 @@ import { LLM_LIVE_CLIENT_ID, noteNativeGraph } from "../../shared/llmLive";
 // 그대로 부르므로, 이 파일만으로도 ComfyUI가 CORS 허용 상태로 켜져 있으면 바로 동작한다
 // (§3-2 comfy-client.ts 전체가 완성되기 전에도 이 기능만은 먼저 살아있게 하기 위함).
 import { API, SUBFOLDER, type UserPipelinePreset } from "./core";
+import { interrupt, tracker } from "./comfyClient";
+import { waitPrompt } from "../../shared/comfyRun";
 
 // TODO(§3-2): comfy-client.ts가 완성되면 이 BASE/fetchApi를 그쪽 공용 클라이언트로 교체.
 const BASE = getComfyBase();
@@ -747,11 +749,7 @@ export async function freeMemory(opts: { unloadModels?: boolean; emptyCache?: bo
   } catch {}
 }
 
-export async function interrupt(promptId?: string) {
-  try {
-    await fetchApi("/interrupt", promptId ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }) } : { method: "POST" });
-  } catch {}
-}
+export { interrupt };
 
 export interface GalleryVideo {
   filename: string;
@@ -829,11 +827,10 @@ const CLIENT_ID = LLM_LIVE_CLIENT_ID;
  * genuinely take a couple minutes on a slow/large model (confirmed live: a real run logged
  * "Prompt executed in 129.19 seconds", just over the old 120s timeout, causing a false
  * "timed out waiting for ComfyUI" even though generation had already finished successfully) —
- * Some local models run even longer than that, so this is generous (20 min) rather than tight —
- * pair it with the Stop button (interrupt()) in promptEdit.ts rather than trying to guess a
- * "safe" ceiling, since a genuinely stuck run should be cancelled by the user, not by a timer.
+ * Some local models run even longer than that, so there is no time limit: a stuck run is ended by the user with the
+ * Stop button (interrupt()) in promptEdit.ts, and one that ComfyUI has dropped ends by itself.
  */
-async function submitGraph(promptGraph: Record<string, any>, timeoutMs = 1_200_000): Promise<Record<string, any>> {
+async function submitGraph(promptGraph: Record<string, any>): Promise<Record<string, any>> {
   const resp = await fetchApi("/prompt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -846,17 +843,11 @@ async function submitGraph(promptGraph: Record<string, any>, timeoutMs = 1_200_0
   }
   const promptId = data.prompt_id as string;
   noteNativeGraph(promptGraph, promptId);   // a TextGenerate graph shows the LLM live line
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    await new Promise((r) => setTimeout(r, 700));
-    const h = await fetchApi(`/history/${promptId}`);
-    const hd = await h.json();
-    const entry = hd[promptId];
-    if (!entry) continue;
-    if (entry.status?.completed) return entry.outputs || {};
-    if (entry.status?.status_str === "error") throw new Error("native generation failed");
-  }
-  throw new Error("timed out waiting for ComfyUI");
+  const run = tracker.start();
+  try {
+    await run.queued(promptId);
+    return (await waitPrompt(promptId, { cancelled: () => run.stopped, pollMs: 700 })).outputs || {};
+  } finally { run.end(); }
 }
 
 // Keep every reference picture whole: pad to the batch size. A core without "Pad" yet stretches

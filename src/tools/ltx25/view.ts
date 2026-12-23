@@ -6,12 +6,13 @@
 import { registerQueueScreen } from "../../shared/studioQueue";
 import {
   C, BRAND, NODE_W, PREVIEW_SIZE, LEFT_W, PAD, SUBFOLDER, TEMP_PREVIEW_SUBFOLDER, el, clear, loadState, saveState, lastUsedAt, defaultState,
-  randomSeed, CLIP_LENGTHS, ASPECTS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, attnBlockedReason, attnForwardBlockedReason,
+  randomSeed, rollSeed, CLIP_LENGTHS, ASPECTS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, attnBlockedReason, attnForwardBlockedReason,
   blockCacheBlockedReason, h3OptimizerBlockedReason, hiresActive, migrateLegacyAccel, continuityModesFor, generationModesFor, configIssues,
   clipPlan, formatDuration, formatClock, alignFrameCount, FPS, resolveResolution, composeClipPrompt, composeStitchedPrompt, clipAssets,
   flLibrarySource, clipFramesFor, clipSecondsFor, normalizeAssetRef, explainGenerationError, promptText, promptFirstFrame, promptEnabled,
   activePrompts
 } from "./core";
+import { isCancel } from "../../shared/comfyRun";
 import { panel, label, button, select, numberField, row, col, modeBar, iconBtn } from "./uiCommon";
 import { loraSelect, openVideoFullscreen, createNodeFullscreen, resolvePipeOverrides, applyOverridesTemp } from "./shims";
 import {
@@ -1910,9 +1911,12 @@ export function renderLtx25(container: HTMLElement) {
       const ppGenBtn = button("▶ Generate", null, "primary");
       ppGenBtn.style.cssText += "width:100%;padding:11px;font-size:13px;";
       ppGenBtn.addEventListener("click", () => runPostprocess({ full: true }));
+      let ppStopRequested = false;
       const ppStopBtn = button("■ Stop", async () => {
-        await interrupt();
+        if (!ppRunning) return;
+        ppStopRequested = true;
         setStatus("Stopping…");
+        await interrupt();
       });
       ppStopBtn.style.flexShrink = "0";
       const ppPreviewWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px",
@@ -1930,7 +1934,7 @@ export function renderLtx25(container: HTMLElement) {
         if (!state.ppSource) { showPopup("Pick a source clip first.", true); return; }
         const steps = ["ppDeblurOn", "ppDenoiseOn", "ppUpscaleOn", "ppSkinRetouchOn", "ppGrainOn", "ppInterpolateOn", "ppResizeOn"];
         if (!steps.some(k => state[k])) { showPopup("Enable at least one effect (A-F) first.", true); return; }
-        ppRunning = true;
+        ppRunning = true; ppStopRequested = false;
         const busyBtn = full ? ppGenBtn : ppPreviewBtn;
         ppGenBtn.disabled = true; ppPreviewBtn.disabled = true;
         busyBtn.textContent = "⏳ Running…"; busyBtn.style.opacity = "0.6";
@@ -2004,6 +2008,7 @@ export function renderLtx25(container: HTMLElement) {
             },
           }, ctx.availability || {});
 
+          if (ppStopRequested) throw new Error("cancelled");   // Stop while the run was being prepared
           setStatus(`Postprocess: ${built.usedSteps.join(" + ")}…`);
           const res = await queuePrompt(built.graph, {
             onProgress: (v, m) => setStatus(`Postprocess: ${built.usedSteps.join(" + ")} — ${Math.round((v / (m || 1)) * 100)}%`),
@@ -2058,6 +2063,7 @@ export function renderLtx25(container: HTMLElement) {
           showPopup(full ? "Postprocess finished — the new file is in the gallery."
             : "Preview ready — compare it, then hit ▶ Generate to produce and save the full clip.", false);
         } catch (e) {
+          if (isCancel(e)) { setStatus("Cancelled."); return; }
           setStatus(`Error: ${e?.message || e}`);
           showPopup(e?.message || String(e), true);
         } finally {
@@ -2285,8 +2291,8 @@ export function renderLtx25(container: HTMLElement) {
                 col([label("Tile overlap"), numberField(state.flashvsrTileOverlap ?? 32,
                   // FlashVSRNodeAdv's own range: 8-512, step 8.
                   v => { state.flashvsrTileOverlap = Math.min(512, Math.max(8, Math.round(v))); persist(); }, 8)]),
-                col([label("Seed"), numberField(state.flashvsrSeed ?? 42,
-                  v => { state.flashvsrSeed = v; persist(); }, 1)]),
+                col([label("Seed"), (ctx.fvsrSeedInput = numberField(state.flashvsrSeed ?? 42,
+                  v => { state.flashvsrSeed = v; persist(); }, 1))]),
               ]),
               row([
                 col([label("Seed control"), select(
@@ -2489,6 +2495,7 @@ export function renderLtx25(container: HTMLElement) {
          { value: "increment", label: "+1" }, { value: "decrement", label: "-1" }],
         state.seedMode, v => { state.seedMode = v; persist(); });
       const seedGenWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "4px", paddingTop: "6px", flexShrink: "0", borderTop: `1px solid ${C.border}` } });
+      const syncSeed = () => { seedInput.value = state.seed ?? 0; seedModeDD.value = state.seedMode; };
       seedGenWrap.appendChild(panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]));
 
       // Every mode shares one fixed bottom slot in leftOuter — normally seedGenWrap
@@ -2505,34 +2512,10 @@ export function renderLtx25(container: HTMLElement) {
 
       const genBtn = button("▶ Generate", null, "primary");
       genBtn.style.cssText += "flex:1;min-width:0;padding:11px;font-size:13px;";
-      // /interrupt is global — it kills whatever ComfyUI is CURRENTLY executing, with no
-      // idea which session queued it. If something else cut in line (see the queue-watch
-      // warning above), this node's own clip might not even be the thing running yet, and
-      // Stop would silently interrupt someone else's generation instead. Check before
-      // firing it, and only bother the user with a confirm when it actually looks like
-      // that's about to happen.
-      async function isOurClipCurrentlyRunning() {
-        try {
-          const r = await api.fetchApi("/queue");
-          const d = await r.json();
-          const running = d.queue_running || [];
-          if (!running.length) return true;   // nothing running — Stop is a no-op either way
-          const key = previewNodeKey(self.id);
-          return running.some(item => item[2] && Object.prototype.hasOwnProperty.call(item[2], key));
-        } catch { return true; }   // couldn't check — don't block the user over that
-      }
       const stopBtn = button("■ Stop", async () => {
-        if (!(await isOurClipCurrentlyRunning())) {
-          const proceed = window.confirm(
-            "What's currently running on the ComfyUI server doesn't look like this node's own clip "
-            + "— it looks like something else got queued ahead of it.\n\n"
-            + "Stop will interrupt whatever IS running right now, which may belong to a different "
-            + "generation. Continue anyway?");
-          if (!proceed) return;
-        }
-        stopRequested = true;
+        stopRequested = true;                 // also ends a run whose prompt has not been sent yet
+        if (running) setStatus("Stopping…");
         await interrupt();
-        setStatus("Stopping after the current clip…");
       });
       stopBtn.style.flexShrink = "0";
       const genRow = row([genBtn, stopBtn]);
@@ -2541,7 +2524,7 @@ export function renderLtx25(container: HTMLElement) {
       // Next Gen: the queue puts a snapshot on this panel and runs the same Generate.
       registerQueueScreen("ltx25", {
         snapshot: () => { const c = JSON.parse(JSON.stringify(state)); c._relay = null; return c; },
-        apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); renderPills(); renderLeft(); },
+        apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); syncSeed(); renderPills(); renderLeft(); },
         run: async () => { lastError = ""; await runGeneration(); return lastError; },
         busy: () => running,
         genBtn, stopBtn, previewBox,
@@ -2763,6 +2746,10 @@ export function renderLtx25(container: HTMLElement) {
             if (state.seedMode === "randomize")      { state.seed = randomSeed(); seedInput.value = state.seed; }
             else if (state.seedMode === "increment") { state.seed = (state.seed || 0) + 1; seedInput.value = state.seed; }
             else if (state.seedMode === "decrement") { state.seed = Math.max(0, (state.seed || 0) - 1); seedInput.value = state.seed; }
+            if (state.upscaleMode === "flashvsr") {
+              state.flashvsrSeed = rollSeed(state.flashvsrSeed ?? 42, state.flashvsrSeedMode);
+              if (ctx.fvsrSeedInput) ctx.fvsrSeedInput.value = state.flashvsrSeed;
+            }
             persist();
           }
 
@@ -2973,6 +2960,7 @@ export function renderLtx25(container: HTMLElement) {
               // recorded while it happens and saved with the clip.
               mem = watchMemory();
               try {
+                if (stopRequested) throw new Error("cancelled");   // Stop while the prompt was being prepared
                 res = await queuePrompt(built.graph, {
                   onProgress: onClipProgress,
                   samplerNode: progressNodes,
@@ -3394,7 +3382,7 @@ export function renderLtx25(container: HTMLElement) {
 
       // Every panel, repainted from `state` — used after a workflow restores settings.
       self._ltx25Repaint = () => {
-        seedInput.value = state.seed ?? 0;
+        syncSeed();
         renderPills();
         renderLeft();
         renderPrompts();

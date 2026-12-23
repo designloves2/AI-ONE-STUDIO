@@ -181,9 +181,7 @@ export async function saveMeta(filename: string, subfolder: string, meta: any): 
   }).catch(() => {});
 }
 
-export async function interrupt(): Promise<void> {
-  await comfyApi.fetchApi("/interrupt", { method: "POST" }).catch(() => {});
-}
+export { interrupt } from "./comfyClient";
 
 // 원본 상단바 Unload 버튼은 API 접두사 없이 코어 /free를 직접 호출한다 (Klein/2511과 동일 패턴).
 export async function freeMemory(): Promise<void> {

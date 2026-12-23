@@ -1,6 +1,7 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
 import { API } from "./core";
+import { createTracker, historyError, lostError, promptGone } from "../../shared/comfyRun";
 import { rhMaybe, rhDone, rhGpu, type RhJob } from "../../shared/rhScreen";
 import { isCloud } from "../../shared/cloudMode";
 // comfyClient.ts — ComfyUI 웹소켓 기반 큐잉/이벤트 클라이언트.
@@ -106,6 +107,10 @@ export interface QueueResult {
 const ownPrompts = new Set<string>();
 export const isOwnPrompt = (id: string) => ownPrompts.has(id);
 
+// Stop reaches this screen's own renders only. Jobs started from the gallery pass { side: true } and are left alone.
+export const tracker = createTracker();
+export const interrupt = tracker.interrupt;
+
 export function queuePrompt(
   promptGraph: Record<string, any> | null,
   opts?: {
@@ -130,10 +135,14 @@ export function queuePrompt(
     rh?: boolean;
     /** a RunningHub run with its own Stop (gallery post-processing) */
     own?: RhJob;
+    /** started from the gallery: the main Stop does not touch it */
+    side?: boolean;
   }
 ): Promise<QueueResult> {
+  const run = opts?.side ? null : tracker.start();
   const here = () => new Promise<QueueResult>(async (resolve, reject) => {
     await connect();
+    if (run?.stopped) { reject(new Error("cancelled")); return; }
     let promptId: string | null = opts?.existingPromptId || null;
     if (promptId) ownPrompts.add(promptId);
     const outputs: Record<string, any> = {};
@@ -193,7 +202,28 @@ export function queuePrompt(
       reject(new Error("cancelled"));
     };
     let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let settled = false, misses = 0;
+    if (run) run.onStopped = () => { cleanup(); reject(new Error("cancelled")); };
+    // Completion fallback: the websocket can be throttled or dropped (hidden tab, tunnel, a reload with a new client id),
+    // and then no event says that the job has finished; the history does. A prompt that is in neither the history nor the
+    // queue is gone (ComfyUI restarted), and nothing will ever arrive for it.
+    async function poll() {
+      const id = promptId!;
+      try {
+        const entry = (await (await comfyApi.fetchApi(`/history/${id}`)).json())[id];
+        if (settled) return;
+        if (entry?.status?.status_str === "error") {
+          cleanup(); reject(historyError(entry));
+        } else if (entry?.status?.completed) {
+          cleanup(); resolve({ byNode: await fixAudioSuffixes({ ...outputs, ...entry.outputs }) });
+        } else if (!entry && ++misses % 2 === 0 && await promptGone(id)) {
+          if (settled) return;
+          cleanup(); reject(run?.stopped ? new Error("cancelled") : lostError());
+        } else opts?.onPoll?.(); // still running — heartbeat for a WS-quiet mobile tab
+      } catch { /* no answer: try again on the next tick */ }
+    }
     function cleanup() {
+      settled = true;
       if (promptId) ownPrompts.delete(promptId);
       comfyApi.removeEventListener("progress", onProgress);
       comfyApi.removeEventListener("executed", onExecuted);
@@ -210,72 +240,12 @@ export function queuePrompt(
     comfyApi.addEventListener("execution_cancelled", onCancelled);
     comfyApi.addEventListener("execution_interrupted", onCancelled);
 
-    if (opts?.existingPromptId) {
-      // 재부착 — 이미 큐에 들어간 작업이니 다시 POST하지 않는다. 탭이 없던 사이에
-      // 이미 끝나 있었을 수도 있으니 /history부터 확인하고, 아니면 위에서 건 리스너가
-      // 다음 progress/executed/success 이벤트를 그대로 받아서 이어간다.
-      try {
-        const h = await comfyApi.fetchApi(`/history/${opts.existingPromptId}`);
-        const hd = await h.json();
-        const entry = hd?.[opts.existingPromptId];
-        if (entry?.status?.completed) {
-          cleanup();
-          const outs: Record<string, any> = {};
-          for (const nodeId in entry.outputs || {}) outs[nodeId] = entry.outputs[nodeId];
-          resolve({ byNode: await fixAudioSuffixes(outs) });
-          return;
-        }
-        if (entry?.status?.status_str === "error") {
-          cleanup();
-          reject(new Error(entry.status?.messages?.map((m: any) => m?.[1]?.exception_message || "").filter(Boolean).join(" ") || "generation failed"));
-          return;
-        }
-      } catch {
-        // /history lookup failing doesn't mean the job is gone — just fall through and
-        // check /queue below instead.
-      }
-      // Not in history (not done, not errored) — confirm it's actually still queued/running
-      // before settling in to wait forever. If ComfyUI restarted while the tab was gone, the
-      // old prompt_id is just gone and no WS event for it will ever arrive; failing fast here
-      // beats leaving the UI stuck on "reconnecting…" indefinitely.
-      try {
-        const q = await comfyApi.fetchApi("/queue");
-        const qd = await q.json();
-        const stillThere = [...(qd.queue_running || []), ...(qd.queue_pending || [])].some((e: any) => e?.[1] === opts.existingPromptId);
-        if (!stillThere) {
-          cleanup();
-          reject(new Error("Previous run not found in the ComfyUI queue — the server may have restarted or it's already gone."));
-          return;
-        }
-      } catch (e) {
-        cleanup();
-        reject(e instanceof Error ? e : new Error("failed to check reconnection status"));
-        return;
-      }
-      // Still queued/running — from here on, normally the WS listeners above catch completion.
-      // But a real tab close+reopen mints a new clientId (comfyClient.ts's CLIENT_ID is
-      // sessionStorage-scoped), so the server keeps routing progress/success events to the old,
-      // now-dead socket and this reattach would otherwise wait forever. Poll /history as a
-      // fallback so completion is still detected even if no WS event ever arrives.
-      const pollId = opts.existingPromptId;
-      pollTimer = setInterval(async () => {
-        try {
-          const h = await comfyApi.fetchApi(`/history/${pollId}`);
-          const hd = await h.json();
-          const entry = hd?.[pollId];
-          if (entry?.status?.completed) {
-            cleanup();
-            const outs: Record<string, any> = {};
-            for (const nodeId in entry.outputs || {}) outs[nodeId] = entry.outputs[nodeId];
-            resolve({ byNode: await fixAudioSuffixes(outs) });
-          } else if (entry?.status?.status_str === "error") {
-            cleanup();
-            reject(new Error(entry.status?.messages?.map((m: any) => m?.[1]?.exception_message || "").filter(Boolean).join(" ") || "generation failed"));
-          }
-        } catch {
-          // transient fetch failure — try again next tick
-        }
-      }, 5000);
+    if (promptId) {
+      // reattach: the job is already queued, so nothing is sent; it may also have finished while the page was away
+      await run?.queued(promptId);
+      if (settled) return;
+      pollTimer = setInterval(poll, 5000);
+      void poll();
       return;
     }
 
@@ -305,41 +275,15 @@ export function queuePrompt(
       promptId = data.prompt_id;
       if (promptId) ownPrompts.add(promptId);
       if (promptId) opts?.onQueued?.(promptId);
-
-      // /history poll as a completion fallback for the fresh-submission path too — not just
-      // reattach. iOS Safari (and any browser) throttles or drops the WS on a long-running
-      // backgrounded tab, especially over a tunnel; the job finishes server-side and the result
-      // sits in /history but no `executed`/`execution_success` event ever reaches this socket,
-      // so the promise would hang forever. Symptom seen in the wild: gallery chunked upscale
-      // stuck on "preparing chunk 1/N" while the ComfyUI console shows "Prompt executed".
-      if (promptId && !pollTimer) {
-        const pid = promptId;
-        pollTimer = setInterval(async () => {
-          try {
-            const h = await comfyApi.fetchApi(`/history/${pid}`);
-            const hd = await h.json();
-            const entry = hd?.[pid];
-            if (entry?.status?.completed) {
-              cleanup();
-              const outs: Record<string, any> = { ...outputs };
-              for (const nodeId in entry.outputs || {}) outs[nodeId] = entry.outputs[nodeId];
-              resolve({ byNode: await fixAudioSuffixes(outs) });
-            } else if (entry?.status?.status_str === "error") {
-              cleanup();
-              reject(new Error(entry.status?.messages?.map((m: any) => m?.[1]?.exception_message || "").filter(Boolean).join(" ") || "generation failed"));
-            } else {
-              opts?.onPoll?.(); // still running — heartbeat for a WS-quiet mobile tab
-            }
-          } catch {
-            // transient fetch failure — retry next tick
-          }
-        }, 5000);
-      }
+      await run?.queued(data.prompt_id);
+      if (!settled) pollTimer = setInterval(poll, 5000);
     } catch (e) {
       cleanup();
       reject(e);
     }
   });
   // the switch above Generate: RunningHub, or this computer when only it can run the graph
-  return opts?.local || !promptGraph || opts?.existingPromptId ? here() : rhMaybe(promptGraph, "minimax_h3", opts?.rh, undefined, opts?.own).then((r) => r ?? here().finally(() => rhDone("minimax_h3")));
+  const sent = opts?.local || !promptGraph || opts?.existingPromptId ? here()
+    : rhMaybe(promptGraph, "minimax_h3", opts?.rh, () => !!run?.stopped, opts?.own).then((r) => r ?? here().finally(() => rhDone("minimax_h3")));
+  return sent.finally(() => run?.end());
 }

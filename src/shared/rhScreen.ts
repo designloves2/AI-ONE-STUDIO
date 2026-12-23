@@ -26,17 +26,9 @@ export const rhConfig = (): Promise<any | null> => call("config").catch(() => nu
 export interface RhJob { cancelled: boolean; send?: () => void; onStart?: () => void }
 const running = new Set<RhJob & { screen: string; own: boolean }>();
 const here = () => [...running].filter((j) => j.screen === screenKey() && !j.own);
-export const rhActive = () => here().length > 0;
 
-// Stop: the screens call ComfyUI's /interrupt; while a RunningHub task of the shown screen runs, that means this task
-const realFetch = window.fetch.bind(window);
-window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-  if (rhActive() && init?.method === "POST" && /\/interrupt$/.test(String(input instanceof Request ? input.url : input))) {
-    here().forEach((j) => { j.cancelled = true; j.send?.(); });   // cancel at once: a task that runs on is charged
-    return Promise.resolve(new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
-  }
-  return realFetch(input, init);
-};
+/** Stop of the shown screen: its RunningHub tasks are cancelled at once, a task that runs on is charged */
+export function rhStop(): void { here().forEach((j) => { j.cancelled = true; j.send?.(); }); }
 
 // ── status line (no sampler progress or preview comes from RunningHub) ──────
 let banner: HTMLElement | null = null;

@@ -359,7 +359,7 @@ export function createImageGalleryOverlay(state: MinimaxState, ctx: ImageGallery
           srcW: v.meta?.w, srcH: v.meta?.h,
         } : null,
       }, ctx.availability || {});
-      const res = await queuePrompt(built.graph, {});
+      const res = await queuePrompt(built.graph, { side: true });
       const o = res.byNode[built.saveNode]?.images?.[0];
       if (!o) throw new Error("no output produced");
       const patched: any = { ...(v.meta || {}), created: Date.now() };

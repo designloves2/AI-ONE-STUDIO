@@ -4,10 +4,10 @@
 // 스티치 — 을 전부 이 도구 전용 오버레이로 이식했다.
 import { rhOn, type RhJob } from "../../shared/rhScreen";
 import { isCloud } from "../../shared/cloudMode";
-import { interrupt } from "./api";
+import { stopPrompt } from "../../shared/comfyRun";
 import { downloadVideo, attachMediaContextMenu } from "../../shared/imageDownload";
 import type { MinimaxState } from "./core";
-import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, computeRtxTarget, framesToSeconds, composeStitchedPrompt } from "./core";
+import { SUBFOLDER, FPS, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, computeRtxTarget, framesToSeconds, composeStitchedPrompt, rollSeed } from "./core";
 import { button, el, clear, confirmDialog, alertDialog, select, numberField } from "../../shared/ui";
 import { wireGalleryTools } from "../../shared/galleryTools";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
@@ -675,7 +675,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
       readout.stop.onclick = () => {
         rhJob.cancelled = true;
         rhJob.send?.();
-        if (isCloud() && cloudId) void interrupt(cloudId);
+        if (isCloud() && cloudId) void stopPrompt(cloudId);
       };
       let chunkFrames = 0, totalFrames = 0;
       try {
@@ -700,6 +700,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
         const cap = copied;
         const res = await queuePrompt(graph, {
           rh: useRh,
+          side: true,
           own: rhJob,
           onProgress: (val, max) => {
             readout.chunkStep(0, 1, val, max);
@@ -723,6 +724,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
           readout.start(`${label} — preparing chunk ${i + 1}/${chunkCount}…`);
           const res = await queuePrompt(graph, {
             rh: useRh,
+            side: true,
             own: rhJob,
             onQueued: watch,
             onProgress: (val, max) => {
@@ -827,6 +829,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     try {
       const res = await queuePrompt(null, {
         existingPromptId: job.promptId,
+        side: true,
         onProgress: (v, m) => upscaleReadout.chunkStep(0, 1, v, m),
         onPoll: () => upscaleReadout.note(`${job.label} · still working (connection quiet)…`),
       });
@@ -871,6 +874,7 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   let upscaleFvsrTileSize = state.flashvsrTileSize ?? 384;
   let upscaleFvsrTileOverlap = state.flashvsrTileOverlap ?? 32;
   let upscaleFvsrSeed = state.flashvsrSeed ?? 42;
+  let upscaleFvsrSeedMode: string = state.flashvsrSeedMode || "fixed";
   // Deblur sharpens at the clip's own resolution and is a separate job from upscaling: its own
   // button runs it alone, and the same select also feeds the Upscale button so one pass can
   // deblur then upscale without writing an intermediate file. Pressing one never triggers the
@@ -886,6 +890,10 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
   const upscaleRunBtn = button("⬆ Run", () => {
     const v = findPost();
     if (!v) return;
+    if (upscaleMethod === "flashvsr") {
+      upscaleFvsrSeed = rollSeed(upscaleFvsrSeed, upscaleFvsrSeedMode);
+      renderUpscaleFvsr();
+    }
     const fvsrParams = {
       model: upscaleFvsrModel, mode: upscaleFvsrMode, scale: upscaleFvsrScale, colorFix: upscaleFvsrColorFix,
       tileSize: upscaleFvsrTileSize, tileOverlap: upscaleFvsrTileOverlap, seed: upscaleFvsrSeed,
@@ -992,7 +1000,9 @@ export function createGalleryOverlay(state: MinimaxState, ctx: GalleryOverlayCtx
     const tileField = numberField(upscaleFvsrTileSize, (v) => { upscaleFvsrTileSize = Math.min(1024, Math.max(32, Math.round(v))); }, 32);
     const overlapField = numberField(upscaleFvsrTileOverlap, (v) => { upscaleFvsrTileOverlap = Math.min(512, Math.max(8, Math.round(v))); }, 8);
     const seedField = numberField(upscaleFvsrSeed, (v) => { upscaleFvsrSeed = v; }, 1);
-    [modelSel, modeSel].forEach((s) => ((s as HTMLElement).style.fontSize = "10.5px"));
+    const seedModeSel = select([{ value: "randomize", label: "Random" }, { value: "fixed", label: "Fixed" }, { value: "increment", label: "+1" }, { value: "decrement", label: "-1" }],
+      upscaleFvsrSeedMode, (v) => { upscaleFvsrSeedMode = v; });
+    [modelSel, modeSel, seedModeSel].forEach((s) => ((s as HTMLElement).style.fontSize = "10.5px"));
     [scaleField, tileField, overlapField, seedField].forEach((f) => ((f as HTMLElement).style.width = "56px"));
     const colorFixLabel = el("label", { class: "flex items-center gap-1 text-[10.5px] cursor-pointer", style: { color: C.text } });
     const colorFixCb = el("input", { type: "checkbox" }) as HTMLInputElement;

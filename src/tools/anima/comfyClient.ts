@@ -1,6 +1,6 @@
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
-import { rhMaybe, rhDone } from "../../shared/rhScreen";
+import { createRunner } from "../../shared/comfyRun";
 // comfyClient.ts — ComfyUI 웹소켓 큐잉/이벤트 클라이언트 (Anima).
 // 다른 도구들과 동일 패턴 — clientId는 탭/페이지 로드마다 새로 발급.
 const BASE = getComfyBase();
@@ -63,74 +63,4 @@ export const comfyApi = {
   },
 };
 
-export interface QueueResult {
-  byNode: Record<string, any>;
-}
-
-export function queuePrompt(promptGraph: Record<string, any>, opts?: { onProgress?: (v: number, m: number) => void; local?: boolean; rh?: boolean }): Promise<QueueResult> {
-  const here = () => new Promise<QueueResult>(async (resolve, reject) => {
-    await connect();
-    let promptId: string | null = null;
-    const outputs: Record<string, any> = {};
-
-    const onProgress = (d: any) => {
-      if (!opts?.onProgress) return;
-      const { value, max } = d || {};
-      if (max) opts.onProgress(value, max);
-    };
-    const onExecuted = (d: any) => {
-      if (d?.prompt_id && promptId && d.prompt_id !== promptId) return;
-      if (d?.node != null && d?.output) outputs[d.node] = d.output;
-    };
-    const onSuccess = (d: any) => {
-      if (d?.prompt_id && promptId && d.prompt_id !== promptId) return;
-      cleanup();
-      resolve({ byNode: outputs });
-    };
-    const onError = (d: any) => {
-      if (d?.prompt_id && promptId && d.prompt_id !== promptId) return;
-      cleanup();
-      reject(new Error(d?.exception_message || "generation failed"));
-    };
-    const onCancelled = (d: any) => {
-      if (d?.prompt_id && promptId && d.prompt_id !== promptId) return;
-      cleanup();
-      reject(new Error("cancelled"));
-    };
-    function cleanup() {
-      comfyApi.removeEventListener("progress", onProgress);
-      comfyApi.removeEventListener("executed", onExecuted);
-      comfyApi.removeEventListener("execution_success", onSuccess);
-      comfyApi.removeEventListener("execution_error", onError);
-      comfyApi.removeEventListener("execution_cancelled", onCancelled);
-      comfyApi.removeEventListener("execution_interrupted", onCancelled);
-    }
-    comfyApi.addEventListener("progress", onProgress);
-    comfyApi.addEventListener("executed", onExecuted);
-    comfyApi.addEventListener("execution_success", onSuccess);
-    comfyApi.addEventListener("execution_error", onError);
-    comfyApi.addEventListener("execution_cancelled", onCancelled);
-    comfyApi.addEventListener("execution_interrupted", onCancelled);
-
-    try {
-      const resp = await comfyApi.fetchApi("/prompt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptGraph, client_id: CLIENT_ID }),
-      });
-      const data = await resp.json();
-      if (data.error) {
-        cleanup();
-        const detail = data.node_errors ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
-        reject(new Error((data.error.message || "queue failed") + detail));
-        return;
-      }
-      promptId = data.prompt_id;
-    } catch (e) {
-      cleanup();
-      reject(e);
-    }
-  });
-  // the switch above Generate: RunningHub, or this computer when only it can run the graph
-  return opts?.local ? here() : rhMaybe(promptGraph, "anima", opts?.rh).then((r) => r ?? here().finally(() => rhDone("anima")));
-}
+export const { queuePrompt, interrupt } = createRunner("anima", comfyApi);

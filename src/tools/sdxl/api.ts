@@ -155,9 +155,7 @@ export async function saveMeta(filename: string, subfolder: string, meta: any): 
   }).catch(() => {});
 }
 
-export async function interrupt(): Promise<void> {
-  await comfyApi.fetchApi("/interrupt", { method: "POST" }).catch(() => {});
-}
+export { interrupt } from "./comfyClient";
 
 export async function freeMemory(): Promise<void> {
   await comfyApi

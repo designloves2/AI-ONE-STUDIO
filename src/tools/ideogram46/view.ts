@@ -17,7 +17,8 @@ import { createTemplateOverlay } from "../../shared/promptTemplateOverlay";
 import { recordPrompt } from "../../shared/promptHistory";
 import { attachPanZoom, createCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
-import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
+import { createStop, isCancel } from "../../shared/comfyRun";
+import { runGen, mountGenLock } from "../../shared/genLock";
 import { mountRhSwitch, rhOn } from "../../shared/rhScreen";
 import { createGalleryOverlay } from "../krea2/galleryOverlay";
 import { comfyApi } from "../qwen21/comfyClient";
@@ -67,7 +68,7 @@ export function renderIdeogram46(root: HTMLElement) {
     if (model) state.model = model;
     if (textEncoder) state.textEncoder = textEncoder;
     if (vae) state.vae = vae;
-    persist(); seedField.value = String(state.seed); renderModeBar(); renderMode();
+    persist(); syncSeed(); renderModeBar(); renderMode();
   });
   resetBtn.style.cssText += `background:#ffffff;color:${BRAND};border:2px solid ${BRAND};border-radius:6px;padding:4px 8px;font-weight:700;`;
   let compareEnabled = true;
@@ -212,6 +213,7 @@ export function renderIdeogram46(root: HTMLElement) {
   seedField.addEventListener("input", () => { state.seed = parseFloat(seedField.value) || 0; persist(); });
   const seedModeSel = el("select", { style: { ...fieldCss } }, [["randomize", "Random"], ["fixed", "Fixed"], ["increment", "+1"], ["decrement", "-1"]].map(([value, text]) => el("option", { value, text }))) as HTMLSelectElement;
   seedModeSel.value = state.seedMode;
+  const syncSeed = () => { seedField.value = String(state.seed ?? 0); seedModeSel.value = state.seedMode; };
   seedModeSel.addEventListener("change", () => { state.seedMode = seedModeSel.value; persist(); });
   // one switch for every mode: EDIT uses the turbotime LoRA, T2I / LAYOUT the T2I turbo LoRA (both picked in Settings)
   const turboView = {
@@ -227,11 +229,8 @@ export function renderIdeogram46(root: HTMLElement) {
   const genBtn = button("▶ Generate", () => runGen("ideogram46", generate), "primary");
   genBtn.style.width = "100%";
   mountGenLock(genBtn);
-  const stopBtn = button("■ Stop", () => {
-    api.interrupt().catch(() => {});
-    statusText.textContent = "Stopping…";
-    window.setTimeout(() => { if (running) { done(); dropGen("ideogram46"); statusText.textContent = "Stopped"; } }, 6000);
-  }, "danger");
+  const stopBtn = button("■ Stop", () => stop.press(), "danger");
+  const stop = createStop(stopBtn, statusText, api.interrupt);
   stopBtn.style.width = "100%";
   stopBtn.style.display = "none";
   leftBottom.append(genBtn, stopBtn);
@@ -260,6 +259,7 @@ export function renderIdeogram46(root: HTMLElement) {
   async function generate() {
     if (running || !modeHandle) return;
     running = true;
+    stop.reset();
     genBtn.style.display = "none"; stopBtn.style.display = "block"; loadingOv.style.display = "flex";
     statusText.textContent = "Queuing…";
     const mode = state.mode;
@@ -293,8 +293,9 @@ export function renderIdeogram46(root: HTMLElement) {
       try { graph = await modeHandle.getGraph(); } finally { cam?.restore?.(); }
       const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       if (!rhOn("ideogram46")) await addLivePreview(graph, "ideogram46", comfyApi);
+      stop.check();
       statusText.textContent = "Generating…";
-      const result = await api.generateGraph(applyGrain(graph, state), (v, m) => { statusText.textContent = `Sampling ${v}/${m}`; });
+      const result = await api.queuePrompt(applyGrain(graph, state), { onProgress: (v, m) => { statusText.textContent = `Sampling ${v}/${m}`; } });
       const im = (result.byNode["IG:save"] as any)?.images?.[0] || (Object.values(result.byNode).find((o: any) => o.images?.length) as any)?.images[0];
       if (!im) throw new Error("no image in the result");
       modeResults[mode] = { filename: im.filename, subfolder: im.subfolder || "", type: im.type || "output" };
@@ -302,8 +303,8 @@ export function renderIdeogram46(root: HTMLElement) {
       if (state.outputMode !== "preview") await api.saveMeta(im.filename, im.subfolder || "", { ...runState, mode, ...(cam?.meta || written?.meta || {}) });
       statusText.textContent = "Done";
     } catch (e: any) {
-      statusText.textContent = e?.message === "cancelled" ? "Stopped" : `Error: ${e.message || e}`;
-      if (e?.message !== "cancelled") runError = e.message || String(e);
+      if (isCancel(e)) statusText.textContent = "Cancelled.";
+      else runError = statusText.textContent = `Error: ${e.message || e}`;
       restorePreview();
     } finally { done(); }
   }
@@ -312,7 +313,7 @@ export function renderIdeogram46(root: HTMLElement) {
   const settingsOv = createSettingsOverlay(state, ctx);
   ctx.onModelsRefreshed = () => renderMode();
   wrap.appendChild(settingsOv.el);
-  const galleryOv = createGalleryOverlay(state, (meta: any) => { Object.assign(state, meta); persist(); seedField.value = String(state.seed); renderModeBar(); renderMode(); }, {
+  const galleryOv = createGalleryOverlay(state, (meta: any) => { Object.assign(state, meta); persist(); syncSeed(); renderModeBar(); renderMode(); }, {
     id: "ideogram46", label: "Ideogram 4.6", folder: SUBFOLDER,
     api: { getGallery: api.getGallery as any, updateImageMeta: api.updateImageMeta, deleteImage: api.deleteImage, openImageFolder: api.openImageFolder, loadMeta: api.loadMeta, copyOutputToInput: api.copyOutputToInput, outputViewUrl: api.outputViewUrl },
   });
@@ -322,7 +323,7 @@ export function renderIdeogram46(root: HTMLElement) {
   let runError = "";
   registerQueueScreen("ideogram46", {
     snapshot: () => JSON.parse(JSON.stringify(state)),
-    apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); seedField.value = String(state.seed); renderModeBar(); renderMode(); },
+    apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); syncSeed(); renderModeBar(); renderMode(); },
     run: async () => { runError = ""; await runGen("ideogram46", generate); return runError; },
     busy: () => running,
     genBtn, stopBtn, previewBox,

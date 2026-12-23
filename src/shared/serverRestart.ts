@@ -2,6 +2,7 @@
 // (POST /manager/reboot)를 그대로 쏜다 — ComfyUI-Manager 웹 UI의 재시작 버튼과 동일한 방식.
 // ComfyUI-Manager가 없으면 이 라우트 자체가 없어서 요청이 실패하고 팝업으로 안내만 한다.
 import { comfyFetch } from "./comfySocket";
+import { stopPrompt } from "./comfyRun";
 import { C } from "../identity";
 import { el } from "./ui";
 
@@ -18,11 +19,8 @@ function confirmRestart(): Promise<boolean> {
         style: { color: C.text, fontSize: "13px", lineHeight: "1.5", whiteSpace: "pre-wrap" },
       })
     );
-    // 강제 큐 정지 — 재시작(서버 전체 재부팅)과 별개로, "지금 서버에서 도는 작업"만
-    // POST /interrupt로 바로 끊는다. /interrupt는 ComfyUI 전역 엔드포인트라 누가 큐에
-    // 넣었는지 구분 안 하고 무조건 끊으므로, 이 화면 것이든 남의 것이든 상관없이 죽는다는
-    // 걸 문구에 명시. Stop 버튼의 "이게 내 클립 맞는지" confirm으로도 못 벗어나는 진짜
-    // 막힌 상황을 위한 별도의 상위 탈출구라, 소유권 판단 없이 바로 쏜다.
+    // Force stop: separate from a restart. It ends the job that is running right now, whoever queued it (the button says
+    // so), as a way out when the server is stuck. The running prompt is named, so nothing that starts after it is hit.
     const forceStopStatus = el("div", { text: "", style: { color: C.muted, fontSize: "11px", minHeight: "14px" } });
     const forceStopBtn = el("button", {
       type: "button", text: "⚠ Force Stop Queue",
@@ -33,7 +31,8 @@ function confirmRestart(): Promise<boolean> {
       forceStopBtn.disabled = true;
       forceStopStatus.textContent = "Sending interrupt…";
       try {
-        await comfyFetch("/interrupt", { method: "POST" });
+        const q = await (await comfyFetch("/queue")).json();
+        for (const it of q.queue_running) await stopPrompt(it[1]);
         forceStopStatus.textContent = "Interrupt sent — whatever was running on the server has been stopped.";
       } catch {
         forceStopStatus.textContent = "Failed to send the interrupt request.";

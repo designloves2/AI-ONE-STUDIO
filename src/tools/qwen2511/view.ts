@@ -43,7 +43,8 @@ import { mountAngleLeft } from "./anglePanel";
 import { withCurrent } from "../../shared/samplerLists";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
-import { runGen, dropGen, mountGenLock } from "../../shared/genLock";
+import { createStop, isCancel } from "../../shared/comfyRun";
+import { runGen, mountGenLock } from "../../shared/genLock";
 import { registerQueueScreen } from "../../shared/studioQueue";
 import { mountRhSwitch } from "../../shared/rhScreen";
 
@@ -337,6 +338,7 @@ export function renderQwen2511(root: HTMLElement) {
     state.seedMode,
     (v) => { state.seedMode = v; persist(); }
   );
+  const syncSeed = () => { seedInput.value = String(state.seed ?? 0); seedModeDD.value = state.seedMode; };
   const seedGenWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", paddingTop: "8px", borderTop: `1px solid ${C.border}` } });
   const turboCtx: any = { persist };
   turboCtx.rerender = () => renderLeftPanel();
@@ -375,7 +377,7 @@ export function renderQwen2511(root: HTMLElement) {
     snapshot: () => JSON.parse(JSON.stringify(state)),
     apply: (snap) => {
       Object.assign(state, JSON.parse(JSON.stringify(snap)));
-      persist(); renderModeBar(); renderLeftPanel(); refreshPromptBox(); seedInput.value = String(state.seed ?? 0);
+      persist(); renderModeBar(); renderLeftPanel(); refreshPromptBox(); syncSeed();
       turboCtx.refreshTurbo?.(); renderSendTo(); restorePreviewForMode();
     },
     run: async () => {
@@ -418,7 +420,7 @@ export function renderQwen2511(root: HTMLElement) {
     refreshPromptBox();
     renderSendTo();
     restorePreviewForMode();
-    seedInput.value = String(state.seed ?? 0);
+    syncSeed();
   }
 
   async function unloadVram() {
@@ -430,6 +432,7 @@ export function renderQwen2511(root: HTMLElement) {
   function applyReuseMeta(meta: any) {
     if (!meta || !meta.mode) return;
     Object.assign(state, meta);
+    syncSeed();
     persist();
     renderModeBar();
     renderLeftPanel();
@@ -670,10 +673,6 @@ export function renderQwen2511(root: HTMLElement) {
       if (state.editRefImages.length < MAX_EDIT_REFS - 2) {
         leftScroll.appendChild(button("+ Add Ref Image", () => { state.editRefImages.push({ filename: null }); persist(); renderLeftPanel(); }));
       }
-      leftScroll.appendChild(panel([
-        label("Output Size Source"),
-        select([{ value: "img1", label: "Match Image 1 size" }, { value: "manual", label: "Manual" }], state.editSizeSource || "img1", (v) => { state.editSizeSource = v; persist(); }),
-      ]));
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
     } else if (state.mode === "inpaint") {
@@ -750,6 +749,7 @@ export function renderQwen2511(root: HTMLElement) {
   startQueuePolling();
 
   // ── Generate / Stop ────────────────────────────────────────────────────
+  const stop = createStop(stopBtn, statusText, api.interrupt);
   async function generate() {
     if (samplingActive) return;
     if (!state.model || state.model === "none") { warnTag.textContent = "⚙ Set Model / Text Encoder / VAE in Settings"; return; }
@@ -782,6 +782,7 @@ export function renderQwen2511(root: HTMLElement) {
     const runKey = resultKey();
 
     samplingActive = true;
+    stop.reset();
     genBtn.style.display = "none";
     stopBtn.style.display = "block";
     statusText.textContent = "Queuing…";
@@ -821,6 +822,7 @@ export function renderQwen2511(root: HTMLElement) {
       try { graph = buildGraph(state); } finally { _turbo?.(); }
       const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       await addLivePreview(graph, "qwen2511", comfyApi);
+      stop.check();
       const result = await queuePrompt(applyGrain(graph, state), {
         onProgress: (v, m) => {
           statusText.textContent = `Sampling ${v}/${m}`;
@@ -840,8 +842,8 @@ export function renderQwen2511(root: HTMLElement) {
       statusText.textContent = "Done";
       progressInner.style.width = "100%";
     } catch (e: any) {
-      statusText.textContent = `Error: ${e.message || e}`;
-      runError = e.message || String(e);
+      if (isCancel(e)) statusText.textContent = "Cancelled.";
+      else runError = statusText.textContent = `Error: ${e.message || e}`;
       restorePreviewForMode();
     } finally {
       samplingActive = false;
@@ -850,19 +852,7 @@ export function renderQwen2511(root: HTMLElement) {
     }
   }
 
-  function stopGeneration() {
-    api.interrupt().catch(() => {});
-    statusText.textContent = "Stopping…";
-    window.setTimeout(() => {
-      if (samplingActive) {
-        samplingActive = false;
-        dropGen("qwen2511");
-        genBtn.style.display = "block";
-        stopBtn.style.display = "none";
-        statusText.textContent = "Stopped";
-      }
-    }, 6000);
-  }
+  function stopGeneration() { stop.press(); }
 
   applyMobileCollapsibleLayout(body, leftPanel, leftScroll, rightPanel);
 

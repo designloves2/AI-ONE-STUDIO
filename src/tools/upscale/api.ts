@@ -1,9 +1,11 @@
 // api.ts — REST calls of the UPSCALE tab (/upscale_one, served by the node pack).
 import { comfyApi } from "../krea2/comfyClient";
+import { createRunner } from "../../shared/comfyRun";
 import type { GalleryImage } from "../krea2/api";
 import { API, SUBFOLDER } from "./core";
 
-export { uploadImage, viewUrl, outputViewUrl, getSeedVR2Models, interrupt } from "../krea2/api";
+export { uploadImage, viewUrl, outputViewUrl, getSeedVR2Models } from "../krea2/api";
+export const { queuePrompt, interrupt } = createRunner("upscale", comfyApi);
 
 async function jsonFetch(path: string, opts?: RequestInit) {
   const r = await comfyApi.fetchApi(path, opts);

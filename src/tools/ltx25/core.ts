@@ -1203,6 +1203,11 @@ export function el(tag, props, children) {
 
 export function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 export function randomSeed() { return Math.floor(Math.random() * 1e15); }
+/** The seed of the next run for a "Seed control" setting. */
+export function rollSeed(seed, mode) {
+  const n = Number(seed) || 0;
+  return mode === "randomize" ? randomSeed() : mode === "increment" ? n + 1 : mode === "decrement" ? Math.max(0, n - 1) : n;
+}
 
 /**
  * A saved asset reference, cleaned: { project, ids, first, last } with real numbers, or null when it

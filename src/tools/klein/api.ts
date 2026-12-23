@@ -147,9 +147,7 @@ export async function saveMeta(filename: string, subfolder: string, meta: any): 
   }).catch(() => {});
 }
 
-export async function interrupt(): Promise<void> {
-  await comfyApi.fetchApi("/interrupt", { method: "POST" }).catch(() => {});
-}
+export { interrupt } from "./comfyClient";
 
 // 원본 api_klein.js는 존재하지 않는 /flux_klein/free_memory를 호출해 항상 조용히 실패한다
 // (nodes.py에 해당 라우트가 없음 — Z-Image에만 전용 free_memory 핸들러가 있다). 실제로 동작하도록

@@ -6,10 +6,9 @@ import {
   loadState, saveState, defaultState, metaLine, buildUpscaleTabGraph, KD_CLOUD_MODELS, KD_VAE, type UpscaleState, type UpscaleKind,
 } from "./core";
 import * as api from "./api";
-import { queuePrompt } from "../krea2/comfyClient";
 import { createGrainControl, applyGrain } from "../../shared/filmGrain";
 import { switchStrip } from "../../shared/switchStrip";
-import { rhMaybe, rhDone, rhOn, mountRhSwitch } from "../../shared/rhScreen";
+import { rhOn, mountRhSwitch } from "../../shared/rhScreen";
 import { isCloud } from "../../shared/cloudMode";
 import { viewListener } from "../../shared/viewScope";
 import { createGalleryOverlay } from "../krea2/galleryOverlay";
@@ -57,7 +56,7 @@ async function run(s: UpscaleState) {
   screen?.paint();
   try {
     // RunningHub, or this computer (switch off / only it can run the graph)
-    const done = (await rhMaybe(graph, "upscale", rh)) ?? await queuePrompt(graph, { local: true, onProgress: (v, m) => { mine.pct = `· ${Math.round((v / m) * 100)}%`; } });
+    const done = await api.queuePrompt(graph, { rh, onProgress: (v, m) => { mine.pct = `· ${Math.round((v / m) * 100)}%`; } });
     const im = (Object.values(done.byNode).find((o: any) => o.images?.length) as any)?.images[0];
     if (!im) throw new Error("no image returned");
     const seconds = Math.round((Date.now() - t0) / 1000);
@@ -73,7 +72,6 @@ async function run(s: UpscaleState) {
   } catch (e: any) {
     lastStatus = e.message === "cancelled" ? "Stopped." : `Error: ${e.message || e}`;
   } finally {
-    rhDone("upscale");
     job = null;
     screen?.paint();
   }

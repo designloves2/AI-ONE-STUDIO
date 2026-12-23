@@ -182,9 +182,7 @@ export async function saveMeta(filename: string, subfolder: string, meta: any): 
   }).catch(() => {});
 }
 
-export async function interrupt(): Promise<void> {
-  await comfyApi.fetchApi("/interrupt", { method: "POST" }).catch(() => {});
-}
+export { interrupt } from "./comfyClient";
 
 // 원본 api.js: Z-Image는 전용 /z_image_turbo/free_memory 엔드포인트를 쓴다 (Krea2의 범용 /free와 다름).
 export async function freeMemory(): Promise<void> {

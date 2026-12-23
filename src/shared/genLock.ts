@@ -25,11 +25,6 @@ export async function runGen(key: GenKey, run: () => Promise<unknown>): Promise<
   try { await run(); } finally { release(); }
 }
 
-/** Stop gave up waiting for the job to answer: free the lock. */
-export function dropGen(key: GenKey): void {
-  if (busy?.key === key) busy = null;
-}
-
 /** Keeps this screen's Generate button in step with the lock. The disabled attribute is left alone. */
 export function mountGenLock(btn: HTMLButtonElement): void {
   const sync = () => {

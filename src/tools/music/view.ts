@@ -31,7 +31,8 @@ import { recordPrompt, markMachine, unmark, historyButton, historySettingsRow } 
 import { attachSensitiveToggle, mediaKey } from "../../shared/sensitiveMedia";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
 import { isCloud, RH_NO } from "../../shared/cloudMode";
-import { mountRhSwitch, rhMaybe, rhOn, rhDone, rhSettingsRow } from "../../shared/rhScreen";
+import { mountRhSwitch, rhMaybe, rhOn, rhDone, rhStop, rhSettingsRow } from "../../shared/rhScreen";
+import { stopPrompt, waitPrompt } from "../../shared/comfyRun";
 
 const UNIQUE_ID = "music_web";
 
@@ -629,20 +630,12 @@ export function renderMusic(container: HTMLElement) {
     const res = await submitPrompt(graph, `MusicMaker · LLM (${role})`);
     if (res.error || (res.node_errors && Object.keys(res.node_errors).length)) throw new Error(res.error?.message || JSON.stringify(res.node_errors));
     const pid = res.prompt_id;
-    for (let i = 0; i < 90; i++) {
-      await new Promise((r) => setTimeout(r, 1500));
-      const h = await comfyApi.fetchApi(`/history/${pid}`).then((r) => r.json()).catch(() => ({}));
-      const e = h[pid]; if (!e) continue;
-      if (e.status?.status_str === "error") throw new Error("TextGenerate execution error — check Console");
-      if (e.status?.completed) {
-        for (const nid of Object.keys(e.outputs || {})) {
-          const t = e.outputs[nid].text;
-          if (Array.isArray(t) && t.length) return String(t[0]);
-        }
-        throw new Error("TextGenerate produced no text");
-      }
+    const e = await waitPrompt(pid, { cancelled: () => stoppedPids.has(pid), pollMs: 1500 });
+    for (const nid of Object.keys(e.outputs || {})) {
+      const t = e.outputs[nid].text;
+      if (Array.isArray(t) && t.length) return String(t[0]);
     }
-    throw new Error("TextGenerate timed out");
+    throw new Error("TextGenerate produced no text");
   }
 
   function stripThinking(text: string) {
@@ -1168,10 +1161,19 @@ export function renderMusic(container: HTMLElement) {
     composeFixed.appendChild(el("div", { style: { marginTop: "6px" } }, [agentJsonBtn]));
   }
 
+  // The prompt a job has on the ComfyUI server: the song itself, or the lyrics / cover step before it.
+  let lastPid: string | null = null;
+  const stoppedPids = new Set<string>();
+  function stopJobPrompt(job: any) {
+    rhStop();
+    const pid = job?.pid || lastPid;
+    if (pid) { stoppedPids.add(pid); void stopPrompt(pid); }
+  }
+
   async function submitPrompt(graph: any, label: string): Promise<any> {
     const body = { prompt: graph, client_id: comfyApi.clientId,
       extra_data: { extra_pnginfo: { workflow: { nodes: [], links: [], extra: { tj_music: label } } } } };
-    return comfyApi.fetchApi("/prompt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()).then((d) => { noteNativeGraph(graph, d?.prompt_id, comfyApi); return d; });
+    return comfyApi.fetchApi("/prompt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()).then((d) => { lastPid = d?.prompt_id || null; noteNativeGraph(graph, d?.prompt_id, comfyApi); return d; });
   }
 
   function cleanTitle(raw: string) {
@@ -1221,7 +1223,7 @@ export function renderMusic(container: HTMLElement) {
     if (!j) return;
     if (j.started && !j.err) {
       j.cancelled = true;
-      comfyApi.fetchApi("/interrupt", { method: "POST" }).catch(() => {});
+      stopJobPrompt(j);
     }
     genQueue = genQueue.filter((x) => x.id !== id);
     const n = genQueue.filter((x) => !x.done && !x.err).length;
@@ -1232,7 +1234,8 @@ export function renderMusic(container: HTMLElement) {
   let queueStopped = false;
   function stopQueue() {
     queueStopped = true;
-    comfyApi.fetchApi("/interrupt", { method: "POST" }).catch(() => {});
+    const cur = genQueue.find((j) => j.started && !j.done && !j.err);
+    if (cur) stopJobPrompt(cur);
     genQueue = [];
     statusEl.textContent = "Stopped";
     renderPlaylist();
@@ -1246,7 +1249,9 @@ export function renderMusic(container: HTMLElement) {
       let job: any;
       while ((job = genQueue.find((j) => !j.done && !j.err))) {
         job.started = true;
+        lastPid = null;
         await processJob(job).catch((e: any) => {
+          if (!genQueue.includes(job)) return;   // cancelled
           job.err = true; job.stage = "Failed — " + String(e.message || e).slice(0, 60);
           paintJob(job);
         });
@@ -1269,6 +1274,7 @@ export function renderMusic(container: HTMLElement) {
 
   async function processJob(job: any) {
     const st = job.snap;
+    const gone = () => !genQueue.includes(job);   // cancelled: nothing more is sent for it
     if (!st.caption && st.captionBrief) {
       job.stage = "Writing prompt…"; paintJob(job);
       // bug (3): this used to hardcode a 2-engine ternary, silently running YuE2 tracks'
@@ -1278,6 +1284,7 @@ export function renderMusic(container: HTMLElement) {
       const c = await llmOnce(role, st.captionBrief, { lyrics: st.lyrics, ...vocalHintsOf(st) });
       if (c) st.caption = c;
     }
+    if (gone()) return;
     if (!st.caption) throw new Error("Caption failed — check LLM settings");
     if (st.instrumental) {
       st.lyrics = "";
@@ -1293,6 +1300,7 @@ export function renderMusic(container: HTMLElement) {
       }
     }
 
+    if (gone()) return;
     const seed = st.seedMode === "fixed" ? st.seed : randomSeed();
     const { graph, meta, seedUsed } = buildMusicGraph({ ...st, seed }, {});
     job.title = meta.title || job.title;
@@ -1301,18 +1309,21 @@ export function renderMusic(container: HTMLElement) {
     if (st.coverCustom) {
       (meta as any).coverImage = st.coverCustom; job.cover = st.coverCustom;   // the user's own cover — no generation
     } else if (st.makeCover) {
-      const cfn = await coverImage(meta, { brief: st.coverBrief || "" }).catch(() => null);
+      const cfn = await coverImage(meta, { brief: st.coverBrief || "", gone }).catch(() => null);
       if (cfn) { (meta as any).coverImage = cfn; job.cover = cfn; }
     }
 
+    if (gone()) return;
     job.stage = "Queued…"; job.pct = 0; paintJob(job);
-    const rh = await rhMaybe(graph, "music", job.rh, () => !genQueue.includes(job));
+    const rh = await rhMaybe(graph, "music", job.rh, gone);
+    if (gone()) { rhDone("music"); return; }
     const res = rh ? { prompt_id: "" } : await submitPrompt(graph, `MusicMaker · ${job.title}`);
     if (res.error || (res.node_errors && Object.keys(res.node_errors).length)) {
       throw new Error(res.error?.message || JSON.stringify(res.node_errors || res.error));
     }
     const pid = res.prompt_id;
     job.pid = pid;
+    if (gone()) { stopJobPrompt(job); rhDone("music"); return; }   // cancelled while it was being sent
     console.info(`[MusicMaker] queued music prompt ${pid} — "${job.title}"`);
 
     const setStage = (nid: any) => {
@@ -1336,17 +1347,10 @@ export function renderMusic(container: HTMLElement) {
     comfyApi.addEventListener("executing", onExec);
     try {
       let outputs: any = rh?.byNode ?? null;
-      for (let i = 0; i < 1200 && !outputs; i++) {
-        await new Promise((r) => setTimeout(r, 2500));
-        if (!genQueue.includes(job)) return;
-        const h = await comfyApi.fetchApi(`/history/${pid}`).then((r) => r.json()).catch(() => ({}));
-        const e = h[pid];
-        if (!e) continue;
-        const s = e.status || {};
-        if (s.status_str === "error" || (s.messages || []).some((m: any) => m[0] === "execution_error")) throw new Error("Execution error — check Console");
-        if (s.completed || s.status_str === "success") outputs = e.outputs;
+      if (!outputs) {
+        try { outputs = (await waitPrompt(pid, { cancelled: gone, pollMs: 2500 })).outputs || {}; }
+        catch (e) { if (gone()) return; throw e; }
       }
-      if (!outputs) throw new Error("Timed out");
       let audio: any = null;
       for (const nid of Object.keys(outputs)) { const a = outputs[nid].audio || outputs[nid].audios; if (Array.isArray(a) && a.length) { audio = a[0]; break; } }
       if (!audio) throw new Error("No audio output");
@@ -1683,7 +1687,7 @@ export function renderMusic(container: HTMLElement) {
       user_brief: brief, title: meta.title || "", style: meta.caption || meta.captionBrief || "",
       has_lyrics: meta.lyrics ? "yes" : "no",
     }, (tt) => coverPrompt = tt.trim());
-    if (!coverPrompt) return null;
+    if (!coverPrompt || opts?.gone?.()) return null;
     const kstate: any = {
       mode: "t2i", model: kcfg.selected_model, textEncoder: kcfg.selected_text_encoder, vae: kcfg.selected_vae,
       prompt: coverPrompt, promptsByMode: { t2i: coverPrompt }, width: 640, height: 640,
@@ -1694,18 +1698,13 @@ export function renderMusic(container: HTMLElement) {
     if (!g) return null;
     const r = await submitPrompt(g.graph || g, "MusicMaker · cover art");
     const pid = r.prompt_id;
+    if (!pid) throw new Error(r.error?.message || "cover queue failed");
+    if (opts?.gone?.()) { stoppedPids.add(pid); void stopPrompt(pid); return null; }
     console.info(`[MusicMaker] queued cover prompt ${pid}`);
-    for (let i = 0; i < 150; i++) {
-      await new Promise((res) => setTimeout(res, 2000));
-      const h = await comfyApi.fetchApi(`/history/${pid}`).then((r) => r.json()).catch(() => ({}));
-      const e = h[pid];
-      if (e && (e.status?.completed || e.status?.status_str === "success")) {
-        for (const nid of Object.keys(e.outputs || {})) {
-          const im = e.outputs[nid].images;
-          if (Array.isArray(im) && im.length) return im[0].filename;
-        }
-        return null;
-      }
+    const e = await waitPrompt(pid, { cancelled: () => stoppedPids.has(pid) || !!opts?.gone?.() });
+    for (const nid of Object.keys(e.outputs || {})) {
+      const im = e.outputs[nid].images;
+      if (Array.isArray(im) && im.length) return im[0].filename;
     }
     return null;
   }

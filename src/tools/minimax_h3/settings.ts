@@ -33,6 +33,8 @@ import {
 } from "./api";
 
 export interface SettingsCtx {
+  /** FlashVSR seed box of the left panel, while it is shown */
+  fvsrSeedInput?: HTMLInputElement;
   persist: () => void;
   showPopup: (msg: string, isError?: boolean) => void;
   refreshPlan?: () => void;

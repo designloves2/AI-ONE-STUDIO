@@ -2663,6 +2663,11 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
 export function randomSeed() {
   return Math.floor(Math.random() * 1e15);
 }
+/** The seed of the next run for a "Seed control" setting. */
+export function rollSeed(seed: number | null | undefined, mode: string): number {
+  const n = Number(seed) || 0;
+  return mode === "randomize" ? randomSeed() : mode === "increment" ? n + 1 : mode === "decrement" ? Math.max(0, n - 1) : n;
+}
 
 /** LoRA trigger words, kept as they are when a prompt is translated (node translate_minimax.js h3ProtectWords). */
 export function h3ProtectWords(state: { loras?: any[] }): string[] {

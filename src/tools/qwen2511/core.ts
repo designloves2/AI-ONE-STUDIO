@@ -92,7 +92,6 @@ export interface QEState {
   editImage1: string | null;
   editImage2: string | null;
   editRefImages: EditRefImage[];
-  editSizeSource: string;
 
   paintSubMode: PaintSubMode;
   inpaintImage: string | null;
@@ -296,7 +295,6 @@ export function defaultState(saved: Partial<QEState> = {}): QEState {
     editImage1: saved.editImage1 || null,
     editImage2: saved.editImage2 || null,
     editRefImages: Array.isArray(saved.editRefImages) ? saved.editRefImages : [],
-    editSizeSource: saved.editSizeSource || "img1",
 
     paintSubMode: saved.paintSubMode || "inpaint",
     inpaintImage: saved.inpaintImage || null,

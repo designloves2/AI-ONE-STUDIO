@@ -69,6 +69,7 @@ import {
   promptEnabled,
   promptText,
   randomSeed,
+  rollSeed,
   resolveResolution,
   saveState,
   turboModesFor,
@@ -155,7 +156,8 @@ import { attachAtComplete } from "../../shared/reflibAt";
 import { ltxUpscaleReady, ltxUpscaleMissing, type LtxLoraEntry } from "./core";
 import { faceRefineReady, faceRefineMissing } from "./core";
 import { attachLeftResize } from "../../shared/leftResize";
-import { mountRhSwitch, rhOn, rhActive } from "../../shared/rhScreen";
+import { mountRhSwitch, rhOn } from "../../shared/rhScreen";
+import { isCancel } from "../../shared/comfyRun";
 import { registerQueueScreen } from "../../shared/studioQueue";
 import { viewListener } from "../../shared/viewScope";
 import { applyRhMemory } from "../../shared/rhModelSearch";
@@ -669,8 +671,8 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
   }
   previewToggleBtn.addEventListener("click", () => {
-    state.previewEnabled = state.previewEnabled === false ? true : false;
-    persist();
+    state.previewEnabled = state.previewEnabled === false;
+    rememberImgConfig({ preview_enabled: state.previewEnabled });   // the server's value wins on the next load
     refreshPreviewToggleBtn();
   });
   refreshPreviewToggleBtn();
@@ -3991,7 +3993,6 @@ export function renderMinimaxH3(container: HTMLElement) {
     rs.seedMode = "fixed"; // the reroll above already picked the seed; the graph must use the one on screen
     const click = noLocal && rs.frSelect === "manual" ? rs.frClick : null;
     const rh = rhOn("minimax_h3"); // the switch as it is now, for every pass
-    cloudIds.clear();
     const chain = !click && rs.frSelect === "manual" && Array.isArray(rs.frChainPicks) && rs.frChainPicks.length > 1
       ? rs.frChainPicks : null;
 
@@ -4033,9 +4034,9 @@ export function renderMinimaxH3(container: HTMLElement) {
         lastMeta = built.meta;
         let r;
         try {
+          if (stopRequested) throw new Error("cancelled");   // Stop while the pass was being prepared
           r = await queuePrompt(built.graph, {
             rh,
-            onQueued: (id) => { cloudIds.add(id); if (stopRequested) interrupt(id); },
             onProgress: (v, m) => {
               setStepProgress(chain ? (i + (v || 0) / (m || 1)) : v, chain ? chain.length : m);
               setStatus(`Face Refine${passLabel} · step ${v}/${m}`);
@@ -4103,8 +4104,8 @@ export function renderMinimaxH3(container: HTMLElement) {
       barInner.style.width = "100%";
       try { refreshGallery(); } catch {}
     } catch (e: any) {
-      if (e.message === "Stopped.") {
-        setStatus("Stopped.");
+      if (isCancel(e)) {
+        setStatus("Cancelled.");
       } else {
         const why = explainGenerationError(e.message);
         setStatus(why ? `Error: ${why}` : `Error: ${e.message}`);
@@ -4547,7 +4548,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       await ensureEnglishPrompts("image");
       const previewRes = resolveResolution(state.imgAspect || "2:3 Portrait", state.imgPreviewMp ?? 0.2);
       const finalRes = resolveResolution(state.imgAspect || "2:3 Portrait", (state.imgOfficialMp ?? 16) * 1.048576);
-      const seed = state.seedMode === "fixed" ? (state.seed ?? 0) : randomSeed();
+      const seed = rollSeed(state.seed, state.seedMode);
       if (state.seedMode !== "fixed") { state.seed = seed; persist(); seedInput.value = String(seed); }
       const turboKey = subMode === "ref2i" ? "imgTurboLoraRef2i" : "imgTurboLoraT2i";
       // R2I with Asset Library references: @tokens -> <Picture N>, asset files copied into input/
@@ -4582,6 +4583,7 @@ export function renderMinimaxH3(container: HTMLElement) {
             if (step && total) showStepBar(previewBox, step, total);
           });
         }
+        if (stopRequested) throw new Error("cancelled");
         res = await queuePrompt(built.graph, {
           rh: useRh,
           samplerNode: built.sampler,
@@ -4624,6 +4626,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       showPopup(opts.final ? "Image finished — saved to output." : "Preview ready.", false);
       try { refreshGallery(); } catch {}
     } catch (e: any) {
+      if (isCancel(e)) { setStatus("Cancelled."); return; }
       const why = explainGenerationError(e.message);
       setStatus(`Error: ${why || e.message}`);
       showPopup(why || e.message, true);
@@ -4662,7 +4665,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       const finalRes = resolveResolution(state.imgAspect || "2:3 Portrait", state.imgFinalMp ?? 1.0);
       const firstPassRes = state.charSheetUseLatentUpscale
         ? resolveResolution(state.imgAspect || "2:3 Portrait", state.charSheetFirstPassRatio ?? 0.36) : null;
-      const seed = state.seedMode === "fixed" ? (state.seed ?? 0) : randomSeed();
+      const seed = rollSeed(state.seed, state.seedMode);
       if (state.seedMode !== "fixed") { state.seed = seed; persist(); seedInput.value = String(seed); }
       const subjectStem = (state.charSheetSubjectName || "Character").replace(/[^\w-]+/g, "_");
       const built = buildCharacterSheetVideoGraph(state, ctx.availability || {}, {
@@ -4676,6 +4679,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         width: finalRes.width, height: finalRes.height, seed,
         filenamePrefix: `${state.imgSaveSubfolder || state.saveSubfolder || SUBFOLDER}/${subjectStem}_${Date.now()}`,
       });
+      if (stopRequested) throw new Error("cancelled");
       const res = await queuePrompt(built.graph, {
         local: true,
         onProgress: (v: number, m: number) => setStatus(`Character Sheet — ${Math.round((v / (m || 1)) * 100)}%`),
@@ -4698,6 +4702,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       showPopup("Character Sheet finished — pick 🖼 View & Edit Sheet to swap any shot.", false);
       renderLeft();
     } catch (e: any) {
+      if (isCancel(e)) { setStatus("Cancelled."); return; }
       const why = explainGenerationError(e.message);
       setStatus(`Error: ${why || e.message}`);
       showPopup(why || e.message, true);
@@ -5264,7 +5269,7 @@ export function renderMinimaxH3(container: HTMLElement) {
                   col([label("Tile overlap"), numberField(state.flashvsrTileOverlap ?? 32,
                     // FlashVSRNodeAdv's own range: 8-512, step 8.
                     (v) => { state.flashvsrTileOverlap = Math.min(512, Math.max(8, Math.round(v))); persist(); }, 8)]),
-                  col([label("Seed"), numberField(state.flashvsrSeed ?? 42, (v) => { state.flashvsrSeed = v; persist(); }, 1)]),
+                  col([label("Seed"), (ctx.fvsrSeedInput = numberField(state.flashvsrSeed ?? 42, (v) => { state.flashvsrSeed = v; persist(); }, 1))]),
                 ]),
                 row([
                   col([label("Seed control"), select(
@@ -6027,6 +6032,11 @@ export function renderMinimaxH3(container: HTMLElement) {
     (info.full ? genBtn : ppPreviewBtn).textContent = info.full ? "⏳ Running…" : "⏳ Preview…";
     setPpBusy(true, !!info.full, info.source || "");
   }
+  function ppFailed(e: any) {
+    if (isCancel(e)) { setStatus("Cancelled."); return; }
+    setStatus(`Error: ${e?.message || e}`);
+    showPopup(e?.message || String(e), true);
+  }
   async function ppBusyOff() {
     setPpBusy(false);
     ppRunning = false; running = false; stopRequested = false;
@@ -6128,6 +6138,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       const reattachId = inFlightId || undefined;
       if (reattachId) setStatus(`Postprocess: reconnecting to segment ${i + 1}/${N} after the reload…`);
       inFlightId = null;
+      if (stopRequested && !reattachId) throw new Error("cancelled");
       const r = await queuePrompt(built.graph, {
         onProgress: prog, samplerNode: sampler, existingPromptId: reattachId, local: true,
         onQueued: (pid: string) => { R.curPromptId = pid; if (state._ppRelay) { state._ppRelay.curPromptId = pid; persist(); } },
@@ -6348,6 +6359,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         await ppRunSegments(state._ppRelay);
         return;
       }
+      if (stopRequested) throw new Error("cancelled");
       prog = ppProgress(info);
       prog.start();
       const res = await queuePrompt(builtRun.graph, {
@@ -6359,8 +6371,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       });
       await ppFinish(res, info);
     } catch (e: any) {
-      setStatus(`Error: ${e?.message || e}`);
-      showPopup(e?.message || String(e), true);
+      ppFailed(e);
     } finally {
       prog?.stop();
       if (state._ppRelay) { state._ppRelay = null; persist(); }
@@ -6383,7 +6394,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       startClock(); if (R.startedAt) runStart = R.startedAt;
       R.resumed = true;
       try { await ppRunSegments(R); }
-      catch (e: any) { setStatus(`Error: ${e?.message || e}`); showPopup(e?.message || String(e), true); }
+      catch (e: any) { ppFailed(e); }
       finally { state._ppRelay = null; persist(); await ppBusyOff(); }
       return;
     }
@@ -6403,8 +6414,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       const res = await queuePrompt(null, { onProgress: prog.onProgress, existingPromptId: R.promptId });
       await ppFinish(res, R);
     } catch (e: any) {
-      setStatus(`Error: ${e?.message || e}`);
-      showPopup(e?.message || String(e), true);
+      ppFailed(e);
     } finally {
       prog.stop();
       state._ppRelay = null; persist();
@@ -6424,6 +6434,7 @@ export function renderMinimaxH3(container: HTMLElement) {
     state.seedMode,
     (v) => { state.seedMode = v; persist(); }
   );
+  const syncSeed = () => { seedInput.value = String(state.seed ?? 0); seedModeDD.value = state.seedMode; };
   const seedGenWrap = el("div", { class: "flex flex-col gap-1.5 pt-2 shrink-0 border-t border-border" });
   const seedRowPanel = panel([row([col([label("SEED"), seedInput]), col([label("MODE"), seedModeDD])])]);
   seedGenWrap.appendChild(seedRowPanel);
@@ -6462,11 +6473,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   genBtn.className = "flex-1 py-2.5 text-sm whitespace-nowrap";
   const stopBtn = button("■ Stop", null);
   stopBtn.className += " shrink-0";
-  stopBtn.title = "Interrupt whatever ComfyUI is currently running — works even if this page didn't start it (e.g. a queue sent before a disconnect, or from another session).";
-  // 예전엔 이 세션이 직접 큐를 넣었을 때만(running===true) 활성화됐는데, 그러면 "실수로 큐를
-  // 보냈는데 연결이 끊겨서 이 세션은 running=false인 채 새로고침됐다" 같은 경우 Stop을 아예
-  // 누를 수가 없었다. /interrupt는 어차피 ComfyUI 전역 인터럽트라 누가 큐를 넣었는지와 무관하게
-  // 항상 보낼 수 있어야 한다 — 그래서 상시 활성화로 바꾼다.
+  stopBtn.title = "Stop this screen's own run. Other jobs on the ComfyUI server are not touched.";
   const genRow = row([genBtn, stopBtn]);
   seedGenWrap.appendChild(genRow);
   mountRhSwitch(genRow);
@@ -6478,7 +6485,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // Next Gen: the queue puts a snapshot on this panel and runs the same Generate.
   registerQueueScreen("minimax_h3", {
     snapshot: () => JSON.parse(JSON.stringify(state)),
-    apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); renderPills(); renderLeft(); renderPrompts(); },
+    apply: (snap) => { Object.assign(state, JSON.parse(JSON.stringify(snap))); persist(); syncSeed(); renderPills(); renderLeft(); renderPrompts(); },
     run: async () => { lastError = ""; await dispatchGenerate(); return lastError; },
     busy: () => running,
     genBtn, stopBtn, previewBox,
@@ -6730,6 +6737,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         applyPreviewOffState();
         let r;
         try {
+        if (stopRequested && !reattachId) throw new Error("cancelled");
         r = await queuePrompt(built.graph, {
           local: true,
           // LTX segments don't fit H3's curClip/totClip-driven setStepProgress() — drive the
@@ -6800,10 +6808,10 @@ export function renderMinimaxH3(container: HTMLElement) {
       barInner.style.width = "100%";
       try { refreshGallery(); } catch {}
     } catch (e: any) {
-      if (e.message === "Stopped." || e.message === "cancelled") {
-        setStatus("Stopped.");
+      delete state._ltxRelay; persist();   // stopped or failed: a reload must not start it again
+      if (isCancel(e)) {
+        setStatus("Cancelled.");
       } else {
-        delete state._ltxRelay; persist();
         const why = explainGenerationError(e.message);
         setStatus(why ? `Error: ${why}` : `Error: ${e.message}`);
         showPopup(why || e.message, true);
@@ -6821,7 +6829,6 @@ export function renderMinimaxH3(container: HTMLElement) {
   }
 
   genBtn.addEventListener("click", () => dispatchGenerate());
-  const cloudIds = new Set<string>(); // RunningHub tasks of this run, so Stop cancels exactly these
   async function dispatchGenerate(): Promise<void> {
     if (isCloud() && state.generationMode === "ltxupscale") {
       showPopup(RH_NO, true);
@@ -6871,6 +6878,10 @@ export function renderMinimaxH3(container: HTMLElement) {
         if (state.seedMode === "randomize") { state.seed = randomSeed(); seedInput.value = String(state.seed); }
         else if (state.seedMode === "increment") { state.seed = (state.seed || 0) + 1; seedInput.value = String(state.seed); }
         else if (state.seedMode === "decrement") { state.seed = Math.max(0, (state.seed || 0) - 1); seedInput.value = String(state.seed); }
+        if (state.upscaleMode === "flashvsr") {
+          state.flashvsrSeed = rollSeed(state.flashvsrSeed ?? 42, state.flashvsrSeedMode);
+          if (ctx.fvsrSeedInput) ctx.fvsrSeedInput.value = String(state.flashvsrSeed);
+        }
         persist();
       }
 
@@ -6908,7 +6919,6 @@ export function renderMinimaxH3(container: HTMLElement) {
       const active = activePrompts(rs);
       if (!active.length) throw new Error("No prompts are switched on.");
       totClip = active.length;
-      cloudIds.clear();
       // 예전엔 "활성 프롬프트 1개일 때만" 노출했는데, 런 시작 시 패널 전체를 스냅샷
       // 고정(위 rs)하는 지금은 그 제약이 필요 없다 — 몇 클립짜리 런이든 실행 중이면
       // 항상 노출해서 다음 런을 계속 대기열에 쌓을 수 있게 한다.
@@ -6982,7 +6992,7 @@ export function renderMinimaxH3(container: HTMLElement) {
           busy++;
           try {
             if (stopRequested) throw new Error("cancelled");
-            return await queuePrompt(graph, { onQueued: (id) => { cloudIds.add(id); if (stopRequested) interrupt(id); } });
+            return await queuePrompt(graph);
           } finally { busy--; waiting.shift()?.(); }
         });
         cloudJobs.forEach((j) => j.catch(() => {})); // awaited in order below
@@ -7060,12 +7070,13 @@ export function renderMinimaxH3(container: HTMLElement) {
         };
         let res;
         try {
-          res = cloudJobs ? await cloudJobs[pos].catch(async (e) => { for (const id of cloudIds) await interrupt(id); throw e; }) : await queuePrompt(built.graph, {
+          if (stopRequested && !reattachId && !cloudJobs) throw new Error("cancelled");   // Stop while the clip was being prepared
+          res = cloudJobs ? await cloudJobs[pos].catch(async (e) => { stopRequested = true; await interrupt(); throw e; }) : await queuePrompt(built.graph, {
             rh: useRh,
             onProgress: onClipProgress,
             samplerNode: progressNodes,
             existingPromptId: reattachId,
-            onQueued: (promptId) => cloudIds.add(promptId) && saveRunProgress({ pos, totClip, clipRecords: [...clipRecords], prevCheckpointName, chainFrame, promptId, savedAt: Date.now(), runState: rs }),
+            onQueued: (promptId) => saveRunProgress({ pos, totClip, clipRecords: [...clipRecords], prevCheckpointName, chainFrame, promptId, savedAt: Date.now(), runState: rs }),
             onPoll: () => setStatus(`Clip ${curClip}/${totClip} · still rendering (connection quiet)…`),
           });
         } finally {
@@ -7278,60 +7289,10 @@ export function renderMinimaxH3(container: HTMLElement) {
     }
   }
 
-  // /interrupt는 ComfyUI 전역 엔드포인트라 "지금 서버에서 실행 중인 것"을 그냥 죽인다 —
-  // 어느 세션/탭이 큐에 넣었는지는 전혀 구분하지 않는다. 다른 노드/세션이 새치기해서 지금
-  // 그게 실행 중이면 Stop이 이 화면의 클립이 아니라 엉뚱한 남의 생성 작업을 끊어버린다.
-  // /queue의 queue_running[0] 그래프에 이 화면 고유 프리뷰 키(라이브 프리뷰 소켓 필터링에
-  // 쓰는 것과 동일)가 있는지 봐서, 없으면 확인창을 띄운다. /queue 조회 자체가 실패하면
-  // 판단 불가이니 사용자를 막지 않고 그냥 통과시킨다.
-  async function confirmStopIsOurs(): Promise<boolean> {
-    if (isCloud() || rhActive()) return true; // Stop cancels this screen's own RunningHub tasks only
-    try {
-      const r = await comfyApi.fetchApi("/queue");
-      const q = await r.json();
-      const runningEntry = (q.queue_running || [])[0];
-      if (!runningEntry) return true; // 아무것도 안 돌고 있으면 Stop은 어차피 영향 없음
-      const prompt = runningEntry[2] || {};
-      const isOurs = Object.prototype.hasOwnProperty.call(prompt, previewNodeKey(instanceId));
-      if (isOurs) return true;
-      // 프리뷰 브라우저는 window.confirm을 억제해 조용히 false를 반환한다(→ Stop이 먹통).
-      // 공용 confirmDialog 오버레이 사용 — SPEC_MINIMAX_H3_PER_CLIP_OVERRIDE.md §9.
-      return confirmDialog(
-        "The job currently running on the ComfyUI server doesn't look like this screen's clip — Stop may interrupt someone else's generation. Continue anyway?"
-      );
-    } catch {
-      return true; // 조회 실패 — 판단 불가, 사용자 발 묶지 않기
-    }
-  }
-
-  stopBtn.addEventListener("click", async () => {
-    if (!(await confirmStopIsOurs())) return;
-    // running이 false여도(새로고침 등으로 이 세션이 추적을 놓쳤거나, 애초에 이 세션이 큐를
-    // 넣은 게 아니어도) 그냥 인터럽트를 보낸다 — /interrupt는 ComfyUI 전역 신호라 누가 큐를
-    // 넣었는지와 무관하게 항상 유효하다("실수로 큐 보냈는데 연결 끊겨서 못 멈춘다" 방지).
-    if (!running) {
-      await interrupt();
-      showPopup("Sent an interrupt signal to ComfyUI.", false);
-      return;
-    }
-    stopRequested = true;
-    setStatus("Stopping after the current clip…");
-    if (isCloud() && cloudIds.size) for (const id of cloudIds) await interrupt(id);
-    else await interrupt();
-    // ComfyUI가 인터럽트를 받아도, 웹소켓 이벤트가 (재연결/HMR 등으로) 유실되면
-    // await queuePrompt(...)가 영원히 안 풀려서 버튼이 계속 비활성 상태로 남을 수 있다.
-    // 몇 초 안에 실제로 멈추지 않으면 화면만이라도 강제로 되돌린다 — 사용자가 "Stop을
-    // 눌렀는데 아무 반응이 없다"고 느끼는 상황을 만들지 않기 위한 안전장치.
-    window.setTimeout(() => {
-      if (!running) return;
-      running = false;
-      stopRequested = false;
-      genBtn.disabled = false;
-      genBtn.textContent = "▶ Generate";
-      stopClock();
-      setStatus("Stopped (no response — forced reset). Please check the ComfyUI queue.");
-      showPopup("Sent the stop signal but got no completion response, so the screen was reset forcibly.", true);
-    }, 6000);
+  stopBtn.addEventListener("click", () => {
+    stopRequested = true;                 // also ends a run whose prompt has not been sent yet
+    if (running) setStatus("Stopping…");
+    void interrupt();
   });
 
   // 프리뷰 창 초기화 — 라이브 토글과 반대쪽(좌상단)에 배치.
@@ -7397,7 +7358,7 @@ export function renderMinimaxH3(container: HTMLElement) {
         else if (meta.accel === "solattn") state.attnBackend = "solattn_kijai";
         else if (["none", "sage", "ck", "solattn_kijai", "sla"].includes(meta.accel)) state.attnBackend = meta.accel;
       }
-      if (meta.seed != null) { state.seed = meta.seed; state.seedMode = "fixed"; }
+      if (meta.seed != null) { state.seed = meta.seed; state.seedMode = "fixed"; syncSeed(); }
       if (meta.turboLora != null) state.turboLora = meta.turboLora;
       if (meta.turboLoraReference != null) state.turboLoraReference = meta.turboLoraReference;
       if (meta.turboLoraStrength != null) state.turboLoraStrength = meta.turboLoraStrength;
@@ -7564,7 +7525,7 @@ export function renderMinimaxH3(container: HTMLElement) {
       (state as any)[turboKey] = meta.imgTurboLora;
     }
     if (meta.imgTurboLoraStrength != null) state.imgTurboLoraStrength = meta.imgTurboLoraStrength;
-    if (meta.seed != null) { state.seed = meta.seed; state.seedMode = "fixed"; seedInput.value = String(meta.seed); }
+    if (meta.seed != null) { state.seed = meta.seed; state.seedMode = "fixed"; syncSeed(); }
     persist();
     renderPills(); renderLeft(); renderPrompts();
     return true;

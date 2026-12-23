@@ -121,7 +121,6 @@ export interface Q21State {
   editAnnotStrokes: any[];
   editRefAnnotations: Record<number, string>;
   editRefAnnotationStrokes: Record<number, any[]>;
-  editSizeSource: string;
 
   // Paint (Inpaint / Outpaint)
   paintSubMode: PaintSubMode;
@@ -314,7 +313,6 @@ export function defaultState(saved: Partial<Q21State> = {}): Q21State {
     editAnnotStrokes: Array.isArray(saved.editAnnotStrokes) ? saved.editAnnotStrokes : [],
     editRefAnnotations: saved.editRefAnnotations && typeof saved.editRefAnnotations === "object" ? { ...saved.editRefAnnotations } : {},
     editRefAnnotationStrokes: saved.editRefAnnotationStrokes && typeof saved.editRefAnnotationStrokes === "object" ? { ...saved.editRefAnnotationStrokes } : {},
-    editSizeSource: saved.editSizeSource || "img1",
 
     paintSubMode: saved.paintSubMode || "inpaint",
     inpaintImage: saved.inpaintImage || null,

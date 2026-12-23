@@ -1,9 +1,12 @@
 // api.ts — Ideogram 4.6 server calls (node web/ideogram46/api_ideogram46.js, API="/ideogram46_one").
-import { comfyApi, queuePrompt as comfyQueue } from "../qwen21/comfyClient";
-import { rhMaybe, rhDone } from "../../shared/rhScreen";
+import { comfyApi } from "../qwen21/comfyClient";
+import { createRunner } from "../../shared/comfyRun";
 import { API, SUBFOLDER } from "./core";
 
-export { uploadImage, viewUrl, outputViewUrl, interrupt, freeMemory, getQueueStatus } from "../qwen21/api";
+export { uploadImage, viewUrl, outputViewUrl, freeMemory, getQueueStatus } from "../qwen21/api";
+
+// queuePrompt: through the screen's RunningHub switch, else this computer. interrupt also ends Magic Prompt.
+export const { queuePrompt, interrupt } = createRunner("ideogram46", comfyApi);
 
 async function json(path: string, opts?: RequestInit) {
   const r = await comfyApi.fetchApi(path, opts);
@@ -35,16 +38,9 @@ export async function loadMeta(filename: string, subfolder: string): Promise<any
 }
 export async function saveMeta(filename: string, subfolder: string, meta: any) { await post(`${API}/save_meta`, { filename, subfolder: subfolder || "", meta }).catch(() => {}); }
 
-/** The generation graph: through the screen's RunningHub switch, else this computer. */
-export async function generateGraph(graph: any, onProgress: (v: number, m: number) => void) {
-  const rh = await rhMaybe(graph, "ideogram46");
-  if (rh) return rh;
-  try { return await comfyQueue(graph, { local: true, onProgress }); } finally { rhDone("ideogram46"); }
-}
-
 /** Runs an enhance graph (one PreviewAny output) on this computer and returns its text. */
 export async function queueText(graph: any): Promise<string> {
-  const done = await comfyQueue(graph, { local: true });
+  const done = await queuePrompt(graph, { local: true });
   const text = done.byNode["IG:text"]?.text?.[0];
   if (!text) throw new Error("Magic Prompt returned no text");
   return text;

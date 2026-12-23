@@ -10,7 +10,7 @@ import { wireGalleryTools } from "../../shared/galleryTools";
 import { createGallerySidebar, DRAG_TYPE } from "../../shared/gallerySidebar";
 import { mountGalleryLayout, keepScroll, scrollKeeper } from "../../shared/galleryLayout";
 import { fullWindowGallery } from "../../shared/galleryFull";
-import { composeStitchedPrompt, C, BRAND, el, clear, SUBFOLDER, framesToSeconds, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, FPS, computeRtxTarget } from "./core";
+import { composeStitchedPrompt, C, BRAND, el, clear, SUBFOLDER, framesToSeconds, UPSCALE_MODES, FLASHVSR_MODELS, FLASHVSR_MODES, FPS, computeRtxTarget, rollSeed } from "./core";
 import { button, select, numberField } from "./uiCommon";
 import { galleryPageSize, fetchFirst, mergeUnique, loadMoreButton } from "../../shared/galleryMore";
 import {
@@ -541,7 +541,7 @@ export function createGalleryOverlay(state, ctx) {
   fvsrTileIn.value = String(state.flashvsrTileSize ?? 384);
   const fvsrOverlapIn = el("input", { type: "number", min: "8", max: "512", step: "8", style: smallInput("48px") });
   fvsrOverlapIn.value = String(state.flashvsrTileOverlap ?? 32);
-  const fvsrSeedIn = el("input", { type: "number", step: "1", style: smallInput("84px") });
+  const fvsrSeedIn = el("input", { type: "number", step: "1", title: "0 = random seed", style: smallInput("84px") });
   fvsrSeedIn.value = String(state.flashvsrSeed ?? 42);
   const fvsrSeedModeSel = el("select", { style: smallSelect("62px") },
     [{ v: "randomize", t: "Random" }, { v: "fixed", t: "Fixed" }, { v: "increment", t: "+1" }, { v: "decrement", t: "-1" }]
@@ -932,7 +932,7 @@ export function createGalleryOverlay(state, ctx) {
     try {
       const res = entry.status?.completed
         ? { byNode: entry.outputs || {} }
-        : await waitForHistory(job.promptId, { onProgress: (v, m) => {
+        : await waitForHistory(job.promptId, { side: true, onProgress: (v, m) => {
             upProg.chunkStep(0, 1, v, m);
             const pct = m ? (v / m) * 100 : 0;
             ctx.reportGalleryJob?.(job.label, pct, `${Math.round(pct)}% · ${v}/${m}`);
@@ -1020,6 +1020,7 @@ export function createGalleryOverlay(state, ctx) {
         const { graph, saveNode } = buildFn(inputFile, stem, {});
         prog.busy(`${label}… — keep this tab open (this takes minutes)`);
         const res = await queuePrompt(graph, {
+          side: true,
           onProgress: (val, max) => { prog.chunkStep(0, 1, val, max); mirrorProgress(0, 1, val, max); },
           onQueued: (pid) => stashPostJob({
             promptId: pid, saveNode, label, postInfo,
@@ -1042,6 +1043,7 @@ export function createGalleryOverlay(state, ctx) {
           });
           prog.busy(`${label} — preparing chunk ${i + 1}/${chunkCount}…`);
           const res = await queuePrompt(graph, {
+          side: true,
             onProgress: (val, max) => { prog.chunkStep(i, chunkCount, val, max); mirrorProgress(i, chunkCount, val, max); },
           });
           const out = res.byNode[saveNode]?.images?.[0] || res.byNode[saveNode]?.gifs?.[0];
@@ -1092,7 +1094,7 @@ export function createGalleryOverlay(state, ctx) {
       colorFix: fvsrColorFixCb.checked,
       tileSize: Math.min(1024, Math.max(32, parseInt(fvsrTileIn.value, 10) || 384)),
       tileOverlap: Math.min(512, Math.max(8, parseInt(fvsrOverlapIn.value, 10) || 32)),
-      seed: Number.isFinite(parseInt(fvsrSeedIn.value, 10)) ? parseInt(fvsrSeedIn.value, 10) : 42,   // 0 = random (the graph builder draws it)
+      seed: fvsrSeedIn.value = rollSeed(Number.isFinite(parseInt(fvsrSeedIn.value, 10)) ? parseInt(fvsrSeedIn.value, 10) : 42, fvsrSeedModeSel.value),
     } : null;
     const rtxSizeMode = rtxSizeModeSel.value;
     // This file's own probed resolution — Short/Long/W×H each compute against it, not a

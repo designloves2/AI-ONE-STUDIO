@@ -26,6 +26,7 @@ const MAX_TRIES = 3; // an entry cut off this many times is dropped (it may be w
 const screens = new Map<ToolId, QueueScreen>();
 const controls = new Map<ToolId, { next: HTMLButtonElement; line: HTMLElement }>();
 let items: Item[] = [], current: Item | null = null;
+let lost = false; // the server dropped the prompt of the entry in flight (comfyRun.ts says so just before that run ends)
 let ready = false, started = false, paused = false, pumping = false, leaving = false, failed = ""; // failed: one line per entry that failed
 let ov: HTMLElement | null = null, list: HTMLElement | null = null, goBtn: HTMLButtonElement | null = null;
 
@@ -214,12 +215,13 @@ async function pump() {
       if (!(await serverAlive())) { await waitIdle(); continue; }
       current = items.shift()!;
       current._qTries = (current._qTries || 0) + 1;
+      lost = false;
       paint();
       let error = "";
       try { error = await run(current); } catch (e: any) { error = e.message || String(e); }
       if (leaving) break; // the page is going away: what is saved stays as it is
       if (!current) continue; // the user stopped the queue
-      if (!(await serverAlive())) { items.unshift(current); current = null; paint(); await waitIdle(); continue; }
+      if (lost || !(await serverAlive())) { items.unshift(current); current = null; paint(); await waitIdle(); continue; }
       if (error) failed += `${failed ? "\n" : ""}${label(current.model)}: ${error}`;
       current = null; paint();
     }
@@ -229,6 +231,7 @@ async function pump() {
 /** Takes the saved queue back at once, and carries on when the server is idle. Call once at start. */
 export async function startStudioQueue(): Promise<void> {
   window.addEventListener("beforeunload", (e) => { if (current || items.length) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("tj-run-lost", () => { if (current) lost = true; });
   window.addEventListener("pagehide", () => { leaving = true; ready = false; });
   // A video run cut off by the reload is redone by that screen itself: don't run the entry that was in flight twice.
   const left: ToolId[] = [];

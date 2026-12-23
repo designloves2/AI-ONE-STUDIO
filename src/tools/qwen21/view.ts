@@ -44,7 +44,8 @@ import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore"
 import { withCurrent } from "../../shared/samplerLists";
 import { attachPanZoom, createCompareView as createSharedCompareView } from "../../shared/panZoom";
 import { attachLeftResize } from "../../shared/leftResize";
-import { runGen, dropGen, mountGenLock, holdGen } from "../../shared/genLock";
+import { createStop, isCancel } from "../../shared/comfyRun";
+import { runGen, mountGenLock, holdGen } from "../../shared/genLock";
 import { registerQueueScreen } from "../../shared/studioQueue";
 import { mountRhSwitch, rhOn } from "../../shared/rhScreen";
 function loadLlmState(): PromptEditLlmState { return loadLLMSettings(); }
@@ -412,6 +413,7 @@ export function renderQwen21(root: HTMLElement) {
     state.seedMode,
     (v) => { state.seedMode = v; persist(); }
   );
+  const syncSeed = () => { seedInput.value = String(state.seed ?? 0); seedModeDD.value = state.seedMode; };
   const seedGenWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", paddingTop: "8px", borderTop: `1px solid ${C.border}` } });
   const turboCtx: any = { persist };
   turboCtx.rerender = () => renderLeftPanel();
@@ -448,7 +450,7 @@ export function renderQwen21(root: HTMLElement) {
     snapshot: () => JSON.parse(JSON.stringify(state)),
     apply: (snap) => {
       Object.assign(state, JSON.parse(JSON.stringify(snap)));
-      persist(); renderModeBar(); renderLeftPanel(); refreshPromptBox(); seedInput.value = String(state.seed ?? 0);
+      persist(); renderModeBar(); renderLeftPanel(); refreshPromptBox(); syncSeed();
       turboCtx.refreshTurbo?.(); renderSendTo(); restorePreviewForMode();
     },
     run: async () => {
@@ -498,7 +500,7 @@ export function renderQwen21(root: HTMLElement) {
     refreshPromptBox();
     renderSendTo();
     restorePreviewForMode();
-    seedInput.value = String(state.seed ?? 0);
+    syncSeed();
   }
 
   async function unloadVram() {
@@ -510,6 +512,7 @@ export function renderQwen21(root: HTMLElement) {
   function applyReuseMeta(meta: any) {
     if (!meta || !meta.mode) return;
     Object.assign(state, meta);
+    syncSeed();
     persist();
     renderModeBar();
     renderLeftPanel();
@@ -840,10 +843,6 @@ export function renderQwen21(root: HTMLElement) {
       renderExtraGrid();
       leftScroll.appendChild(extraWrap);
 
-      leftScroll.appendChild(panel([
-        label("Output Size Source"),
-        select([{ value: "img1", label: "Match Image 1 size" }, { value: "manual", label: "Manual" }], state.editSizeSource || "img1", (v) => { state.editSizeSource = v; persist(); }),
-      ]));
       leftScroll.appendChild(panel([label("Sampling"), samplingSection()]));
       leftScroll.appendChild(panel([label("LoRA"), loraSection(() => state.loras)]));
       // 📁 Folder Sequence: every image of a folder goes into Image 1 in turn, prompt fixed, own size.
@@ -851,8 +850,8 @@ export function renderQwen21(root: HTMLElement) {
       // Image 1 (and its annotation) is put back to what it was afterwards.
       mountFolderSequence(leftScroll, state, { persist, isBusy: () => samplingActive, hold: () => holdGen("qwen21"), runOne: async (image: string, { index, baseName, width, height, target }: any) => {
         if (index === 0) seqRh = rhOn("qwen21");   // one backend for the whole sequence
-        const keep = { img: state.editImage1, annot: state.editAnnotImage, strokes: state.editAnnotStrokes, size: state.editSizeSource };
-        state.editImage1 = image; state.editAnnotImage = null; state.editAnnotStrokes = []; state.editSizeSource = "img1";
+        const keep = { img: state.editImage1, annot: state.editAnnotImage, strokes: state.editAnnotStrokes };
+        state.editImage1 = image; state.editAnnotImage = null; state.editAnnotStrokes = [];
         (state as any)._seqName = baseName.replace(/[\/:*?"<>|]/g, "_");
         (state as any)._seqSize = { w: target.w, h: target.h, origW: width, origH: height };
         (card1 as any)._setFilename?.(image);
@@ -860,7 +859,7 @@ export function renderQwen21(root: HTMLElement) {
         try { await generate(); }
         finally {
           seqRun = false; delete (state as any)._seqName; delete (state as any)._seqSize;
-          state.editImage1 = keep.img; state.editAnnotImage = keep.annot; state.editAnnotStrokes = keep.strokes; state.editSizeSource = keep.size;
+          state.editImage1 = keep.img; state.editAnnotImage = keep.annot; state.editAnnotStrokes = keep.strokes;
           persist(); (card1 as any)._setFilename?.(keep.annot || keep.img);
         }
         if (!seqOk) throw new Error(seqErr || warnTag.textContent || statusText.textContent || "failed");
@@ -1102,6 +1101,7 @@ export function renderQwen21(root: HTMLElement) {
   // status line instead of alert) and the result is saved under the image's own file name (state._seqName).
   let seqRun = false, seqErr: string | null = null, seqOk = false;
   let seqRh: boolean | undefined;
+  const stop = createStop(stopBtn, statusText, api.interrupt);
   async function generate() {
     if (samplingActive) return;
     if (!state.model || state.model === "none") { warnTag.textContent = "⚙ Set Model / Text Encoder / VAE in Settings"; return; }
@@ -1142,6 +1142,7 @@ export function renderQwen21(root: HTMLElement) {
     const runKey = resultKey();
 
     samplingActive = true;
+    stop.reset();
     genBtn.style.display = "none";
     stopBtn.style.display = "block";
     statusText.textContent = "Queuing…";
@@ -1185,6 +1186,7 @@ export function renderQwen21(root: HTMLElement) {
       try { graph = state.mode === "pose" ? await preparePoseGraph() : buildGraph(state); } finally { _turbo?.(); }
       const runState = JSON.parse(JSON.stringify(state)) as typeof state;   // saved with the picture: the panel may change while it renders
       await addLivePreview(graph, "qwen21", comfyApi);
+      stop.check();
       const result = await queuePrompt(applyGrain(graph, state), {
         rh: seqRun ? seqRh : undefined,
         onProgress: (v, m) => {
@@ -1207,8 +1209,8 @@ export function renderQwen21(root: HTMLElement) {
       if (out) seqOk = true; else seqErr = "no image in the result";
     } catch (e: any) {
       seqErr = e?.message === "cancelled" ? "cancelled" : String(e?.message || e);
-      statusText.textContent = `Error: ${e.message || e}`;
-      runError = e.message || String(e);
+      if (isCancel(e)) statusText.textContent = "Cancelled.";
+      else runError = statusText.textContent = `Error: ${e.message || e}`;
       restorePreviewForMode();
     } finally {
       samplingActive = false;
@@ -1219,20 +1221,7 @@ export function renderQwen21(root: HTMLElement) {
     }
   }
 
-  function stopGeneration() {
-    api.interrupt().catch(() => {});
-    statusText.textContent = "Stopping…";
-    window.setTimeout(() => {
-      if (samplingActive) {
-        samplingActive = false;
-        dropGen("qwen21");
-        genBtn.style.display = "block";
-        stopBtn.style.display = "none";
-        loadingOv.style.display = "none";
-        statusText.textContent = "Stopped";
-      }
-    }, 6000);
-  }
+  function stopGeneration() { stop.press(); }
 
   applyMobileCollapsibleLayout(body, leftPanel, leftScroll, rightPanel);
 

@@ -149,8 +149,11 @@ MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. 
 **Thinking 스위치**: 모든 LLM 호출(프롬프트 작성, 이미지 분석, 번역, MusicMaker)이 스위치 하나를 같이 씁니다. **기본은 꺼짐**(바로 대답)이고, 켜면 먼저 생각한 뒤 답해서 느려지고 출력 토큰이 더 필요합니다. 모든 LLM 설정 탭과 Translation 탭에 있으며, 한 곳에서 바꾸면 모두 바뀝니다. **생각하기를 끌 수 없는 모델도 있어서**, 그런 모델은 꺼 두어도 생각할 수 있습니다.
 <sub>**One Thinking switch** for every LLM call (prompt writing, picture analysis, translation, MusicMaker), **off by default**. On = the model reasons first: slower, and it needs more output tokens. It is in every LLM settings tab and in Translation; a change applies everywhere. Some models cannot turn thinking off and may still think while the switch is off. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.101.0+.</sub>
 
-**Basalt LLM 서버 스위치**: 이 PC에서 로컬 LLM 서버 Basalt가 돌고 있을 때만 LLM 설정 탭의 Thinking 아래에 보입니다. **기본은 꺼짐**입니다. 켜면 앱이 생성이나 로컬 LLM으로 VRAM을 쓰기 직전에 Basalt가 모델을 내리고, 마지막 작업이 끝난 1분 뒤에 다시 받습니다. RunningHub·OpenRouter·다른 PC의 서버를 쓸 때는 내리지 않습니다.
-<sub>**Basalt LLM server switch**, shown under Thinking only on a PC where a Basalt server runs, **off by default**. While it is on, Basalt unloads right before this app needs the VRAM and takes requests again one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.3+.</sub>
+**Basalt LLM 서버 스위치**: 이 PC에서 로컬 LLM 서버 Basalt가 돌고 있을 때만 LLM 설정 탭의 Thinking 아래에 보입니다. **기본은 꺼짐**입니다. 켜면 앱이 생성이나 로컬 LLM으로 VRAM을 쓰기 직전에 Basalt가 모델을 내리고, 마지막 작업이 끝난 1분 뒤에 다시 받습니다. RunningHub·OpenRouter·다른 PC의 서버를 쓸 때는 내리지 않습니다. RunningHub 모드에서도 이 PC의 LLM을 부를 때는 같은 규칙을 따릅니다. 모델이 다시 올라오는 데 30~40초쯤 걸리므로, 그 사이의 첫 LLM 요청은 그만큼 늦게 답합니다.
+<sub>**Basalt LLM server switch**, shown under Thinking only on a PC where a Basalt server runs, **off by default**. While it is on, Basalt unloads right before this app needs the VRAM and takes requests again one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. In RunningHub mode, calls to an LLM on this PC follow the same rule. Loading the model again takes about 30 to 40 seconds, so the first LLM request in that time answers that much later. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.3+.</sub>
+
+**로컬 LLM 모델 목록**: ComfyUI Native 목록에는 safetensors 파일만, Local GGUF 목록에는 GGUF 파일만 나옵니다. 모델을 자동으로 골라 주지 않으므로, 고르지 않았거나 저장된 파일이 없어졌으면 "— choose a model —"이 보입니다. 화면을 열어 둔 채 파일을 넣거나 지워도 목록이 저절로 바뀝니다.
+<sub>**Local LLM model lists**: ComfyUI Native shows safetensors files only, Local GGUF shows GGUF files only. No model is picked for you: an empty choice, or a saved file that is gone, shows "— choose a model —". Files added or removed while a page is open appear by themselves.</sub>
 
 ### 업스케일 · 이미지 생성 · 네이티브 LLM 옵션 / Upscale, image generation, native LLM options
 - **ReCaVSR · RelayVSR**: H3 왼쪽 Upscale 섹션과 Postprocess ▸ C. Upscale 에서 고를 수 있는 두 영상 초해상 방식입니다. 모델 파일은 설정(⚙) ▸ UpScale Model 탭에서 고릅니다(ReCaVSR 는 `ComfyUI-ReCaVSR` 팩, RelayVSR 는 ComfyUI 코어 노드). ReCaVSR 옵션: Scale · Color fix · Decoder · Kernels · Encoder · Seed · KV offload. RelayVSR 옵션: **Seed 하나**(기본 42 고정, 같은 클립이면 같은 결과; 바꾸면 다른 변주). 배율은 모델이 정합니다(x2 파일은 2배, x4 파일은 4배; 16GB 카드는 x2 쌍 권장).
@@ -285,7 +288,7 @@ This site can't do anything on its own. You need both of these first:
    <br><sub>**A running ComfyUI server** (default: `http://127.0.0.1:8188`, requires the
    `--enable-cors-header` flag).</sub>
 2. ComfyUI에 [`ComfyUI-TJ_NODE_STUDIO_ONE`](https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE)
-   커스텀 노드 패키지(**v1.101.0 이상**)와 그 의존 노드들이 설치되어 있어야 합니다. 이 사이트가 호출하는
+   커스텀 노드 패키지(**v1.102.3 이상**)와 그 의존 노드들이 설치되어 있어야 합니다. 이 사이트가 호출하는
    `/qwen2511_one`, `/qwenimage21_one`, `/flux_klein`, `/krea2_one`, `/z_image_turbo`, `/sdxl_one`,
    `/minimax_h3_one`, `/ltx25_one`, `/ideogram46_one`, `/upscale_one` 같은 API 경로는 전부 이 커스텀 노드 패키지가 ComfyUI 안에 등록하는
    백엔드 라우트이며, 모델 목록 조회부터 실제 생성, Settings 저장까지 전부 이 경로를 통해
@@ -293,7 +296,7 @@ This site can't do anything on its own. You need both of these first:
    빈 껍데기**입니다.
    <br><sub>ComfyUI must have the
    [`ComfyUI-TJ_NODE_STUDIO_ONE`](https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE)
-   custom node package (**v1.101.0 or newer**) and its dependency nodes installed. Every API path this site calls —
+   custom node package (**v1.102.3 or newer**) and its dependency nodes installed. Every API path this site calls —
    `/qwen2511_one`, `/qwenimage21_one`, `/flux_klein`, `/krea2_one`, `/z_image_turbo`, `/sdxl_one`,
    `/minimax_h3_one`, `/ltx25_one`, `/ideogram46_one`, `/upscale_one` — is a backend route this custom node package registers inside ComfyUI;
    model listing, actual generation, and even saving Settings all go through it. Without this

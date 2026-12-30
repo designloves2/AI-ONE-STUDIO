@@ -27,7 +27,7 @@ port **8778**) and opens it in a window. Closing the app stops the server. Built
 
 - Build needs Rust (MSVC), Node, WebView2 and the Windows SDK's `rc.exe` folder on PATH
   (`C:\Program Files (x86)\Windows Kits\10\bin\<version>\x64`); without it `tauri build` stops with "RC.EXE not found".
-- **Portable zip** (`AI-ONE-STUDIO_<version>_portable.zip`): `ai-one-studio.exe` from `src-tauri/target/release/` plus the
+- **Portable zip** (`AI-ONE-STUDIO_<version>_x64-portable.zip`): `ai-one-studio.exe` from `src-tauri/target/release/` plus the
   contents of `src-tauri/bundle/` (node.exe, serve.mjs, comfy_paths.json, server-lib, dist, package.json) in one folder.
   Unzip anywhere and run the exe; no install. It still keeps `connection.json` and the window's saved settings under
   `%APPDATA%\cloud.tjtj.aionestudio`, and needs WebView2.
@@ -51,8 +51,14 @@ existing browser data is not there at first. Keep the port fixed at 8778 or the 
 
 ## Updates and releases
 - On every start the app reads `https://github.com/designloves2/AI-ONE-STUDIO/releases/latest/download/latest.json` and offers newer versions.
-- Per release: bump version -> `npm run app:build` (signing env) -> normal release (`gh release create vX.Y.Z` / tag push) ->
-  `node scripts/release-app.mjs` uploads the installer and `latest.json`. A "latest" release without `latest.json` makes the update check fail silently.
+- Per release (the order used for v0.66.0, so that "latest" never points at a release without its files):
+  1. Bump the version, `npm run app:build` (signing env), commit, annotated tag `vX.Y.Z`, `git push origin master vX.Y.Z`.
+  2. `gh release create vX.Y.Z --verify-tag --latest=false --title vX.Y.Z --notes-file <the CHANGELOG section>`
+  3. `node scripts/release-app.mjs` uploads the installer and `latest.json`.
+  4. Portable zip: copy `src-tauri/bundle/*` and `ai-one-studio.exe` into `src-tauri/target/release/upload/portable_X.Y.Z/`, zip the **contents**
+     of that folder (not the folder itself), test it with `unzip -tq`, `gh release upload vX.Y.Z <zip>`.
+  5. When all three files are listed: `gh release edit vX.Y.Z --latest`. Then read `releases/latest/download/latest.json` and check its version.
+- A "latest" release without `latest.json` makes the update check fail silently.
 - The signing key lives in `C:\Users\<name>\.tauri\ai-one-studio.key` (+ `.pass`). **Never commit them. Back them up:** if lost,
   installed apps can no longer be updated. Only the public key is in `tauri.conf.json`.
 

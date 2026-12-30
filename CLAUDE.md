@@ -80,7 +80,7 @@
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
 ## 8. 현재 진행 상황 (2026-12-30 기준)
-- 최신 릴리즈 **v0.65.0**. **v0.66.0은 커밋·푸시만 함(태그·GitHub 릴리즈는 아직, 사용자 허락 필요; 서명된 설치 파일은 이 PC의 `src-tauri/target/release/bundle/nsis`에 있음).** 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
+- 최신 릴리즈 **v0.66.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
 - 2026-12-30 v0.66.0 (행 208, 노드 v1.102.3 이상 + ComfyUI 재시작 필요): Basalt 규칙(로컬 LLM 서버 Basalt가 앱이 VRAM을 쓸 때만 내려감, 서버가 처리). **새 `/prompt`·LLM 요청은 `src/shared/tjMark.ts`의 `tjPath`+`tjHeaders`로 보내고, Stop이 있는 생성은 보내기 직전에 `translationsFirst`를 기다릴 것. LLM 설정 화면에는 `thinkingRow()` 바로 아래 `basaltRow()`. 앱 서버(`server-lib/cloud`)가 LLM을 부를 때는 `llm.mjs`의 `custom()`을 지날 것(그 안의 `viaPack`이 이 PC의 LLM을 팩으로 보냄). 새 헤드리스 CLI의 `/prompt`에도 헤더 `X-TJ-Node: 1`을 붙일 것.** 웹에서 Basalt(8080)를 직접 부르거나 키를 저장·표시하지 말 것, `C:\AI\basalt`는 수정 금지. 실제 GPU 시험 통과(Krea2 로컬: 내림·1분 뒤 올림, Auto Enhance 순서; RunningHub 모드 강화·번역; 스위치 끄기). 미검증: 그림 분석·Music·H3/LTX, 헤드리스 CLI 실제 실행, 설치 앱. 목록은 행 208.

@@ -83,10 +83,10 @@ export function translateLlm(): LlmFn {
       try {
         return await (await comfyFetch(tjPath("/tj_shared/translate_llm"), {
           method: "POST", headers: tjHeaders(), body: JSON.stringify({ system, user }),
-          signal: isCloud() ? AbortSignal.timeout(200_000) : undefined, // RunningHub mode: never wait for ever
+          signal: isCloud() ? AbortSignal.timeout(300_000) : undefined, // RunningHub mode: never wait for ever, but longer than the app server does (290 s)
         })).json();
       } catch (e: any) {
-        if (e?.name === "TimeoutError") throw new Error("Translate failed: no answer within 200 seconds.");
+        if (e?.name === "TimeoutError") throw new Error("Translate failed: no answer within 300 seconds.");
         throw e;
       }
     };

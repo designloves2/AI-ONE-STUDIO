@@ -193,7 +193,7 @@ reachable without Access (e.g. `http://127.0.0.1:8188` on the same box).
 `stage` on failure: `config | auth | upload | submit | generate | interrupted | timeout | download | network`.
 
 Every `/prompt` carries the header `X-TJ-Node: 1`, so a Basalt LLM server on the ComfyUI PC leaves the GPU for the job
-(node pack v1.102.0+). When the pack refuses a job because the GPU is in use, `stage` is `submit` and `error` is its reason; send the job again later.
+(node pack v1.102.3+). When the pack refuses a job because the GPU is in use, `stage` is `submit` and `error` is its reason; send the job again later.
 
 ## Verified against a live ComfyUI
 

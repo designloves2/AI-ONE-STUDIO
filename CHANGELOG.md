@@ -3,10 +3,10 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
-## [Unreleased]
+## [0.66.0] — 2026-12-30
 
 ### Added
-- **Basalt LLM server** switch, right under Thinking in every LLM settings window (off by default, one value shared with the nodes, shown only on a PC where a Basalt server runs). While it is on, Basalt leaves the VRAM before a generation or a local LLM of this app and comes back one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. In RunningHub mode, LLM calls to a server on this PC go through the node pack while the switch is on, so the same rule applies to them (node pack v1.102.1 or later). Needs the node pack v1.102.0 or later; with an older pack nothing changes (PORT_LEDGER 208).
+- **Basalt LLM server** switch, right under Thinking in every LLM settings window (off by default, one value shared with the nodes, shown only on a PC where a Basalt server runs). While it is on, Basalt leaves the VRAM before a generation or a local LLM of this app and comes back one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. In RunningHub mode, LLM calls to a server on this PC go through the node pack while the switch is on, so the same rule applies to them. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.3 or later and a ComfyUI restart; with a pack before v1.102.0 nothing changes (PORT_LEDGER 208).
 - Headless CLIs: their jobs follow the same Basalt rule, and a job refused because the GPU is in use prints just the reason.
 - When Basalt also writes the translations, a generation is sent after the running translations have finished. Stop ends the wait and nothing is sent.
 

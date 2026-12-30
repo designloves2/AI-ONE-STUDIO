@@ -7,7 +7,7 @@
 
 ### Changed
 - ComfyUI Native model lists show safetensors files only, in every tool (LLM, H3 / LTX LLM Setting, Music, Translation). GGUF files belong to the Local GGUF backend. A GGUF saved earlier under ComfyUI Native shows as "— choose a model —"; the saved value itself is not changed (PORT_LEDGER 207, node v1.101.4).
-- No model is picked for you any more. An empty choice shows "— choose a model —", and Write / Enhance / Refine / translation stop with a message that says which setting is missing.
+- No model is picked for you any more. An empty choice, or a saved GGUF file that is gone, shows "— choose a model —", and Write / Enhance / Refine / translation stop with a message that says which setting is missing.
 
 ### Fixed
 - Model files added or removed while a page is open show up in open settings by themselves (LLM, Translation, H3, LTX, Music, Prompt Edit).

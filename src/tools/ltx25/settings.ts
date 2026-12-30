@@ -13,7 +13,7 @@ import { panel, label, button, numberField, row, col } from "./uiCommon";
 import { getModels, getConfig, saveConfig, getNodeAvailability, listVideos, getTempSize, clearTempFiles } from "./api";
 import { customLLMControls } from "../../shared/customLlmControls";
 import { historySettingsRow } from "../../shared/promptHistory";
-import { ggufModels, llmModels, nativeModels, watchLLMModels } from "../../shared/llmModels";
+import { chosen, ggufModels, llmModels, modelChoices, nativeModels, watchLLMModels } from "../../shared/llmModels";
 import { translationSettingsPanel } from "../../shared/translationSettings";
 import { comfyApi as __comfy } from "./comfyClient";
 import { fetchOrModels } from "../../shared/llmBackendPanel";
@@ -357,9 +357,8 @@ export function createSettingsOverlay(state, ctx) {
           // arrays not to overlap.
           const isMmprojName = (n) => /mmproj/i.test(String(n || ""));
           const ggufList = (d.gguf || []).filter(n => !isMmprojName(n));
-          // nothing is picked for the user: an empty first option ("— choose a model —")
-          const cur = state[modelKey] || "";
-          const ggufPick = searchableSelect(ggufList.includes(cur) ? ggufList : [{ value: cur, label: cur || "— choose a model —" }, ...ggufList], cur,
+          // nothing chosen, or a chosen file that is gone, shows "— choose a model —": no model is picked for the user
+          const ggufPick = searchableSelect(modelChoices(ggufList, state[modelKey]), chosen(ggufList, state[modelKey]),
             v => { state[modelKey] = v; changed(); });
           holder.appendChild(col([label("GGUF model"), ggufPick.el]));
 

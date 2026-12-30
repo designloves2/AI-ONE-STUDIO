@@ -178,7 +178,7 @@ export interface SearchableSelectHandle {
   value: string;
 }
 
-export function searchableSelect(initialOptions: string[], value: string, onChange: (v: string) => void): SearchableSelectHandle {
+export function searchableSelect(initialOptions: string[], value: string, onChange: (v: string) => void, emptyText = "— choose a model —"): SearchableSelectHandle {
   // a saved name the list does not hold (a RunningHub-only model, a file that moved) stays visible instead of turning into the first entry
   const keep = (list: string[], v: string) => (v && v !== "none" && !list.includes(v) ? [...list, v] : list);
   let options = keep(initialOptions, value);
@@ -200,7 +200,7 @@ export function searchableSelect(initialOptions: string[], value: string, onChan
   function buildOptions(filter: string) {
     const q = filter.toLowerCase();
     s.replaceChildren(
-      ...options.filter((o) => !q || o.toLowerCase().includes(q)).map((o) => el("option", { value: o, text: o || "— choose a model —", title: o, ...(o === currentValue ? { selected: "selected" } : {}) }))
+      ...options.filter((o) => !q || o.toLowerCase().includes(q)).map((o) => el("option", { value: o, text: o || emptyText, title: o, ...(o === currentValue ? { selected: "selected" } : {}) }))
     );
     if (options.includes(currentValue)) s.value = currentValue;
     else if (options.length) s.value = options[0];

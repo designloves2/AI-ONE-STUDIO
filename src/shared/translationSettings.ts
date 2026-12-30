@@ -8,7 +8,7 @@ import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslat
 import { customLLMControls } from "./customLlmControls";
 import { fetchOrModels } from "./llmBackendPanel";
 import { useKoCheckbox } from "./koSetting";
-import { ggufModels, llmModels, nativeModels, watchLLMModels } from "./llmModels";
+import { chosen, ggufModels, llmModels, modelChoices, nativeModels, watchLLMModels } from "./llmModels";
 
 async function localModels() {
   const d = await llmModels();
@@ -80,9 +80,8 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
         control.replaceChildren();
         if (!d.available) { control.appendChild(div("⚠ Local GGUF LLM not available — TJ_NODE not installed, or its llm files failed to load.", { fontSize: "10px", color: T.warn, lineHeight: "1.5" })); return; }
         const list = d.gguf.filter((n) => !/mmproj/i.test(n));
-        const chosen = list.includes(t.llama_model);   // no model is ever picked for the user
         control.append(
-          col([label("GGUF model"), select(chosen ? list : [{ value: "", label: list.length ? "— choose a model —" : "— no model file found —" }, ...list], chosen ? t.llama_model : "", (v) => save({ llama_model: v }))]),
+          col([label("GGUF model"), select(modelChoices(list, t.llama_model), chosen(list, t.llama_model), (v) => save({ llama_model: v }))]),
           col([label("Context length (n_ctx)"), number(t.llama_n_ctx ?? 16000, (v) => save({ llama_n_ctx: Math.max(512, Math.round(v)) }), 512)]),
           col([label("Max output tokens"), number(t.llama_max_tokens ?? 4096, (v) => save({ llama_max_tokens: Math.max(256, Math.round(v)) }), 256)]),
         );

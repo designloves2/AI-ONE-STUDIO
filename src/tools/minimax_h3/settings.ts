@@ -12,7 +12,7 @@ import { button, checkboxRow, clear, col, el, label, numberField, panel, row, se
 import { fetchOrModels, pushLlmConfig, fetchLlmKeyHint } from "../../shared/llmBackendPanel";
 import { customLLMControls } from "../../shared/customLlmControls";
 import { historySettingsRow } from "../../shared/promptHistory";
-import { ggufModels, llmModels, nativeModels, watchLLMModels } from "../../shared/llmModels";
+import { chosen, ggufModels, llmModels, nativeModels, noModelText, watchLLMModels } from "../../shared/llmModels";
 import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig } from "../../shared/translateConfig";
 import { useKoCheckbox } from "../../shared/koSetting";
 import { mountLLMSettingsSection } from "../../shared/llmSettingsSection";
@@ -528,8 +528,9 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
           }
           const isMmprojName = (n: string) => /mmproj/i.test(String(n || ""));
           const ggufList = d.gguf.filter((n) => !isMmprojName(n));
-          // nothing is picked for the user: an empty first option ("— choose a model —")
-          const ggufPick = searchableSelect(llamaGet() ? ggufList : ["", ...ggufList], llamaGet() || "", (v) => { llamaSet(v); changed(); });
+          // nothing chosen, or a chosen file that is gone, shows "— choose a model —": no model is picked for the user
+          const ggufNow = chosen(ggufList, llamaGet());
+          const ggufPick = searchableSelect(ggufNow ? ggufList : ["", ...ggufList], ggufNow, (v) => { llamaSet(v); changed(); }, noModelText(ggufList));
           holder.appendChild(col([label("GGUF model"), ggufPick.el]));
           if (llamaMmprojGet && llamaMmprojSet) {
             const mmList = ["none", ...d.mmproj.filter((n) => n !== "none" && isMmprojName(n))];
@@ -891,7 +892,8 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
             return;
           }
           const list = d.gguf.filter((n) => !/mmproj/i.test(n));
-          box.appendChild(col([label("GGUF model"), searchableSelect(t.llama_model ? list : ["", ...list], t.llama_model || "", (v) => save({ llama_model: v })).el]));
+          const now = chosen(list, t.llama_model);
+          box.appendChild(col([label("GGUF model"), searchableSelect(now ? list : ["", ...list], now, (v) => save({ llama_model: v }), noModelText(list)).el]));
           box.appendChild(col([label("Context length (n_ctx)"),
             numberField(t.llama_n_ctx ?? 16000, (v) => save({ llama_n_ctx: Math.max(512, Math.round(v)) }), 512)]));
           box.appendChild(col([label("Max output tokens"),

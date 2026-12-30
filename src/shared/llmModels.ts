@@ -46,14 +46,20 @@ export function modelMissing(l: any, role: "text" | "vision"): string {
   return l.gguf_model ? "" : GGUF_MODEL_MISSING;
 }
 
+// Select options for a model box: nothing chosen, or a chosen file that is gone, shows as such instead of as the first file.
+export const noModelText = (list: string[]) => (list.length ? "— choose a model —" : "— no model file found —");
+export const modelChoices = (list: string[], value?: string): (string | { value: string; label: string })[] =>
+  list.includes(value || "") ? list : [{ value: "", label: noModelText(list) }, ...list];
+export const chosen = (list: string[], value?: string) => (list.includes(value || "") ? value! : "");
+
 /** Fills a model box. A choice that is not in the list (none yet, a removed file, a GGUF under ComfyUI Native) shows
  *  "choose a model": no model is ever picked for the user. */
 export function fillModelSelect(sel: HTMLSelectElement, list: string[], value?: string) {
   const add = (v: string, text: string) => { const o = document.createElement("option"); o.value = v; o.textContent = text; sel.appendChild(o); };
   sel.innerHTML = "";
-  if (!list.includes(value || "")) add("", list.length ? "— choose a model —" : "— no model file found —");
+  if (!list.includes(value || "")) add("", noModelText(list));
   list.forEach((m) => add(m, m));
-  sel.value = list.includes(value || "") ? value! : "";
+  sel.value = chosen(list, value);
 }
 /** Shows `value` in a box that is already filled (a pick made in another box or panel). */
 export function showModel(sel: HTMLSelectElement, value?: string) {

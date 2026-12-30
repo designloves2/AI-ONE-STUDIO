@@ -11,6 +11,7 @@ import { comfyApi } from "./comfyClient";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
 
 import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore";
+import { fillModelSelect, ggufModels, llmModels } from "../../shared/llmModels";
 
 function mkSelect(options: string[], value: string, onChange: (v: string) => void) {
   const s = el("select", { style: { background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "4px", padding: "4px 6px", fontSize: "11px", width: "100%" } });
@@ -266,18 +267,15 @@ export function createPromptExpandOverlay(getPrompt: () => string, setPrompt: (t
     if (modelsLoaded) return;
     modelsLoaded = true;
     Promise.all([
-      comfyApi.fetchApi("/tj_studio_one/llm/models").then((r) => r.json()).catch(() => ({})),
+      llmModels(),
       fetchOrModels(),
     ]).then(([d, orModels]) => {
       beGroup.fillAll(orModels, d.openrouter_key_hint || "");
       if (d.or_model_text && !llm.or_model) { llm.or_model = d.or_model_text; saveLLM(); } if (d.or_model_vision && !llm.or_model_vision) { llm.or_model_vision = d.or_model_vision; saveLLM(); }
-      if (!d.ok || d._notInstalled) { beGroup.stripLocal(); } else { if (d.backend_text) llm.backend_text = d.backend_text; if (d.backend_vision) llm.backend_vision = d.backend_vision; saveLLM(); }
+      beGroup.setLocalMissing(!d.ok && !!d.error);
       beGroup.syncAll();
       if (!d.ok) return;
-      if (d.gguf?.length) {
-        [ggufSelE, ggufSelI].forEach((s) => populateSelect(s, d.gguf, llm.gguf_model));
-        if (!llm.gguf_model && d.gguf[0]) { llm.gguf_model = d.gguf[0]; saveLLM(); ggufSelE.value = llm.gguf_model; ggufSelI.value = llm.gguf_model; }
-      }
+      [ggufSelE, ggufSelI].forEach((s) => fillModelSelect(s as HTMLSelectElement, ggufModels(d.gguf), llm.gguf_model));
       if (d.mmproj?.length) populateSelect(mmprojSel, d.mmproj, llm.mmproj_file);
       if (d.vision_tasks?.length) populateSelect(vtSel, d.vision_tasks, llm.vision_task);
       if (d.model_formats?.length) [modelFmtSelE, modelFmtSelI].forEach((s) => populateSelect(s, d.model_formats, llm.model_format));

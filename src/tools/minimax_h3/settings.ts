@@ -12,6 +12,7 @@ import { button, checkboxRow, clear, col, el, label, numberField, panel, row, se
 import { fetchOrModels, pushLlmConfig, fetchLlmKeyHint } from "../../shared/llmBackendPanel";
 import { customLLMControls } from "../../shared/customLlmControls";
 import { historySettingsRow } from "../../shared/promptHistory";
+import { ggufModels, llmModels, nativeModels, watchLLMModels } from "../../shared/llmModels";
 import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig } from "../../shared/translateConfig";
 import { useKoCheckbox } from "../../shared/koSetting";
 import { mountLLMSettingsSection } from "../../shared/llmSettingsSection";
@@ -394,6 +395,11 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     const isNative = (k: string) => { const v = (state as any)[k] || (state as any).h3LlmBackend || "native"; return v !== "openrouter" && v !== "llamagguf" && v !== "custom"; };
     nativeOptsBox.style.display = ["h3BriefBackend", "h3VisionBackend", "ltxVisionBackend"].some(isNative) ? "" : "none";
   }
+  // Only the model lists are read again: the node check in refreshModels can take many seconds.
+  async function redrawPickers(target: HTMLElement | null = renderModelPickersInto, h3Only = false) {
+    try { modelData = await getModels(); ctx.availableModels = modelData; } catch { /* keep whatever we had */ }
+    renderModelPickers(target, h3Only);
+  }
   let renderModelPickersInto: HTMLElement | null = null;
   let quickChanged: (() => void) | null = null;   // set while the Prompt Edit LLM popup is open
 
@@ -406,6 +412,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
         (() => {
           const pickWrap = el("div", { class: "flex flex-col gap-1.5 mt-1.5" });
           renderModelPickersInto = pickWrap;
+          watchLLMModels(pickWrap, () => { redrawPickers(); });   // new files appear by themselves
           return pickWrap;
         })(),
       ])
@@ -460,21 +467,14 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     if (!availability.available?.TJ_MultiImageLoader) missing.push("TJ_MultiImageLoader (TJ_NODE)");
     if (!availability.available?.TextGenerate) missing.push("TextGenerate (ComfyUI core — update ComfyUI)");
     if (!availability.available?.TJStudioOneTextOutput) missing.push("TJStudioOneTextOutput (this package)");
-    const clipList = ["none", ...(modelData.text_encoders || []).filter((x) => x !== "none")];
+    const clipList = ["none", ...nativeModels(modelData.text_encoders)];
 
     // Same local llama.cpp backend the image tools' shared Enhance/Image→Prompt panel already
     // uses — /tj_studio_one/llm/* is served by this pack's own backend (loads TJ_NODE's
     // prompt_enhancer.py/image_to_prompt.py dynamically), not a separate route namespace.
-    let _llamaModels: { gguf: string[]; mmproj: string[]; available: boolean } | null = null;
     async function llamaModels() {
-      if (_llamaModels) return _llamaModels;
-      try {
-        const d = await (await fetch("/tj_studio_one/llm/models")).json();
-        _llamaModels = { gguf: d.gguf || [], mmproj: d.mmproj || [], available: !!d.local_available };
-      } catch {
-        _llamaModels = { gguf: [], mmproj: [], available: false };
-      }
-      return _llamaModels;
+      const d = await llmModels();
+      return { gguf: ggufModels(d.gguf), mmproj: d.mmproj || [], available: !!d.local_available };
     }
 
     // full OpenRouter model list with a filter box — no vision-capability filter, the user
@@ -528,13 +528,11 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
           }
           const isMmprojName = (n: string) => /mmproj/i.test(String(n || ""));
           const ggufList = d.gguf.filter((n) => !isMmprojName(n));
-          if (!ggufList.length) ggufList.push("(none found)");
-          if (!llamaGet() && ggufList[0] && ggufList[0] !== "(none found)") { llamaSet(ggufList[0]); changed(); }
-          const ggufPick = searchableSelect(ggufList, llamaGet() || ggufList[0], (v) => { llamaSet(v); changed(); });
+          // nothing is picked for the user: an empty first option ("— choose a model —")
+          const ggufPick = searchableSelect(llamaGet() ? ggufList : ["", ...ggufList], llamaGet() || "", (v) => { llamaSet(v); changed(); });
           holder.appendChild(col([label("GGUF model"), ggufPick.el]));
           if (llamaMmprojGet && llamaMmprojSet) {
             const mmList = ["none", ...d.mmproj.filter((n) => n !== "none" && isMmprojName(n))];
-            if (!llamaMmprojGet()) { llamaMmprojSet("none"); changed(); }
             const mmPick = searchableSelect(mmList, llamaMmprojGet() || "none", (v) => { llamaMmprojSet(v); changed(); });
             holder.appendChild(col([label("mmproj model"), mmPick.el]));
           }
@@ -860,7 +858,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
   // server and pushed to all open pages, so this section follows any change made in another tool
   // (node v1.49.0 ui_app_settings_minimax.js translationTab).
   function translationTab() {
-    const clipList = ["none", ...(modelData.text_encoders || []).filter((x) => x !== "none")];
+    const clipList = ["none", ...nativeModels(modelData.text_encoders)];
     const nativeMissing: string[] = [];
     if (!availability.available?.TextGenerate) nativeMissing.push("TextGenerate");
     if (!availability.available?.TJStudioOneTextOutput) nativeMissing.push("TJStudioOneTextOutput");
@@ -868,10 +866,8 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     const holder = el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } });
     const save = (patch: Parameters<typeof setTranslateConfig>[0]) => setTranslateConfig(patch);
     async function llamaModels() {
-      try {
-        const d = await (await fetch("/tj_studio_one/llm/models")).json();
-        return { gguf: (d.gguf || []) as string[], available: !!d.local_available };
-      } catch { return { gguf: [] as string[], available: false }; }
+      const d = await llmModels();
+      return { gguf: ggufModels(d.gguf), available: !!d.local_available };
     }
     function render() {
       clear(holder);
@@ -894,9 +890,8 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
             box.appendChild(el("div", { html: "⚠ Local GGUF LLM not available — TJ_NODE not installed, or its llm files failed to load.", style: { fontSize: "10px", color: C.warn, lineHeight: "1.5" } }));
             return;
           }
-          const list = d.gguf.filter((n) => !/mmproj/i.test(String(n || "")));
-          if (!list.length) list.push("(none found)");
-          box.appendChild(col([label("GGUF model"), searchableSelect(list, t.llama_model || list[0], (v) => save({ llama_model: v })).el]));
+          const list = d.gguf.filter((n) => !/mmproj/i.test(n));
+          box.appendChild(col([label("GGUF model"), searchableSelect(t.llama_model ? list : ["", ...list], t.llama_model || "", (v) => save({ llama_model: v })).el]));
           box.appendChild(col([label("Context length (n_ctx)"),
             numberField(t.llama_n_ctx ?? 16000, (v) => save({ llama_n_ctx: Math.max(512, Math.round(v)) }), 512)]));
           box.appendChild(col([label("Max output tokens"),
@@ -938,6 +933,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       );
     }
     render();
+    watchLLMModels(holder, () => { if (getTranslateConfig().backend === "llamagguf") render(); });   // the CLIP list follows refreshModels
     loadTranslateConfig();
     const off = onTranslateConfig(() => { if (!holder.isConnected) { off(); return; } render(); });
     return el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [panel([holder])]);
@@ -1309,6 +1305,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     quickChanged = () => { saveLlmConfig(); onChange?.(); };
     // The option lists are only loaded once Settings has been opened.
     refreshModels().finally(() => renderModelPickers(body, true));
+    watchLLMModels(body, () => { redrawPickers(body, true); });   // new files appear by themselves
   }
 
   return {

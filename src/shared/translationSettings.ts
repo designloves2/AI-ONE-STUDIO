@@ -2,22 +2,17 @@
 // the same backend / model choices as the H3 Settings section, read from and saved to the one server-side setting
 // (translateConfig.ts), so a change here shows in every tool and page at once (the panel re-draws when the server pushes it).
 // Port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/translation_settings.js (node v1.49.2).
-import { comfyFetch } from "./comfySocket";
 import { mountNativeLLMOptions } from "./nativeLlmOpts";
 import { thinkingRow } from "./thinkingSetting";
 import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig } from "./translateConfig";
 import { customLLMControls } from "./customLlmControls";
 import { fetchOrModels } from "./llmBackendPanel";
 import { useKoCheckbox } from "./koSetting";
+import { ggufModels, llmModels, nativeModels, watchLLMModels } from "./llmModels";
 
-let _models: { gguf: string[]; available: boolean; textEncoders: string[] } | null = null;
 async function localModels() {
-  if (_models) return _models;
-  try {
-    const d = await (await comfyFetch("/tj_studio_one/llm/models")).json();
-    _models = { gguf: d.gguf || [], available: !!d.local_available, textEncoders: d.text_encoders || [] };
-  } catch { _models = { gguf: [], available: false, textEncoders: [] }; }
-  return _models;
+  const d = await llmModels();
+  return { gguf: ggufModels(d.gguf), available: !!d.local_available, textEncoders: nativeModels(d.text_encoders) };
 }
 
 export interface TranslationTheme { bg: string; text: string; border: string; muted: string; warn: string; ok: string; err: string; brand: string }
@@ -84,10 +79,10 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
       localModels().then((d) => {
         control.replaceChildren();
         if (!d.available) { control.appendChild(div("⚠ Local GGUF LLM not available — TJ_NODE not installed, or its llm files failed to load.", { fontSize: "10px", color: T.warn, lineHeight: "1.5" })); return; }
-        const list = d.gguf.filter((n) => !/mmproj/i.test(String(n || "")));
-        if (!list.length) list.push("(none found)");
+        const list = d.gguf.filter((n) => !/mmproj/i.test(n));
+        const chosen = list.includes(t.llama_model);   // no model is ever picked for the user
         control.append(
-          col([label("GGUF model"), select(list, t.llama_model || list[0], (v) => save({ llama_model: v }))]),
+          col([label("GGUF model"), select(chosen ? list : [{ value: "", label: list.length ? "— choose a model —" : "— no model file found —" }, ...list], chosen ? t.llama_model : "", (v) => save({ llama_model: v }))]),
           col([label("Context length (n_ctx)"), number(t.llama_n_ctx ?? 16000, (v) => save({ llama_n_ctx: Math.max(512, Math.round(v)) }), 512)]),
           col([label("Max output tokens"), number(t.llama_max_tokens ?? 4096, (v) => save({ llama_max_tokens: Math.max(256, Math.round(v)) }), 256)]),
         );
@@ -116,11 +111,12 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
     } else {
       control.appendChild(div("loading…", { fontSize: "11px", color: T.muted }));
       localModels().then((d) => {
-        control.replaceChildren(col([label("CLIP checkpoint"), select(["none", ...d.textEncoders.filter((x) => x !== "none")], t.native_clip || "none", (v) => save({ native_clip: v === "none" ? "" : v }))]), mountNativeLLMOptions(null, { padColor: false }));
+        control.replaceChildren(col([label("CLIP checkpoint"), select(["none", ...d.textEncoders], t.native_clip || "none", (v) => save({ native_clip: v === "none" ? "" : v }))]), mountNativeLLMOptions(null, { padColor: false }));
       });
     }
   }
   render();
+  watchLLMModels(box, () => { if (["native", "llamagguf"].includes(getTranslateConfig().backend)) render(); });   // new files appear by themselves
   loadTranslateConfig();
   onTranslateConfig(() => { if (box.isConnected) render(); });
   // a window that was detached or hidden while another model changed the setting is drawn again when it comes back

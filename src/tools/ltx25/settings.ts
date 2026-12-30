@@ -13,6 +13,7 @@ import { panel, label, button, numberField, row, col } from "./uiCommon";
 import { getModels, getConfig, saveConfig, getNodeAvailability, listVideos, getTempSize, clearTempFiles } from "./api";
 import { customLLMControls } from "../../shared/customLlmControls";
 import { historySettingsRow } from "../../shared/promptHistory";
+import { ggufModels, llmModels, nativeModels, watchLLMModels } from "../../shared/llmModels";
 import { translationSettingsPanel } from "../../shared/translationSettings";
 import { comfyApi as __comfy } from "./comfyClient";
 import { fetchOrModels } from "../../shared/llmBackendPanel";
@@ -213,6 +214,7 @@ export function createSettingsOverlay(state, ctx) {
       (() => {
         const pickWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
         renderModelPickersInto = pickWrap;
+        watchLLMModels(pickWrap, () => { redrawPickers(); });   // new files appear by themselves
         return pickWrap;
       })(),
     ]));
@@ -233,6 +235,11 @@ export function createSettingsOverlay(state, ctx) {
     const isNative = (k) => { const v = state[k] || state.h3LlmBackend || "native"; return v !== "openrouter" && v !== "llamagguf" && v !== "custom"; };
     nativeOptsBox.style.display = ["h3BriefBackend", "h3VisionBackend"].some(isNative) ? "" : "none";
   }
+  // Only the model lists are read again: the node check in refreshModels can take many seconds.
+  async function redrawPickers(target = renderModelPickersInto, h3Only = false) {
+    try { modelData = await getModels(); ctx.availableModels = modelData; } catch { /* keep whatever we had */ }
+    renderModelPickers(target, h3Only);
+  }
   let renderModelPickersInto = null;
   let quickChanged = null;   // set while the Prompt Edit LLM popup is open
   // The full OpenRouter list. A failed / empty answer is NOT remembered (the old copy cached [] for the whole page life, so the
@@ -243,14 +250,9 @@ export function createSettingsOverlay(state, ctx) {
   // already uses (web/shared/llm_panel.js) — /tj_studio_one/llm/* is served by this
   // pack's own nodes.py (_try_import_tj_llm dynamically loads TJ_NODE's prompt_enhancer.py
   // / image_to_prompt.py), not a separate route namespace, so H3 reuses it as-is.
-  let _llamaModels = null;
   async function llamaModels() {
-    if (_llamaModels) return _llamaModels;
-    try {
-      const d = await (await fetch("/tj_studio_one/llm/models")).json();
-      _llamaModels = { gguf: d.gguf || [], mmproj: d.mmproj || [], available: !!d.local_available };
-    } catch { _llamaModels = { gguf: [], mmproj: [], available: false }; }
-    return _llamaModels;
+    const d = await llmModels();
+    return { gguf: ggufModels(d.gguf), mmproj: d.mmproj || [], available: !!d.local_available };
   }
 
   function _selEl(opts) {
@@ -297,7 +299,7 @@ export function createSettingsOverlay(state, ctx) {
     // independently — backend + model for each. e.g. brief on OpenRouter, vision on a
     // local CLIP, or vice versa. The OpenRouter key is the one shared with the image +
     // music nodes (server .env).
-    const clipList = ["none", ...(modelData.text_encoders || []).filter(x => x !== "none")];
+    const clipList = ["none", ...nativeModels(modelData.text_encoders)];
     const nativeMissing = [];
     if (!availability.available?.TJ_MultiImageLoader)   nativeMissing.push("TJ_MultiImageLoader");
     if (!availability.available?.TextGenerate)           nativeMissing.push("TextGenerate");
@@ -355,15 +357,14 @@ export function createSettingsOverlay(state, ctx) {
           // arrays not to overlap.
           const isMmprojName = (n) => /mmproj/i.test(String(n || ""));
           const ggufList = (d.gguf || []).filter(n => !isMmprojName(n));
-          if (!ggufList.length) ggufList.push("(none found)");
-          if (!state[modelKey] && ggufList[0] && ggufList[0] !== "(none found)") { state[modelKey] = ggufList[0]; changed(); }
-          const ggufPick = searchableSelect(ggufList, state[modelKey] || ggufList[0],
+          // nothing is picked for the user: an empty first option ("— choose a model —")
+          const cur = state[modelKey] || "";
+          const ggufPick = searchableSelect(ggufList.includes(cur) ? ggufList : [{ value: cur, label: cur || "— choose a model —" }, ...ggufList], cur,
             v => { state[modelKey] = v; changed(); });
           holder.appendChild(col([label("GGUF model"), ggufPick.el]));
 
           if (needsMmproj) {
             const mmList = ["none", ...(d.mmproj || []).filter(n => n !== "none" && isMmprojName(n))];
-            if (!state[mmprojKey]) { state[mmprojKey] = "none"; changed(); }
             const mmPick = searchableSelect(mmList, state[mmprojKey] || "none",
               v => { state[mmprojKey] = v; changed(); });
             holder.appendChild(col([label("mmproj model"), mmPick.el]));
@@ -1014,6 +1015,7 @@ export function createSettingsOverlay(state, ctx) {
     quickChanged = () => { saveLlmConfig(); onChange?.(); };
     // The option lists are only loaded once Settings has been opened.
     refreshModels().finally(() => renderModelPickers(body, true));
+    watchLLMModels(body, () => { redrawPickers(body, true); });   // new files appear by themselves
   }
 
   return {

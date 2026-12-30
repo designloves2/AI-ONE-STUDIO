@@ -3,6 +3,17 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [Unreleased]
+
+### Changed
+- ComfyUI Native model lists show safetensors files only, in every tool (LLM, H3 / LTX LLM Setting, Music, Translation). GGUF files belong to the Local GGUF backend. A GGUF saved earlier under ComfyUI Native shows as "— choose a model —"; the saved value itself is not changed (PORT_LEDGER 207, node v1.101.4).
+- No model is picked for you any more. An empty choice shows "— choose a model —", and Write / Enhance / Refine / translation stop with a message that says which setting is missing.
+
+### Fixed
+- Model files added or removed while a page is open show up in open settings by themselves (LLM, Translation, H3, LTX, Music, Prompt Edit).
+- Saved LLM settings are no longer overwritten when the server answers late or TJ_NODE's local LLM is missing: nothing is saved until the server's settings have arrived, and the chosen backend stays as it is.
+- Prompt Edit no longer writes its tool's default Model Format into the shared settings, and ✨ Prompt Enhance uses the tool's own format instead of the one another tool left there.
+
 ## [0.65.0] — 2026-12-23
 
 ### Added

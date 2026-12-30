@@ -12,6 +12,7 @@ import { comfyFetch, onComfyMessage } from "./comfySocket";
 import { writeBriefNative } from "../tools/minimax_h3/api";
 import type { LlmFn } from "./bilingual";
 import { OR_MODEL_MISSING_TRANSLATE } from "./orModelGuard";
+import { isNativeModel, nativeModelMessage } from "./llmModels";
 
 export interface TranslateConfig {
   backend: "native" | "openrouter" | "llamagguf" | "custom";
@@ -69,7 +70,7 @@ export function translateLlm(): LlmFn {
     await loadTranslateConfig();
     const c = cfg;
     if (c.backend === "native") {
-      if (!c.native_clip) throw new Error("No translate CLIP set - pick one in Settings -> Translation LLM.");
+      if (!isNativeModel(c.native_clip)) throw new Error(nativeModelMessage("Translation LLM"));
       return writeBriefNative(c.native_clip, system, user);
     }
     if (c.backend === "openrouter" && !String(c.or_model || "").trim()) throw new Error(OR_MODEL_MISSING_TRANSLATE);

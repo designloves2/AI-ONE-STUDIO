@@ -22,7 +22,7 @@ import { loadLLMSettings, saveLLMSettings } from "../../shared/llmSettingsStore"
 import { makeBusyOverlay, runRefineShared } from "../../shared/promptEditPopup";
 import { nativeNums } from "../../shared/nativeLlmOpts";
 import { backendName } from "../../shared/llmBackendPanel";
-import { OR_MODEL_MISSING } from "../../shared/orModelGuard";
+import { isNativeModel, llmModels, modelMissing } from "../../shared/llmModels";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
 import { sameOriginSrc } from "../../shared/sameOriginImage";
 import { attachBilingual } from "../../shared/bilingualUi";
@@ -212,7 +212,7 @@ function llmSummary() {
   const line = (backend, orModel, customModel) => backend === "openrouter"
     ? `OpenRouter · ${orModel || "(model not set)"}`
     : backend === "comfy"
-    ? `ComfyUI Native · ${basename(llm.text_encoder_name) || "(model not set)"}`
+    ? `ComfyUI Native · ${isNativeModel(llm.text_encoder_name) ? basename(llm.text_encoder_name) : "(model not set)"}`
     : backend === "custom"
     ? `Connect Custom · ${customModel || "(model not set)"}`
     : `Local GGUF · ${basename(llm.gguf_model) || "(model not set)"}`;
@@ -347,7 +347,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
   const optSelect = (key, current, placeholder) => makeSelect([current || placeholder], current || placeholder, v => saveLLMSettings({ [key]: v }));
   const vtSel = optSelect("vision_task", opt.vision_task, "Caption + Format (apply model_format below)");
   const aesSel = optSelect("aesthetic", opt.aesthetic, "None (no aesthetic injection)");
-  fetchApi("/tj_studio_one/llm/models").then(r => r.json()).then(d => {
+  llmModels().then(d => {
     const l = loadLLMSettings();
     const fill = (s, list, key) => { if (!list?.length) return; clear(s); for (const v of list) s.append(el("option", { value: v, text: v })); if (l[key]) s.value = l[key]; };
     fill(vtSel, d?.vision_tasks, "vision_task"); fill(aesSel, d?.aesthetics, "aesthetic");
@@ -564,7 +564,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     nextSeed();
     const llm = loadLLMSettings();
     const v = visionRole(llm), backend = v.backend;
-    if (backend === "openrouter" && !v.or_model) { say(OR_MODEL_MISSING); return; }
+    if (roleMissing(llm, v)) return;
     let map, pics;
     setBusy(true, "Reading the reference pictures…");
     try {
@@ -598,6 +598,12 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     const r = same ? "text" : "vision";
     return { same, backend: llm["backend_" + r] || llm.backend || DEFAULT_BACKEND, or_model: llm["or_model_" + r] || llm.or_model,
       custom_base: llm["custom_base_" + r], custom_model: llm["custom_model_" + r], custom_ctx: llm["custom_ctx_" + r] };
+  }
+  // No model picked for a backend this run needs: say so and stop. Two steps need both the vision and the prompt model.
+  function roleMissing(llm, v) {
+    const missing = (v.same ? "" : modelMissing(llm, "vision")) || modelMissing(llm, "text");
+    if (missing) say(missing);
+    return !!missing;
   }
   // ① the vision model reads each picture into text  ② the prompt model writes from that text plus what the user typed
   async function writeTwoStep(llm, v, map, pics, instruction) {
@@ -649,7 +655,7 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     nextSeed();
     const llm = loadLLMSettings();
     const v = visionRole(llm), backend = v.backend;
-    if (backend === "openrouter" && !v.or_model) { say(OR_MODEL_MISSING); return; }
+    if (roleMissing(llm, v)) return;
     if (!v.same) return writeTwoStep(llm, v, null, [{ label: "", b64: imageB64 }], boxText);
     let ci, map;
     try {
@@ -684,7 +690,8 @@ export function createImagePromptEdit({ state, persist, showPopup, openSettings,
     nextSeed();
     const llm = loadLLMSettings();
     const backend = llm.backend_text || llm.backend || DEFAULT_BACKEND;
-    if (backend === "openrouter" && !(llm.or_model_text || llm.or_model)) { say(OR_MODEL_MISSING); return; }
+    const missing = modelMissing(llm, "text");
+    if (missing) { say(missing); return; }
     let extra, map;
     try {
       map = await libraryTagMap(state);

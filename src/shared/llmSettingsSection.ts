@@ -4,14 +4,12 @@
 // (GPU layers, n_ctx, max tokens, temperature, seed). Reads/writes the shared settings object, which
 // lives on the SERVER (/tj_shared/llm_settings — see llmSettingsStore.ts), so the values equal the ones
 // every image tool's popup uses. Port of the node's web/shared/llm_panel.js mountLLMSettingsSection.
-import { getComfyBase } from "./comfyBase";
 import { mountNativeLLMOptions, loadNativeLLMOpts } from "./nativeLlmOpts";
 import { thinkingRow } from "./thinkingSetting";
 import { C } from "../identity";
 import { createLlmBackendGroup } from "./llmBackendPanel";
-import { loadLLMSettings, saveLLMSettings, trackLLM } from "./llmSettingsStore";
-
-const fetchApi = (path: string, opts?: RequestInit) => fetch(`${getComfyBase()}${path}`, { ...opts, credentials: "include" });
+import { loadLLMSettings, saveLLMSettings, trackLLM, llmSynced, whenLLMSynced } from "./llmSettingsStore";
+import { fillModelSelect, ggufModels, llmModels, watchLLMModels, type LlmModelLists } from "./llmModels";
 
 function selectEl(options: string[], value: string, onChange: (v: string) => void) {
   const s = document.createElement("select");
@@ -59,6 +57,14 @@ export function mountLLMSettingsSection(host: HTMLElement, opts: { visionSame?: 
     shown = now;
   });
   seen.observe(el);
+  // built before the server's settings arrived: build it again with the real ones
+  if (!llmSynced()) whenLLMSynced.then(() => {
+    if (settingsSig() === built) return;
+    const next = buildLLMSettingsSection(opts);
+    el.replaceWith(next);
+    seen.unobserve(el); seen.observe(next);
+    el = next; built = settingsSig(); shown = false;
+  });
 }
 
 function buildLLMSettingsSection(opts: { visionSame?: boolean }): HTMLElement {
@@ -161,19 +167,24 @@ function buildLLMSettingsSection(opts: { visionSame?: boolean }): HTMLElement {
   };
   updateAdvVisibility();
 
-  fetchApi("/tj_studio_one/llm/models").then((r) => r.json()).then((d: any) => {
-    if (d.or_model_text && !llm.or_model) { llm.or_model = d.or_model_text; saveLLM(); }
-    if (d.or_model_vision && !llm.or_model_vision) { llm.or_model_vision = d.or_model_vision; saveLLM(); }
+  const fillLocalModels = (d: LlmModelLists) => {
+    group.fillTextEncodersAll(d.text_encoders || [], d.clip_loader_types || []);
+    [ggufText, ggufVision].forEach((sel) => fillModelSelect(sel, ggufModels(d.gguf), llm.gguf_model));
+    if (d.mmproj?.length) populate(mmprojSel, ["none", ...d.mmproj.filter((m: string) => m !== "none")], llm.mmproj_file || "none");
+  };
+  watchLLMModels(wrap, (d) => { if (d.ok) { group.setLocalMissing(false); fillLocalModels(d); } });
+
+  llmModels().then((d) => {
+    if (!d.ok && !d.error) return;   // no answer yet (server busy): watchLLMModels fills the lists when they arrive
+    if (llmSynced()) {
+      if (d.or_model_text && !llm.or_model) { llm.or_model = d.or_model_text; saveLLM(); }
+      if (d.or_model_vision && !llm.or_model_vision) { llm.or_model_vision = d.or_model_vision; saveLLM(); }
+    }
     const orModels: string[] = Array.isArray(d.or_models) ? d.or_models : [];
-    if (!d.ok || d._notInstalled) group.stripLocal(); else group.syncAll();
+    group.setLocalMissing(!d.ok);   // the chosen backend stays as it is; the note says what is missing
     group.fillAll(orModels, d.openrouter_key_hint || "");
     syncVisionSame();
-    group.fillTextEncodersAll(d.text_encoders || [], d.clip_loader_types || []);
-    if (d.gguf?.length) {
-      [ggufText, ggufVision].forEach((sel) => populate(sel, d.gguf, llm.gguf_model || d.gguf[0]));
-      if (!llm.gguf_model) { llm.gguf_model = d.gguf[0]; saveLLM(); }
-    }
-    if (d.mmproj?.length) populate(mmprojSel, ["none", ...d.mmproj.filter((m: string) => m !== "none")], llm.mmproj_file || "none");
+    fillLocalModels(d);
   }).catch(() => {});
 
   return wrap;

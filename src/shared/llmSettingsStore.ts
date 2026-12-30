@@ -29,6 +29,11 @@ export function trackLLM<T extends object>(base: T): T {
   return p;
 }
 
+/** Fills in values the user did not choose (defaults) without marking them as changed, so they are never saved over the stored ones. */
+export function seedLLM(p: object, values: Record<string, any>) {
+  Object.assign(targets.get(p) ?? p, values);
+}
+
 /** Re-reads the stored settings into a copy from loadLLMSettings() without marking anything as changed — for a panel that
  *  stays mounted while another panel (Settings) saves. Keys the copy changed but has not saved yet are kept. */
 export function reloadLLMSettings(p: object) {
@@ -67,22 +72,35 @@ export function saveLLMSettings(patch: any) {
     dirty.clear();
     patch = only;
   }
+  if (!Object.keys(patch).length) return;
   const s = readLLMSettings();
   Object.assign(s, patch);
   try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch {}
   pushLLMSettings(patch);
 }
 
-async function syncLLMSettingsFromServer() {
+// True once the server's copy has arrived. Until then nothing may be filled in and saved by itself: an empty local copy
+// would put values nobody chose over the saved ones.
+let _synced = false;
+export const llmSynced = () => _synced;
+async function syncLLMSettingsFromServer(limit = 0): Promise<boolean> {
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 3000);
-    const d = await (await fetchApi("/tj_shared/llm_settings", { signal: ctl.signal })).json();
+    const timer = limit ? window.setTimeout(() => ctl.abort(), limit) : undefined;
+    const r = await fetchApi("/tj_shared/llm_settings", { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);   // the page's own server answers for a ComfyUI that is not running
+    const d = await r.json();
     clearTimeout(timer);
     const server = d.settings || {};
-    const local = loadLLMSettings();
-    if (Object.keys(server).length) { try { localStorage.setItem(LS_KEY, JSON.stringify({ ...local, ...server })); } catch {} }
+    const local = readLLMSettings();
+    // a change made here that is still on its way to the server wins over the copy just read
+    if (Object.keys(server).length) { try { localStorage.setItem(LS_KEY, JSON.stringify({ ...local, ...server, ..._pushPending })); } catch {} }
     else if (Object.keys(local).length) pushLLMSettings(local);   // first run: adopt what this browser had
+    _synced = true;
   } catch { /* server unreachable: keep the local copy */ }
+  return _synced;
 }
-await syncLLMSettingsFromServer();
+// The page waits 3 seconds at most. A server that is still busy (or not running yet) is asked again in the background.
+export const whenLLMSynced: Promise<void> = (await syncLLMSettingsFromServer(3000)) ? Promise.resolve() : (async () => {
+  while (!(await syncLLMSettingsFromServer())) await new Promise((r) => setTimeout(r, 5000));
+})();

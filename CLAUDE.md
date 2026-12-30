@@ -79,10 +79,11 @@
 - Canvers는 카드/그래프 방식이라 같은 기능이 그대로 대응하지 않습니다(번역 토글 등은 매핑을 따로 제안). 웹이 쓰는 갤러리·썸네일 방식 등 공유 지식은 조언으로 전달.
 - 업스트림 `ComfyUI-TJ_NODE`의 변경은 `PORT_LEDGER.md`의 "Upstream" 구역 참고.
 
-## 8. 현재 진행 상황 (2026-12-23 기준)
+## 8. 현재 진행 상황 (2026-12-30 기준)
 - 최신 릴리즈 **v0.65.0**. 최근 흐름: v0.14.x 노드 v1.47/1.48(7+1 업스케일, Latent Upscale 분할 모드) → v0.15.0 노드 v1.49.0
   (KO/EN 토글, Translation LLM, Merge clips, Prompt Write 메뉴) → v0.15.1 번역 중 표시 → v0.15.2 노드 v1.49.2(번역 on/off, 설정 탭)
   → v0.15.3 OpenRouter 모델 비었을 때 안내. 각 항목은 `PORT_LEDGER.md` 행 65~73.
+- 2026-12-30 (릴리즈 없음, 행 207, 노드 v1.101.4): LLM 모델 목록·저장 수정. **로컬 모델 목록은 `src/shared/llmModels.ts`로만 읽을 것**(`llmModels`, Native는 `nativeModels`, 열린 화면은 `watchLLMModels`, 칸 채우기는 `fillModelSelect`, 실행 전 `modelMissing`). **첫 모델을 자동으로 고르거나 저장하지 말 것. LLM 설정에 기본값을 넣을 때는 `seedLLM`(그냥 대입하면 서버로 저장됨), 자동 저장은 `llmSynced()` 뒤에만.** 릴리즈는 스튜디오가 코드 비교 뒤 결정. 확인·미검증 목록은 행 207.
 - 2026-12-23 (문서만, 릴리즈 없음): README를 v0.65.0 코드와 대조해 갱신(도구 14개 표, 공통 기능, Thinking, AnyFlow2·Motion Smooth·Kandinsky, RunningHub 설명, 출처 절을 기능 쪽으로 이동), `NOTICE.md` 출처 추가(AnyFlow2 등), 설치 문서·헤드리스 안내의 현재 값 수정. **새 도구·기능을 넣으면 README의 "포함된 도구" 표와 "모든 도구 공통"도 같이 고칠 것.** 코드와 문서 대조만 함(화면을 새로 열어 보지 않음).
 - 2026-12-23 v0.65.0 (행 206): 안 쓰는 `<video>`/`<audio>`가 파일 연결을 놓도록 함(`src/shared/mediaRelease.ts`). **화면 밖에서 `document.createElement("video")`나 `new Audio()`로 파일을 읽으면 끝에 `releaseMedia()`를 부를 것(src만 지우면 안 됨). 공용 `el()`로 만든 것은 자동이지만, 만든 뒤 1.5초 안에 화면에 붙여야 함.** Music 자동 제목 실패가 곡을 Failed로 만들던 것 수정. LTX·Music·H3 Postprocess Preview 실제 생성, H3 샘플링 중 Stop, 실제 `/free` 확인. 미검증 목록은 행 206.
 - 2026-12-23 v0.65.0 (행 205): 모든 도구 공용 Free memory 버튼(`src/shared/freeMemory.ts`, PC는 메뉴 줄 Settings 왼쪽, 폰은 상단 바, LTX 전체화면에서는 자체 버튼). **새 도구에 자체 메모리 해제 버튼을 만들지 말 것. `/free`는 JSON 본문이 없으면 아무것도 안 비움.** 이미지 도구의 보내기 전 실패는 `runError = stop.failed(...)`로 기록. 확인·미검증 목록은 행 205.

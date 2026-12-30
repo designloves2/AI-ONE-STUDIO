@@ -33,6 +33,7 @@ import { sameOriginSrc } from "../../shared/sameOriginImage";
 import { isCloud, RH_NO } from "../../shared/cloudMode";
 import { mountRhSwitch, rhMaybe, rhOn, rhDone, rhStop, rhSettingsRow } from "../../shared/rhScreen";
 import { stopPrompt, waitPrompt } from "../../shared/comfyRun";
+import { llmModels, nativeModels, watchLLMModels } from "../../shared/llmModels";
 
 const UNIQUE_ID = "music_web";
 
@@ -1746,7 +1747,6 @@ export function renderMusic(container: HTMLElement) {
     clear(settingsEl);
     pending = {};
     const m = ctx.models = await jget("/models").catch(() => ctx.models || {});
-    ctx.llmModels = null;
     const cfg = await jget("/config");
 
     const hd = el("div", { className: "mmm-ov-hd" });
@@ -1755,7 +1755,7 @@ export function renderMusic(container: HTMLElement) {
     hdBtns.appendChild(el("button", { className: "mmm-tb", text: "↻ Refresh models", title: "Re-scan the model folders",
       onclick: async (e: Event) => {
         (e.currentTarget as HTMLButtonElement).textContent = "↻ Scanning…"; (e.currentTarget as HTMLButtonElement).disabled = true;
-        ctx.models = null; ctx.llmModels = null; orModels = null;
+        ctx.models = null; orModels = null;
         await renderSettings();
       }}));
     hdBtns.appendChild(el("button", { className: "mmm-x", text: "Close", title: "Save & close", onclick: async () => { await flushSettings(); settingsOv.hide(); } }));
@@ -1784,6 +1784,8 @@ export function renderMusic(container: HTMLElement) {
     const bodyEl = el("div", { className: "mmm-ov-body" });
     settingsEl.appendChild(bodyEl);
     settingsEl._body = bodyEl;
+    // new model files appear by themselves (what was picked but not saved yet stays: `pending`)
+    watchLLMModels(bodyEl, async () => { Object.assign(m, await jget("/models").catch(() => ({}))); if (settingsEl._body === bodyEl) renderTab(cfg, m); });
     renderTab(cfg, m);
 
     settingsEl.appendChild(el("div", { className: "mmm-hint", text: "Changes are saved on Close or Save all — stored on the server, kept after restart." }));
@@ -1855,15 +1857,17 @@ export function renderMusic(container: HTMLElement) {
           noteKeyWhere: "the local ONE STUDIO backend",
         }));
       } else if (backend === "comfy") {
-        b.appendChild(setNote("Runs ComfyUI's native TextGenerate node — a GGUF/safetensors LLM loaded through a CLIP loader. No extra packages."));
-        const clipOpts = [...(m.text_encoders || []), ...(ctx.llmModels || [])];
-        b.appendChild(fieldCol(`CLIP / GGUF model (${clipOpts.length})`, searchSel(clipOpts, pending.llm_clip ?? cfg.llm_clip, (v) => { pending.llm_clip = v; }, { placeholder: "search text encoders…" })));
+        b.appendChild(setNote("Runs ComfyUI's native TextGenerate node — a safetensors LLM loaded through a CLIP loader. No extra packages."));
+        const clipNow = pending.llm_clip ?? cfg.llm_clip;
+        const clipOpts = nativeModels(m.text_encoders);
+        if (/\.gguf$/i.test(clipNow || "")) clipOpts.push(clipNow);   // a GGUF chosen earlier keeps working and stays visible
+        b.appendChild(fieldCol(`CLIP model (${clipOpts.length})`, searchSel(clipOpts, clipNow, (v) => { pending.llm_clip = v; }, { placeholder: "search text encoders…" })));
         b.appendChild(mountNativeLLMOptions(null));
         b.appendChild(fieldCol("CLIP loader type", sel(LLM_CLIP_TYPES, pending.llm_clip_type ?? cfg.llm_clip_type ?? "qwen_image", (v) => { pending.llm_clip_type = v; })));
       } else {
-        if (!ctx.llmModels) { try { ctx.llmModels = (await comfyApi.fetchApi("/tj_studio_one/llm/models").then((r) => r.json()).catch(() => ({}))).gguf || []; } catch { ctx.llmModels = []; } }
-        if (ctx.llmModels.length) {
-          b.appendChild(fieldCol(`GGUF model (${ctx.llmModels.length})`, searchSel(ctx.llmModels, pending.llm_model ?? cfg.llm_model, (v) => { pending.llm_model = v; }, { placeholder: "search GGUF models…" })));
+        const ggufs = (await llmModels()).gguf || [];
+        if (ggufs.length) {
+          b.appendChild(fieldCol(`GGUF model (${ggufs.length})`, searchSel(ggufs, pending.llm_model ?? cfg.llm_model, (v) => { pending.llm_model = v; }, { placeholder: "search GGUF models…" })));
         } else {
           b.appendChild(setTextRow("GGUF model (TJ_NODE)", "llm_model", cfg.llm_model, "no GGUF found — ComfyUI-TJ_NODE required"));
         }

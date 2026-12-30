@@ -12,8 +12,8 @@ import { nativeNums } from "./nativeLlmOpts";
 import { attachBilingual, type BilingualHandle } from "./bilingualUi";
 import { fieldSetBoth, fieldSetView, fieldFill, fieldText, translateText } from "./bilingual";
 import { useKoFor, nodeKeyOf } from "./koSetting";
-import { OR_MODEL_MISSING } from "./orModelGuard";
-import { saveLLMSettings, loadLLMSettings } from "./llmSettingsStore";
+import { saveLLMSettings, loadLLMSettings, seedLLM, llmSynced, whenLLMSynced } from "./llmSettingsStore";
+import { fillModelSelect, ggufModels, isNativeModel, llmModels, modelMissing, showModel, watchLLMModels, type LlmModelLists } from "./llmModels";
 import { translateLlm } from "./translateConfig";
 import { C, BRAND } from "../identity";
 import { reloadLLMSettings } from "./llmSettingsStore";
@@ -271,13 +271,23 @@ function purpleBtn(text: string) {
 
 export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPopupHandle {
   const llm = cfg.llm;
-  llm.vision_task = llm.vision_task || "Caption + Format (apply model_format below)";
-  llm.model_format = llm.model_format || "Universal Natural Language";
-  llm.aesthetic = llm.aesthetic || "None (no aesthetic injection)";
-  llm.extra_instructions = llm.extra_instructions || "";
-  llm.seed = llm.seed ?? 0;
-  llm.seed_mode = llm.seed_mode || "randomize";
+  // defaults only: not marked as changed, so they are never saved over the stored settings
+  seedLLM(llm, {
+    vision_task: llm.vision_task || "Caption + Format (apply model_format below)",
+    // The tool's own default format is not a choice: it is used by this popup's calls but never written to the shared settings
+    // (every other tool would then ask the LLM with this tool's format).
+    model_format: (typeof cfg.defaultModelFormat === "function" ? cfg.defaultModelFormat() : cfg.defaultModelFormat) || llm.model_format || "Universal Natural Language",
+    aesthetic: llm.aesthetic || "None (no aesthetic injection)",
+    extra_instructions: llm.extra_instructions || "",
+    seed: llm.seed ?? 0,
+    seed_mode: llm.seed_mode || "randomize",
+  });
   function saveLLM() { cfg.saveLlm(); }
+  /** A value filled in by the popup itself: saved only once the server's settings have arrived. */
+  function autoSet(key: string, value: any) {
+    if (!llmSynced()) seedLLM(llm, { [key]: value });
+    else if (llm[key] !== value) { llm[key] = value; saveLLM(); }
+  }
 
   const ov = el("div", { style: { position: "fixed", inset: "0", zIndex: "10001", background: "rgba(0,0,0,0.85)", display: "none", alignItems: "center", justifyContent: "center" } });
   const box = el("div", { style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", padding: "12px", width: "min(980px, 94vw)", height: "min(680px, 90vh)", display: "flex", flexDirection: "column", gap: "8px" } });
@@ -525,9 +535,12 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   const footerVision = el("span", {});
   footerBar.append(footerEnhance, footerVision);
   const backendLabel = backendName;
+  const line = (backend: string | undefined, orModel?: string, customModel?: string) => backendLabel(backend) + " · " + ((backend === "openrouter" ? orModel
+    : backend === "custom" ? customModel
+    : String((backend === "comfy" ? (isNativeModel(llm.text_encoder_name) ? llm.text_encoder_name : "") : llm.gguf_model) || "").split(/[\\/]/).pop()) || "(model not set)");
   function refreshFooter() {
-    footerEnhance.textContent = "Enhance: " + backendLabel(llm.backend_text) + (llm.backend_text === "openrouter" ? " · " + (llm.or_model || "(model not set)") : llm.backend_text === "custom" ? " · " + (llm.custom_model_text || "(model not set)") : "");
-    footerVision.textContent = "Image→Prompt: " + backendLabel(llm.backend_vision) + (llm.backend_vision === "openrouter" ? " · " + (llm.or_model_vision || "(model not set)") : llm.backend_vision === "custom" ? " · " + (llm.custom_model_vision || "(model not set)") : "");
+    footerEnhance.textContent = "Enhance: " + line(llm.backend_text, llm.or_model, llm.custom_model_text);
+    footerVision.textContent = "Image→Prompt: " + line(llm.backend_vision, llm.or_model_vision, llm.custom_model_vision);
   }
 
   const debugToggleBtn = el("button", {
@@ -593,7 +606,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   // ── Image → Prompt Write ───────────────────────────────────────────────
   async function doWrite() {
     if (!imageB64) return;
-    if (llm.backend_vision === "openrouter" && !String(llm.or_model_vision || "").trim()) { alert(OR_MODEL_MISSING); return; }
+    const missing = modelMissing(llm, "vision");
+    if (missing) { alert(missing); return; }
     applySeedControl();
     const existingText = useExistingChk.checked ? promptTA.value.trim() : "";
     if (existingText) recordPrompt(hNode(), existingText, "write");
@@ -647,7 +661,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     const prompt = promptTA.value.trim();
     if (!prompt) return;
     recordPrompt(hNode(), prompt, "enhance");
-    if ((llm.backend_text || llm.backend) === "openrouter" && !String(llm.or_model_text || llm.or_model || "").trim()) { alert(OR_MODEL_MISSING); return; }
+    const missing = modelMissing(llm, "text");
+    if (missing) { alert(missing); return; }
     applySeedControl();
     (btnEnhance as HTMLButtonElement).disabled = true;
     setBusy(true, "Enhancing prompt…");
@@ -692,7 +707,6 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   // ── Refine ─────────────────────────────────────────────────────────────
   // Same /llm/enhance route with `refine_instruction` (server builds the revise-only system text).
   async function callRefine(prompt: string, instruction: string): Promise<string> {
-    if ((llm.backend_text || llm.backend) === "openrouter" && !String(llm.or_model_text || llm.or_model || "").trim()) throw new Error(OR_MODEL_MISSING);
     applySeedControl();
     const r = await cfg.fetchApi("/tj_studio_one/llm/enhance", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -717,6 +731,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     const current = (o.getText() || "").trim();
     if (!current) { alert("Nothing to refine yet — write a prompt first."); return; }
     recordPrompt(hNode(), current, "refine");
+    const missing = modelMissing(llm, "text");
+    if (missing) { alert(missing); return; }
     let instruction = await askRefineInstruction();
     while (instruction) {
       lastRefineInstruction = instruction;
@@ -757,7 +773,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     pta.disabled = on;
   }
   function refineMain() {
-    reloadLLMSettings(llm); // Settings may have saved other values since this popup was built
+    reload();
     return runRefine({
       setBusy: setMainBusy,
       getText: () => (bil && bilCfg ? fieldText(bilCfg.target(), bilKey()) : cfg.getPrompt()),   // what the box shows: Korean or English
@@ -774,7 +790,7 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   async function enhanceMain() {
     const text = (bil && bilCfg ? fieldText(bilCfg.target(), bilKey()) : cfg.getPrompt()) || "";
     if (!text.trim()) { alert("Nothing to enhance yet — write a prompt first."); return; }
-    reloadLLMSettings(llm);
+    reload();
     promptTA.value = text;
     setMainBusy(true, "Prompt: Enhance…");
     try {
@@ -792,9 +808,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     if (!want) return;
     // Set it even while the format list is not loaded yet (the popup loads it only when it is first opened, but Auto Enhance runs
     // without opening it): the list is filled from llm.model_format later, and the request reads llm.model_format.
-    llm.model_format = want;
+    seedLLM(llm, { model_format: want });
     if (Array.from(modelFmtSel.options).some((o) => o.value === want)) modelFmtSel.value = want;
-    saveLLM();
   }
 
   // ── load model lists once ─────────────────────────────────────────────
@@ -804,26 +819,29 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     sel.innerHTML = "";
     opts.forEach((m) => sel.appendChild(el("option", { value: m, text: m, ...(m === current ? { selected: "selected" } : {}) })));
   }
+  function fillLocalModels(d: LlmModelLists) {
+    backendGroup.fillTextEncodersAll(d.text_encoders || [], d.clip_loader_types || []);
+    [ggufSelText, ggufSelVision].forEach((sel) => fillModelSelect(sel, ggufModels(d.gguf), llm.gguf_model));
+    if (d.mmproj?.length) populateSelect(mmprojSel, ["none", ...d.mmproj.filter((m: string) => m !== "none")], llm.mmproj_file || "none");
+  }
+  watchLLMModels(box, (d) => { if (!d.ok) return; if (modelsLoaded) { backendGroup.setLocalMissing(false); fillLocalModels(d); } else loadModelsOnce(); });
   function loadModelsOnce() {
     if (modelsLoaded) return;
     modelsLoaded = true;
-    cfg.fetchApi("/tj_studio_one/llm/models").then((r) => r.json()).then((d: any) => {
-      if (d.or_model_text && !llm.or_model) { llm.or_model = d.or_model_text; saveLLM(); }
-      if (d.or_model_vision && !llm.or_model_vision) { llm.or_model_vision = d.or_model_vision; saveLLM(); }
+    llmModels().then((d) => {
+      if (!d.ok && !d.error) { modelsLoaded = false; return; }   // no answer yet (server busy): asked again when the lists arrive or the popup is opened
+      if (d.or_model_text && !llm.or_model) autoSet("or_model", d.or_model_text);
+      if (d.or_model_vision && !llm.or_model_vision) autoSet("or_model_vision", d.or_model_vision);
       const orModels: string[] = Array.isArray(d.or_models) ? d.or_models : [];
-      if (!d.ok || d._notInstalled) { backendGroup.stripLocal(); } else { backendGroup.syncAll(); }
+      backendGroup.setLocalMissing(!d.ok);   // the chosen backend stays as it is; the note says what is missing
       backendGroup.fillAll(orModels, d.openrouter_key_hint || "");
-      backendGroup.fillTextEncodersAll(d.text_encoders || [], d.clip_loader_types || []);
-      if (d.gguf?.length) {
-        [ggufSelText, ggufSelVision].forEach((sel) => populateSelect(sel, d.gguf, llm.gguf_model || d.gguf[0]));
-        if (!llm.gguf_model) { llm.gguf_model = d.gguf[0]; saveLLM(); }
-      }
-      if (d.mmproj?.length) populateSelect(mmprojSel, ["none", ...d.mmproj.filter((m: string) => m !== "none")], llm.mmproj_file || "none");
+      fillLocalModels(d);
       if (d.vision_tasks?.length) populateSelect(vtSel, d.vision_tasks, llm.vision_task!);
       if (d.model_formats?.length) {
         const def = resolveDefaultFormat();
         const shouldApplyDefault = def && d.model_formats.includes(def) && !modelFormatTouched;
-        if (shouldApplyDefault) { llm.model_format = def; saveLLM(); }
+        if (shouldApplyDefault) seedLLM(llm, { model_format: def });
+        else if (def && !modelFormatTouched) seedLLM(llm, { model_format: loadLLMSettings().model_format || "Universal Natural Language" });   // the server does not know the default
         populateSelect(modelFmtSel, d.model_formats, llm.model_format!);
       }
       if (d.aesthetics?.length) populateSelect(aestheticSel, d.aesthetics, llm.aesthetic!);
@@ -831,15 +849,31 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     }).catch(() => {});
   }
 
-  function show() {
-    ov.style.display = "flex";
-    // Settings may have saved other values since this popup was built: read them again
+  // Settings may have saved other values since this popup was built: read them again. The format stays this popup's own.
+  function reload() {
+    const format = modelFormatTouched ? llm.model_format : resolveDefaultFormat();
     reloadLLMSettings(llm);
+    if (format && (!modelsLoaded || Array.from(modelFmtSel.options).some((o) => o.value === format))) seedLLM(llm, { model_format: format });
+  }
+  function readStored() {
+    reload();
     backendGroup.syncAll();
-    if (llm.gguf_model) { ggufSelText.value = llm.gguf_model; ggufSelVision.value = llm.gguf_model; }
-    if (bil) bil.refresh(); else promptTA.value = cfg.getPrompt();
+    [ggufSelText, ggufSelVision].forEach((sel) => showModel(sel, llm.gguf_model));
     extraInstrTA.value = llm.extra_instructions || "";
     seedInput.value = String(llm.seed ?? 0);
+  }
+  // built before the server's settings arrived: take the real ones when they do
+  if (!llmSynced()) whenLLMSynced.then(() => {
+    readStored();
+    useExistingChk.checked = loadLLMSettings().write_use_existing === true;
+    refreshFooter();
+    modelsLoaded = false;
+    if (ov.style.display !== "none") loadModelsOnce();
+  });
+  function show() {
+    ov.style.display = "flex";
+    readStored();
+    if (bil) bil.refresh(); else promptTA.value = cfg.getPrompt();
     debugPre.style.display = "none";
     setLastDebug("");
     syncButtons();
@@ -902,8 +936,8 @@ async function callRefineShared(prompt: string, instruction: string): Promise<st
 export async function runRefineShared(o: { getText: () => string; onApply: (t: string, ko: string) => void; setBusy?: (on: boolean) => void; protect?: () => string[]; withKo?: () => boolean; camera?: { llmText(): Promise<string>; markResult(text: string): void } | null }) {
   const current = (o.getText() || "").trim();
   if (!current) { alert("Nothing to refine yet — write a prompt first."); return; }
-  const l: any = loadLLMSettings();
-  if ((l.backend_text || l.backend || "custom") === "openrouter" && !String(l.or_model_text || l.or_model || "").trim()) { alert(OR_MODEL_MISSING); return; }
+  const missing = modelMissing(loadLLMSettings(), "text");
+  if (missing) { alert(missing); return; }
   let instruction = await askRefineInstruction();
   while (instruction) {
     lastRefineInstruction = instruction;

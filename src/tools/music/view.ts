@@ -6,6 +6,7 @@
 //
 // LLM: local / openrouter 는 POST /music_one/llm/run (서버측), comfy 는 원본대로
 // TextGenerate 그래프를 큐에 넣어 처리 — 웹은 API 키를 들지 않는다.
+import { tjPath, tjHeaders } from "../../shared/tjMark";
 import { toast } from "../../shared/rhMoney";
 import { fetchAllPages } from "../../shared/pagedList";
 import { openGalleryTools } from "../../shared/galleryTools";
@@ -23,6 +24,7 @@ import { comfyApi, jget, jpost, playableAudioUrl, uploadCoverAudio } from "./api
 import { noteNativeGraph } from "../../shared/llmLive";
 import { nativeGenNode, mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { thinkingRow } from "../../shared/thinkingSetting";
+import { basaltRow } from "../../shared/basaltSetting";
 import { openPianoRoll } from "./pianoRoll";
 import { melodySeconds } from "./melodyCore";
 import { openImageGalleryPicker } from "../../shared/imageGalleryPicker";
@@ -1174,7 +1176,7 @@ export function renderMusic(container: HTMLElement) {
   async function submitPrompt(graph: any, label: string): Promise<any> {
     const body = { prompt: graph, client_id: comfyApi.clientId,
       extra_data: { extra_pnginfo: { workflow: { nodes: [], links: [], extra: { tj_music: label } } } } };
-    return comfyApi.fetchApi("/prompt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()).then((d) => { lastPid = d?.prompt_id || null; noteNativeGraph(graph, d?.prompt_id, comfyApi); return d; });
+    return comfyApi.fetchApi(tjPath("/prompt"), { method: "POST", headers: tjHeaders(), body: JSON.stringify(body) }).then((r) => r.json()).then((d) => { lastPid = d?.prompt_id || null; noteNativeGraph(graph, d?.prompt_id, comfyApi); return d; });
   }
 
   function cleanTitle(raw: string) {
@@ -1827,6 +1829,7 @@ export function renderMusic(container: HTMLElement) {
       b.appendChild(setNote("LLM — writes the lyrics, style caption and cover-art prompts. Captions need strong instruction-following, so OpenRouter is recommended."));
       b.appendChild(fieldCol("Backend", sel(LLM_BACKENDS.map((x) => ({ value: x.key, label: x.label })), pending.llm_backend ?? cfg.llm_backend, (v) => { pending.llm_backend = v; renderTab(cfg, m); })));
       b.appendChild(thinkingRow());
+      b.appendChild(basaltRow());
       const backend = pending.llm_backend ?? cfg.llm_backend;
       if (backend === "openrouter") {
         if (!orModels) { try { orModels = (await jget("/openrouter_models")).models || []; } catch { orModels = []; } }

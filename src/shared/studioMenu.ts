@@ -204,7 +204,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
     }
     if (!win.dataset.tjDirty) {
       win.dataset.tjDirty = "1";
-      const mark = (e: Event) => { if (e.isTrusted && sTab) dirty[key] = true; };
+      const mark = (e: Event) => { if (e.isTrusted && sTab && !(e.target as Element).closest?.("[data-tj-basalt],[data-tj-thinking]")) dirty[key] = true; }; // those two rows save by themselves
       win.addEventListener("input", mark, true);
       win.addEventListener("change", mark, true);
     }

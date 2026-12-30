@@ -227,12 +227,22 @@ const translating = new Map<any, Map<string, string>>();
 const translatingListeners = new Set<() => void>();
 export function translatingTo(obj: any, key: string): string { return translating.get(obj)?.get(key) || ""; }
 export function onTranslating(fn: () => void): () => void { translatingListeners.add(fn); return () => { translatingListeners.delete(fn); }; }
+let active = 0;
+let first = () => false;
+/** `fn()` says whether running translations have to finish before a generation is sent (translateConfig.ts: Basalt writes them, and it leaves the GPU for the generation). */
+export function setTranslationsFirst(fn: () => boolean) { first = fn; }
+/** Await this right before every local POST /prompt that has a Stop; `cancelled` ends the wait at once. */
+export async function translationsFirst(cancelled: () => boolean | undefined = () => false): Promise<void> {
+  while (active && first() && !cancelled()) await new Promise((r) => setTimeout(r, 100));
+}
 async function whileTranslating<T>(obj: any, key: string, to: string, run: () => Promise<T>): Promise<T> {
   if (!translating.has(obj)) translating.set(obj, new Map());
   translating.get(obj)!.set(key, to);
   translatingListeners.forEach((fn) => fn());
+  active++;
   try { return await run(); }
   finally {
+    active--;
     translating.get(obj)!.delete(key);
     translatingListeners.forEach((fn) => fn());
   }

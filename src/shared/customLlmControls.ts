@@ -26,7 +26,7 @@ export function customLLMControls({ role, values, onChange, theme, noteKeyWhere 
   onChange: (patch: { base?: string; model?: string; ctx?: number }) => void;
   theme: CustomLlmTheme;
   noteKeyWhere?: string;
-}): HTMLElement {
+}): HTMLElement & { _shows(v: { base?: string; model?: string; ctx?: number }): boolean } {
   const T = theme;
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, style: Partial<CSSStyleDeclaration> = {}, props: Record<string, any> = {}): HTMLElementTagNameMap[K] => {
     const e = document.createElement(tag);
@@ -83,7 +83,7 @@ export function customLLMControls({ role, values, onChange, theme, noteKeyWhere 
     } finally { connect.disabled = false; }
   });
 
-  return col([
+  const box = col([
     note("One shared Chat Completions backend."),
     col([lab("API base URL"), baseIn,
       note("Public endpoints require HTTPS; loopback and private LAN addresses may use HTTP.")]),
@@ -93,4 +93,8 @@ export function customLLMControls({ role, values, onChange, theme, noteKeyWhere 
     col([lab("Known context (optional)"), ctxIn]),
     connect, status,
   ]);
+  // true while the fields already show these values: the panel need not be drawn again (that would remove the test result)
+  return Object.assign(box, {
+    _shows: (v: { base?: string; model?: string; ctx?: number }) => baseIn.value.trim() === (v.base || "") && modelIn.value.trim() === (v.model || "") && (Number(ctxIn.value) || 0) === (Number(v.ctx) || 0),
+  });
 }

@@ -6,6 +6,7 @@ import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { thinkingRow } from "../../shared/thinkingSetting";
+import { basaltRow } from "../../shared/basaltSetting";
 import { SUBFOLDER } from "./core";
 import { addRhSearch } from "../../shared/rhModelSearch";
 import { button, checkboxRow, clear, col, el, label, numberField, panel, row, searchableSelect } from "../../shared/ui";
@@ -604,7 +605,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     );
     }
 
-    wrap2.append(thinkingRow());
+    wrap2.append(thinkingRow(), basaltRow());
 
     if (state.h3BriefBackend === "openrouter" || state.h3VisionBackend === "openrouter" || (!h3Only && state.ltxVisionBackend === "openrouter")) {
       const keyIn = el("input", { type: "password", placeholder: "sk-or-… (stored in .env, shared)", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px 7px", fontSize: "11px", fontFamily: "inherit" } }) as HTMLInputElement;
@@ -870,7 +871,9 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       const d = await llmModels();
       return { gguf: ggufModels(d.gguf), available: !!d.local_available };
     }
+    let custom: ReturnType<typeof customLLMControls> | null = null;
     function render() {
+      custom = null;
       clear(holder);
       const t = getTranslateConfig();
       const beSel = el("select", { style: selStyle }) as HTMLSelectElement;
@@ -900,7 +903,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
             numberField(t.llama_max_tokens ?? 4096, (v) => save({ llama_max_tokens: Math.max(256, Math.round(v)) }), 256)]));
         });
       } else if (t.backend === "custom") {
-        control = customLLMControls({
+        control = custom = customLLMControls({
           role: "translate",
           values: { base: t.custom_base, model: t.custom_model, ctx: t.custom_ctx },
           onChange: (p) => save({
@@ -937,7 +940,12 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     render();
     watchLLMModels(holder, () => { if (getTranslateConfig().backend === "llamagguf") render(); });   // the CLIP list follows refreshModels
     loadTranslateConfig();
-    const off = onTranslateConfig(() => { if (!holder.isConnected) { off(); return; } render(); });
+    const off = onTranslateConfig(() => {
+      if (!holder.isConnected) { off(); return; }
+      const t = getTranslateConfig();
+      if (custom && t.backend === "custom" && custom._shows({ base: t.custom_base, model: t.custom_model, ctx: t.custom_ctx })) return;   // keeps the test result
+      render();
+    });
     return el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [panel([holder])]);
   }
 

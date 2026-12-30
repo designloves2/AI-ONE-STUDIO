@@ -5,12 +5,14 @@
 // new value to every open page ("tj_translate_config"), so all tools see the same setting at the same moment.
 // `llama_thinking` is the Thinking switch of ALL LLM calls, not only of translation (thinkingSetting.ts).
 // translateLlm() is the `llm(system, user) => text` function bilingual.ts needs.
+import { tjPath, tjHeaders } from "./tjMark";
 import { isVertexProxy, translateInTurn } from "./gpuGate";
 import { isCloud } from "./cloudMode";
 import { getComfyBase } from "./comfyBase";
 import { comfyFetch, onComfyMessage } from "./comfySocket";
 import { writeBriefNative } from "../tools/minimax_h3/api";
-import type { LlmFn } from "./bilingual";
+import { setTranslationsFirst, type LlmFn } from "./bilingual";
+import { onBasalt } from "./basaltSetting";
 import { OR_MODEL_MISSING_TRANSLATE } from "./orModelGuard";
 import { isNativeModel, nativeModelMessage } from "./llmModels";
 
@@ -34,6 +36,9 @@ const notify = () => listeners.forEach((fn) => { try { fn(cfg); } catch (e) { co
 
 // the server pushes this whenever any tool saves the setting
 onComfyMessage("tj_translate_config", (data) => { cfg = { ...DEFAULTS, ...(data || {}) }; notify(); });
+
+// Translating on Basalt: a generation is sent after the translations, or they would wait until it is over and Basalt has loaded again.
+setTranslationsFirst(() => cfg.backend === "custom" && onBasalt(cfg.custom_base));
 
 /** The current setting (what the last load or push said). */
 export function getTranslateConfig(): TranslateConfig { return cfg; }
@@ -76,8 +81,8 @@ export function translateLlm(): LlmFn {
     if (c.backend === "openrouter" && !String(c.or_model || "").trim()) throw new Error(OR_MODEL_MISSING_TRANSLATE);
     const call = async () => {
       try {
-        return await (await comfyFetch("/tj_shared/translate_llm", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ system, user }),
+        return await (await comfyFetch(tjPath("/tj_shared/translate_llm"), {
+          method: "POST", headers: tjHeaders(), body: JSON.stringify({ system, user }),
           signal: isCloud() ? AbortSignal.timeout(200_000) : undefined, // RunningHub mode: never wait for ever
         })).json();
       } catch (e: any) {

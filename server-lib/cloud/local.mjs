@@ -176,7 +176,8 @@ export async function runLocal(job, { readInput, rootOf, emit }) {
   if (job.cancelled) return null;
   const ws = relay(clientId, ids, emit);
   try {
-    const r = await postJson('/prompt', { prompt: graph, client_id: clientId }, 120_000);
+    // X-TJ-Node: a local Basalt LLM leaves the GPU for this job (node v1.102.0); jobs that go to RunningHub never get here
+    const r = await call('/prompt', { method: 'POST', headers: { 'content-type': 'application/json', 'X-TJ-Node': '1' }, body: JSON.stringify({ prompt: graph, client_id: clientId }) }, 120_000);
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.prompt_id) throw new Error(`local ComfyUI: ${d.error?.message ?? r.status} ${JSON.stringify(d.node_errors ?? {}).slice(0, 1500)}`);
     ids.local = d.prompt_id;

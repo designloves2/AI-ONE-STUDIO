@@ -3,10 +3,12 @@
 // whatever is running, whoever queued it.
 import { getComfyBase } from "./comfyBase";
 import { rhMaybe, rhDone, rhStop } from "./rhScreen";
+import { translationsFirst } from "./bilingual";
+import { tjPath, tjHeaders } from "./tjMark";
 
 export const LOST_MESSAGE = "ComfyUI restarted or dropped this job, so it will not finish. Press Generate again.";
 const call = (path: string, init?: RequestInit) => fetch(`${getComfyBase()}${path}`, { ...init, credentials: "include" });
-const post = (path: string, body: unknown) => call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const post = (path: string, body: unknown) => call(tjPath(path), { method: "POST", headers: tjHeaders(), body: JSON.stringify(body) });
 const historyOf = async (id: string): Promise<any> => (await (await call(`/history/${id}`)).json())[id] || null;
 async function isQueued(id: string): Promise<boolean> {
   const r = await call("/queue");
@@ -132,6 +134,7 @@ export function createRunner(screen: string, api: ComfyApi) {
     try {
       await api.ensureConnected();
       for (const [name, fn] of events) api.addEventListener(name, fn);
+      await translationsFirst(() => run.stopped);
       if (run.stopped) throw new Error("cancelled");
       const data = await (await post("/prompt", { prompt: graph, client_id: api.clientId })).json();
       if (data.error) {

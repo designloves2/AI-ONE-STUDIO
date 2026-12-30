@@ -73,6 +73,7 @@ PC가 다르므로 두 세션은 **git(GitHub `designloves2/AI-ONE-STUDIO`, 브�
 - **2026-12-22 · 버전 변경 없음 · 커밋만** — `h3-headless` Face Refine 붙이기 교체. 맥 영향: 없음(맥 앱). 맥에서 헤드리스 CLI를 쓰면 새 폴더로 바꾸고, ComfyUI PC에 ComfyUI-H3-FaceRefine-Plus 필요.
 - **2026-12-22 · 버전 변경 없음 · 커밋만** — RunningHub 모드에서 로컬로 넘어간 Face Refine의 클립 복사(서버 코드 `server-lib/cloud/local.mjs`). 맥 영향: 없음.
 - **2026-12-22 · 버전 변경 없음 · 커밋만** — 같은 경로의 LLM 이미지 분석용 이미지 복사(같은 파일). 맥 영향: 없음.
+- **2026-12-30 · (릴리즈 없음) · 이 줄이 든 커밋 · 태그 없음** — 노드 v1.102.0 Basalt 규칙 이식(행 208): 생성·LLM 요청에 `X-TJ-Node` 헤더, LLM 설정에 Basalt 줄(Basalt가 도는 PC에 연결됐을 때만 보임), 번역 설정의 Connect & test 결과 유지. 새 서버 경로 없음(`/tj_shared` 아래). 맥 영향: **없음**.
 - **2026-12-30 · 미릴리즈(v0.65.0 뒤) · 후속 커밋 · 태그 없음** — GGUF 칸에서 저장된 파일이 없어졌으면 "— choose a model —"로 보임(행 207 후속, 웹 화면만). 맥 영향: **없음**.
 - **2026-12-30 · 미릴리즈(v0.65.0 뒤) · 56ed0c8 · 태그 없음** — LLM 모델 목록 수정(Native는 safetensors만, 새 파일 자동 반영, 자동 선택·의도치 않은 저장 제거, 행 207). 웹 화면만, `serve.mjs`·`comfy_paths.json` 변경 없음. 맥 영향: **없음**(새 dist만 서빙하면 적용).
 - **2026-12-23 · 버전 변경 없음 · 커밋만** — 문서만(인수인계, 헤드리스 Face Refine에 Plus 팩 필요 표시). 맥 영향: 없음.

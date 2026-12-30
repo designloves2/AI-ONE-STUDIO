@@ -1,3 +1,5 @@
+import { tjPath, tjHeaders } from "../../shared/tjMark";
+import { translationsFirst } from "../../shared/bilingual";
 import { getComfyBase, getComfyWsBase } from "../../shared/comfyBase";
 import { uuid } from "../../shared/uuid";
 import { API } from "./core";
@@ -250,9 +252,11 @@ export function queuePrompt(
     }
 
     try {
-      const resp = await comfyApi.fetchApi("/prompt", {
+      await translationsFirst(() => run?.stopped);
+      if (run?.stopped) throw new Error("cancelled");
+      const resp = await comfyApi.fetchApi(tjPath("/prompt"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: tjHeaders(),
         // VHS_VideoCombine reads these two flags from extra_pnginfo.workflow.extra (its own
         // node inputs have no such widgets) — without them it leaves a video-only intermediate
         // AND a first-frame PNG sitting next to the real "-audio" output, both of which the
@@ -268,7 +272,7 @@ export function queuePrompt(
       const data = await resp.json();
       if (data.error) {
         cleanup();
-        const detail = data.node_errors ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
+        const detail = Object.keys(data.node_errors || {}).length ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
         reject(new Error((data.error.message || "queue failed") + detail));
         return;
       }

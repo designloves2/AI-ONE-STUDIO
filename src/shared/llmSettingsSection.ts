@@ -6,6 +6,7 @@
 // every image tool's popup uses. Port of the node's web/shared/llm_panel.js mountLLMSettingsSection.
 import { mountNativeLLMOptions, loadNativeLLMOpts } from "./nativeLlmOpts";
 import { thinkingRow } from "./thinkingSetting";
+import { basaltRow } from "./basaltSetting";
 import { C } from "../identity";
 import { createLlmBackendGroup } from "./llmBackendPanel";
 import { loadLLMSettings, saveLLMSettings, trackLLM, llmSynced, whenLLMSynced } from "./llmSettingsStore";
@@ -146,6 +147,7 @@ function buildLLMSettingsSection(opts: { visionSame?: boolean }): HTMLElement {
   syncVisionSame();
 
   body.appendChild(thinkingRow());
+  body.appendChild(basaltRow());
 
   const advRow = document.createElement("div");
   Object.assign(advRow.style, { display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr", gap: "6px" });

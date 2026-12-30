@@ -1,3 +1,5 @@
+import { tjPath, tjHeaders } from "../../shared/tjMark";
+import { translationsFirst } from "../../shared/bilingual";
 import { getComfyBase } from "../../shared/comfyBase";
 import { isOfflineStatus } from "../../shared/comfyOffline";
 import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
@@ -831,20 +833,22 @@ const CLIENT_ID = LLM_LIVE_CLIENT_ID;
  * Stop button (interrupt()) in promptEdit.ts, and one that ComfyUI has dropped ends by itself.
  */
 async function submitGraph(promptGraph: Record<string, any>): Promise<Record<string, any>> {
-  const resp = await fetchApi("/prompt", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: promptGraph, client_id: CLIENT_ID }),
-  });
-  const data = await resp.json();
-  if (data.error) {
-    const detail = data.node_errors ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
-    throw new Error((data.error.message || "queue failed") + detail);
-  }
-  const promptId = data.prompt_id as string;
-  noteNativeGraph(promptGraph, promptId);   // a TextGenerate graph shows the LLM live line
   const run = tracker.start();
   try {
+    await translationsFirst(() => run.stopped);
+    if (run.stopped) throw new Error("cancelled");
+    const resp = await fetchApi(tjPath("/prompt"), {
+      method: "POST",
+      headers: tjHeaders(),
+      body: JSON.stringify({ prompt: promptGraph, client_id: CLIENT_ID }),
+    });
+    const data = await resp.json();
+    if (data.error) {
+      const detail = Object.keys(data.node_errors || {}).length ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
+      throw new Error((data.error.message || "queue failed") + detail);
+    }
+    const promptId = data.prompt_id as string;
+    noteNativeGraph(promptGraph, promptId);   // a TextGenerate graph shows the LLM live line
     await run.queued(promptId);
     return (await waitPrompt(promptId, { cancelled: () => run.stopped, pollMs: 700 })).outputs || {};
   } finally { run.end(); }
@@ -950,8 +954,8 @@ export async function writeBriefOpenRouter(systemPrompt: string, userPrompt: str
 export interface CustomEndpoint { baseUrl: string; model: string; context?: number; role?: string }
 
 export async function analyzeImagesCustom(images: string[], promptText: string, ep: CustomEndpoint): Promise<string> {
-  const r = await fetchApi(`${API}/llm/custom_analyze`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchApi(tjPath(`${API}/llm/custom_analyze`), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({ images, prompt: promptText, base_url: ep.baseUrl, model: ep.model, context: ep.context || 0, role: ep.role }),
   });
   const d = await r.json();
@@ -960,8 +964,8 @@ export async function analyzeImagesCustom(images: string[], promptText: string, 
 }
 
 export async function writeBriefCustom(systemPrompt: string, userPrompt: string, ep: CustomEndpoint): Promise<string> {
-  const r = await fetchApi(`${API}/llm/custom_write_brief`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchApi(tjPath(`${API}/llm/custom_write_brief`), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({ system: systemPrompt, user: userPrompt, base_url: ep.baseUrl, model: ep.model, context: ep.context || 0, role: ep.role }),
   });
   const d = await r.json();
@@ -977,8 +981,8 @@ export async function writeBriefCustom(systemPrompt: string, userPrompt: string,
  * true multi-image batching — so the caller loops this once per reference image.
  */
 export async function analyzeImageLlama(imageB64: string, ggufModel: string, mmprojFile: string, customInstruction: string, nCtx?: number, maxTokens?: number): Promise<string> {
-  const r = await fetchApi(`/tj_studio_one/llm/image_to_prompt`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchApi(tjPath(`/tj_studio_one/llm/image_to_prompt`), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({
       image_b64: imageB64, backend: "local",
       gguf_model: ggufModel || "", mmproj_file: mmprojFile || "none",
@@ -1000,8 +1004,8 @@ export async function analyzeImageLlama(imageB64: string, ggufModel: string, mmp
  * can take several pictures - the page offers it as a GGUF setting (h3LlamaImageMode).
  */
 export async function analyzeImagesLlamaBatch(imagesB64: string[], ggufModel: string, mmprojFile: string, customInstruction: string, nCtx: number, maxTokens: number): Promise<string> {
-  const r = await fetchApi("/tj_studio_one/llm/image_to_prompt", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchApi(tjPath("/tj_studio_one/llm/image_to_prompt"), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({
       images_b64: imagesB64, backend: "local",
       gguf_model: ggufModel || "", mmproj_file: mmprojFile || "none",
@@ -1026,8 +1030,8 @@ export async function analyzeImagesLlamaBatch(imagesB64: string[], ggufModel: st
  *  Music) got cut off mid-sentence at 2000 in testing — a truncated brief is exactly as
  *  unusable as an empty one, so this needs real headroom, not just enough to avoid an error. */
 export async function writeBriefLlama(userPrompt: string, ggufModel: string, nCtx?: number, maxTokens?: number): Promise<string> {
-  const r = await fetchApi(`/tj_studio_one/llm/enhance`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetchApi(tjPath(`/tj_studio_one/llm/enhance`), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({
       prompt: userPrompt, backend: "local",
       gguf_model: ggufModel || "",

@@ -58,7 +58,9 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
   if (nodeKey) box.appendChild(useKoCheckbox(nodeKey, { text: T.text, muted: T.muted }));
   box.appendChild(holder);
 
+  let custom: ReturnType<typeof customLLMControls> | null = null;
   function render() {
+    custom = null;
     holder.replaceChildren();
     const t = getTranslateConfig();
     const be = document.createElement("select"); css(be, fieldStyle);
@@ -88,7 +90,7 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
         control.style.display = "flex"; control.style.flexDirection = "column"; control.style.gap = "8px";
       });
     } else if (t.backend === "custom") {
-      control.appendChild(customLLMControls({
+      control.appendChild(custom = customLLMControls({
         role: "translate",
         values: { base: t.custom_base, model: t.custom_model, ctx: t.custom_ctx },
         onChange: (p) => save({
@@ -117,7 +119,8 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
   render();
   watchLLMModels(box, () => { if (["native", "llamagguf"].includes(getTranslateConfig().backend)) render(); });   // new files appear by themselves
   loadTranslateConfig();
-  onTranslateConfig(() => { if (box.isConnected) render(); });
+  const upToDate = () => { const t = getTranslateConfig(); return !!custom && t.backend === "custom" && custom._shows({ base: t.custom_base, model: t.custom_model, ctx: t.custom_ctx }); };
+  onTranslateConfig(() => { if (box.isConnected && !upToDate()) render(); });
   // a window that was detached or hidden while another model changed the setting is drawn again when it comes back
   let drawn = "", shown = false;
   new IntersectionObserver((entries) => {

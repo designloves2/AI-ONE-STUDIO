@@ -1,11 +1,13 @@
 // @ts-nocheck
 // api.ts — /ltx25_one/* wrappers. Copy of ComfyUI-TJ_NODE_STUDIO_ONE/web/ltx25/api_ltx25.js (node v1.41.0); only the imports differ.
 // api_ltx25.js — Backend communication for LTX 2.5 ONE STUDIO (TJ)
+import { tjPath, tjHeaders } from "../../shared/tjMark";
 import { comfyApi as api } from "./comfyClient";
 import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
 import { noteNativeGraph } from "../../shared/llmLive";
 import { API, SUBFOLDER } from "./core";
 import { isOfflineStatus } from "../../shared/comfyOffline";
+import { translationsFirst } from "../../shared/bilingual";
 import { createTracker, historyError, lostError, promptGone } from "../../shared/comfyRun";
 
 export async function getModels() {
@@ -563,9 +565,11 @@ export function queuePrompt(promptGraph, { onProgress, onNode, onQueued, sampler
     api.addEventListener("execution_interrupted", onCancelled);
 
     try {
-      const resp = await api.fetchApi("/prompt", {
+      await translationsFirst(() => run?.stopped);
+      if (run?.stopped) throw new Error("cancelled");
+      const resp = await api.fetchApi(tjPath("/prompt"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: tjHeaders(),
         // VHS_VideoCombine reads these two flags from extra_pnginfo.workflow.extra (its
         // own node inputs have no such widgets) — without them it leaves a video-only
         // intermediate AND a first-frame PNG sitting next to the real "-audio" output,
@@ -577,7 +581,7 @@ export function queuePrompt(promptGraph, { onProgress, onNode, onQueued, sampler
       });
       const data = await resp.json();
       if (data.error) {
-        const detail = data.node_errors ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
+        const detail = Object.keys(data.node_errors || {}).length ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
         finish(reject, new Error((data.error.message || "queue failed") + detail));
         return;
       }
@@ -743,8 +747,8 @@ export async function writeBriefOpenRouter(systemPrompt, userPrompt, orModel, ma
 // ("vision" / "brief" by default, "ltx" for LTX Upscale). The key itself is only ever sent
 // by customLLMControls' Connect & test (shared/custom_llm_controls.js).
 export async function analyzeImagesCustom(images, promptText, ep) {
-  const r = await api.fetchApi("/ltx25_one/llm/custom_analyze", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await api.fetchApi(tjPath("/ltx25_one/llm/custom_analyze"), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({ images, prompt: promptText, base_url: ep.baseUrl, model: ep.model, context: ep.context || 0, role: ep.role }),
   });
   const d = await r.json();
@@ -753,8 +757,8 @@ export async function analyzeImagesCustom(images, promptText, ep) {
 }
 
 export async function writeBriefCustom(systemPrompt, userPrompt, ep) {
-  const r = await api.fetchApi("/ltx25_one/llm/custom_write_brief", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await api.fetchApi(tjPath("/ltx25_one/llm/custom_write_brief"), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({ system: systemPrompt, user: userPrompt, base_url: ep.baseUrl, model: ep.model, context: ep.context || 0, role: ep.role }),
   });
   const d = await r.json();
@@ -771,8 +775,8 @@ export async function writeBriefCustom(systemPrompt, userPrompt, ep) {
  * the caller (ui_prompt_edit_ltx25.js) loops this once per reference image.
  */
 export async function analyzeImageLlama(imageB64, ggufModel, mmprojFile, customInstruction, nCtx, maxTokens) {
-  const r = await api.fetchApi("/tj_studio_one/llm/image_to_prompt", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await api.fetchApi(tjPath("/tj_studio_one/llm/image_to_prompt"), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({
       image_b64: imageB64, backend: "local",
       gguf_model: ggufModel || "", mmproj_file: mmprojFile || "none",
@@ -794,8 +798,8 @@ export async function analyzeImageLlama(imageB64, ggufModel, mmprojFile, customI
  * can take several pictures - the page offers it as a GGUF setting (h3LlamaImageMode).
  */
 export async function analyzeImagesLlamaBatch(imagesB64, ggufModel, mmprojFile, customInstruction, nCtx, maxTokens) {
-  const r = await api.fetchApi("/tj_studio_one/llm/image_to_prompt", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await api.fetchApi(tjPath("/tj_studio_one/llm/image_to_prompt"), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({
       images_b64: imagesB64, backend: "local",
       gguf_model: ggufModel || "", mmproj_file: mmprojFile || "none",
@@ -822,8 +826,8 @@ export async function analyzeImagesLlamaBatch(imagesB64, ggufModel, mmprojFile, 
  *  brief is exactly as unusable as an empty one, so this needs real headroom, not just
  *  enough to avoid an error. */
 export async function writeBriefLlama(systemPrompt, userPrompt, ggufModel, nCtx, maxTokens) {
-  const r = await api.fetchApi("/tj_studio_one/llm/enhance", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await api.fetchApi(tjPath("/tj_studio_one/llm/enhance"), {
+    method: "POST", headers: tjHeaders(),
     body: JSON.stringify({
       prompt: userPrompt, system_override: systemPrompt, backend: "local",
       gguf_model: ggufModel || "",

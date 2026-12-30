@@ -10,6 +10,7 @@
 //
 // State: one key per node, `grain` = { on, amount, size, color, lumBias, noiseMode } (add `grain: saved.grain || null`
 // to the node's defaultState so it survives a reload). Local only: RunningHub has no such node and refuses the graph.
+import { tjPath, tjHeaders } from "./tjMark";
 import { comfyApi as api } from "../tools/krea2/comfyClient";
 import { getComfyBase } from "./comfyBase";
 import { iconSwitch } from "./switchStrip";
@@ -138,7 +139,7 @@ export async function addGrainToImage(img, g) {
     const onErr = (ev) => { if (!pid || ev.detail?.prompt_id === pid) { cleanup(); reject(new Error(ev.detail?.exception_message || "failed")); } };
     api.addEventListener("executed", onEx); api.addEventListener("execution_error", onErr);
     try {
-      const resp = await api.fetchApi("/prompt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, client_id: api.clientId }) });
+      const resp = await api.fetchApi(tjPath("/prompt"), { method: "POST", headers: tjHeaders(), body: JSON.stringify({ prompt, client_id: api.clientId }) });
       const d = await resp.json();
       if (d.error) { cleanup(); reject(new Error(d.error.message || "queue failed")); return; }
       pid = d.prompt_id; check();

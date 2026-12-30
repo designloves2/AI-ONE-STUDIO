@@ -6,6 +6,7 @@
 // 0177783/70626c8/e1988ca/71826f4/0757b7c) — single merged screen replacing the old
 // Edit/Enhance/Image→Prompt 3-tab layout. DOM conventions (el()/C/BRAND) follow
 // src/tools/minimax_h3/promptEdit.ts, this repo's other full-screen popup.
+import { tjPath, tjHeaders } from "./tjMark";
 import { el } from "./ui";
 import { recordPrompt, markMachine, unmark, historyButton } from "./promptHistory";
 import { nativeNums } from "./nativeLlmOpts";
@@ -620,8 +621,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     try {
       const cam = (await cfg.camera?.llmText()) || "";
       if (cam) contextInstruction += (contextInstruction ? "\n\n" : "") + cam;
-      const r = await cfg.fetchApi("/tj_studio_one/llm/image_to_prompt", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      const r = await cfg.fetchApi(tjPath("/tj_studio_one/llm/image_to_prompt"), {
+        method: "POST", headers: tjHeaders(),
         body: JSON.stringify({
           image_b64: imageB64,
           backend: llm.backend_vision || "custom",
@@ -669,8 +670,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
     try {
       const sysPrompt = typeof cfg.systemPrompt === "function" ? cfg.systemPrompt() : cfg.systemPrompt; // may depend on the current mode
       const cam = (await cfg.camera?.llmText()) || "";
-      const r = await cfg.fetchApi("/tj_studio_one/llm/enhance", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      const r = await cfg.fetchApi(tjPath("/tj_studio_one/llm/enhance"), {
+        method: "POST", headers: tjHeaders(),
         body: JSON.stringify({
           prompt: cam ? `${prompt}\n\n${cam}` : prompt,
           backend: llm.backend_text || "custom",
@@ -708,8 +709,8 @@ export function createPromptEditPopup(cfg: PromptEditPopupConfig): PromptEditPop
   // Same /llm/enhance route with `refine_instruction` (server builds the revise-only system text).
   async function callRefine(prompt: string, instruction: string): Promise<string> {
     applySeedControl();
-    const r = await cfg.fetchApi("/tj_studio_one/llm/enhance", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await cfg.fetchApi(tjPath("/tj_studio_one/llm/enhance"), {
+      method: "POST", headers: tjHeaders(),
       body: JSON.stringify({
         prompt, refine_instruction: instruction,
         backend: llm.backend_text || llm.backend || "custom",
@@ -917,8 +918,8 @@ async function callRefineShared(prompt: string, instruction: string): Promise<st
   else if (mode === "decrement") l.seed = Math.max(0, (l.seed || 0) - 1);
   saveLLMSettings(l);
   const backend = l.backend_text || l.backend || "custom";
-  const r = await fetch(`${getComfyBase()}/tj_studio_one/llm/enhance`, {
-    method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+  const r = await fetch(tjPath(`${getComfyBase()}/tj_studio_one/llm/enhance`), {
+    method: "POST", credentials: "include", headers: tjHeaders(),
     body: JSON.stringify({
       prompt, refine_instruction: instruction, backend,
       or_model: l.or_model_text || l.or_model,

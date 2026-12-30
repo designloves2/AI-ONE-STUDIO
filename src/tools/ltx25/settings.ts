@@ -9,6 +9,7 @@ import { COMFY_OFFLINE } from "../../shared/comfyOffline";
 import { C, BRAND, el, clear, SUBFOLDER } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { thinkingRow } from "../../shared/thinkingSetting";
+import { basaltRow } from "../../shared/basaltSetting";
 import { panel, label, button, numberField, row, col } from "./uiCommon";
 import { getModels, getConfig, saveConfig, getNodeAvailability, listVideos, getTempSize, clearTempFiles } from "./api";
 import { customLLMControls } from "../../shared/customLlmControls";
@@ -444,7 +445,7 @@ export function createSettingsOverlay(state, ctx) {
       roleRow("Vision — reads reference images", "h3VisionBackend", "nativeVisionClip", "h3OrModelVision", "native"),
     );
 
-    wrap2.append(thinkingRow());
+    wrap2.append(thinkingRow(), basaltRow());
 
     if (anyOR) {
       const keyIn = el("input", { type: "password", placeholder: "sk-or-… (stored in .env, shared)", style: {

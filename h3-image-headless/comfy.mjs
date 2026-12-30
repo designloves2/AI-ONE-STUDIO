@@ -47,13 +47,15 @@ export function makeClient(comfyConfig) {
     return r.json();
   }
 
-  async function postJson(path, body) {
-    const r = await req(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  async function postJson(path, body, extraHeaders = {}) {
+    const r = await req(path, { method: "POST", headers: { "Content-Type": "application/json", ...extraHeaders }, body: JSON.stringify(body) });
     const text = await r.text();
     let data;
     try { data = text ? JSON.parse(text) : {}; } catch { data = { _raw: text }; }
     if (!r.ok) {
-      const err = new Error(`POST ${path} -> ${r.status}: ${text.slice(0, 500)}`);
+      // the node pack refused because the GPU is in use (llm_busy, basalt_busy): its reason is the whole message
+      const busy = /_busy$/.test(data?.error?.type) && data.error.message;
+      const err = new Error(busy || `POST ${path} -> ${r.status}: ${text.slice(0, 500)}`);
       err.stage = "submit";
       err.body = data;
       throw err;
@@ -94,7 +96,8 @@ export function makeClient(comfyConfig) {
 
   /** POST /prompt, then poll /history/{id} every `pollMs` until completed / errored / timeout. */
   async function submitGraph(graph, { pollMs = 700, onPoll } = {}) {
-    const data = await postJson("/prompt", { prompt: graph, client_id: clientId });
+    // X-TJ-Node: a Basalt LLM server on that PC leaves the GPU for this job (node pack v1.102.0)
+    const data = await postJson("/prompt", { prompt: graph, client_id: clientId }, { "X-TJ-Node": "1" });
     if (data.error) {
       const detail = data.node_errors ? ` (${Object.keys(data.node_errors).join(", ")})` : "";
       const err = new Error(`${data.error.message || "queue failed"}${detail}`);

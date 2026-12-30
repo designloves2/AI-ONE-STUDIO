@@ -6,7 +6,7 @@
 ## [Unreleased]
 
 ### Added
-- **Basalt LLM server** switch, right under Thinking in every LLM settings window (off by default, one value shared with the nodes, shown only on a PC where a Basalt server runs). While it is on, Basalt leaves the VRAM before a generation or a local LLM of this app and comes back one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. Needs the node pack v1.102.0 or later; with an older pack nothing changes (PORT_LEDGER 208).
+- **Basalt LLM server** switch, right under Thinking in every LLM settings window (off by default, one value shared with the nodes, shown only on a PC where a Basalt server runs). While it is on, Basalt leaves the VRAM before a generation or a local LLM of this app and comes back one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. In RunningHub mode, LLM calls to a server on this PC go through the node pack while the switch is on, so the same rule applies to them. Needs the node pack v1.102.0 or later; with an older pack nothing changes (PORT_LEDGER 208).
 - When Basalt also writes the translations, a generation is sent after the running translations have finished. Stop ends the wait and nothing is sent.
 
 ### Changed

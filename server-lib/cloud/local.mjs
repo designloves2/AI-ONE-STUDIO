@@ -28,6 +28,22 @@ export const localAlive = async () => !!(await getJson('/system_stats', 4000))?.
 export const objectInfo = async (name) => (await getJson(`/object_info/${encodeURIComponent(name)}`)) ?? {};
 export const localAvailability = async () => (await getJson('/minimax_h3_one/node_availability', 15_000))?.available ?? {};
 
+const LOOPBACK = ['127.0.0.1', 'localhost', '[::1]'];
+const onThisPc = (url) => { try { return LOOPBACK.includes(new URL(url).hostname); } catch { return false; } };
+/** An LLM request for a server on this computer goes through the node pack while its Basalt switch is on, so Basalt can leave or take
+ *  the GPU for it (node v1.102.0). -> the pack's answer, or null = call `base` directly: it is on another computer, ComfyUI is closed or
+ *  elsewhere, the switch is off, or the pack does not have `route`. */
+export async function viaPack(base, route, body) {
+  if (!onThisPc(base) || !onThisPc(target().url) || !(await getJson('/tj_shared/basalt'))?.enabled) return null;
+  let r;
+  try { r = await call(route, { method: 'POST', headers: { 'content-type': 'application/json', 'X-TJ-Node': '1' }, body: JSON.stringify(body) }, 290_000); }
+  catch (e) { throw new Error(`the local ComfyUI did not answer the LLM request: ${e.name === 'TimeoutError' ? 'timed out after 290s' : e.cause?.code ?? e.message}`); }
+  if (r.status === 404 || r.status === 405) return null;
+  const d = await r.json().catch(() => null);
+  if (!d?.ok) throw new Error(d?.error ?? `the local ComfyUI answered HTTP ${r.status}`);
+  return d;
+}
+
 /** "" = RunningHub can run this graph; otherwise why not. The same rules as the send conversion. */
 export function localReason(graph) {
   const g = structuredClone(graph);

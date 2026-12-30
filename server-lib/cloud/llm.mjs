@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import dns from 'node:dns/promises';
 import path from 'node:path';
 import { load, save, dir } from './store.mjs';
+import { viaPack } from './local.mjs';
 
 const data = (name) => JSON.parse(fs.readFileSync(new URL(`./data/${name}.json`, import.meta.url), 'utf8'));
 const modelFormats = data('model_formats');
@@ -142,6 +143,10 @@ async function custom(role, baseUrl, model, system, user, context, maxTokens, te
   const base = await customBase(role, baseUrl);
   if (!String(model ?? '').trim()) throw new Error('No model ID set - press Connect & test and pick one.');
   const ctx = Number(context) || 0;
+  const pack = await viaPack(base, '/tj_shared/custom_llm/chat', {
+    role, base_url: base, model: String(model).trim(), context: ctx, system, user, max_tokens: maxTokens, temperature, thinking: thinkingOn(),
+  });
+  if (pack) return pack.text;
   const payload = {
     model: String(model).trim(), messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     temperature, max_tokens: ctx > 0 ? Math.max(256, Math.min(maxTokens, Math.floor(ctx / 2))) : maxTokens,
@@ -358,6 +363,8 @@ const POST = {
     const key = String(b.api_key ?? '').trim();
     if (key) customKeys[b.role] = key;
     const model = String(b.model ?? '').trim();
+    const pack = await viaPack(base, '/tj_shared/custom_llm/connect', { role: b.role, base_url: base, api_key: key, model });
+    if (pack) return pack;
     const t0 = Date.now();
     const done = (extra) => ({ ok: true, ms: Date.now() - t0, keyStored: !!customKeys[b.role], ...extra });
     try {

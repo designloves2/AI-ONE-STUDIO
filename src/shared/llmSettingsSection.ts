@@ -146,7 +146,9 @@ function buildLLMSettingsSection(opts: { visionSame?: boolean }): HTMLElement {
   body.appendChild(i2pBlock.el);
   syncVisionSame();
 
-  body.appendChild(thinkingRow());
+  body.appendChild(thinkingRow(() => (["text", "vision"] as const).map((r) => (llm[`backend_${r}`] === "openrouter"
+    ? { backend: "openrouter", model: r === "vision" ? llm.or_model_vision : llm.or_model }
+    : { backend: llm[`backend_${r}`], role: r === "vision" ? "img_i2p" : "img_enhance", base_url: llm[`custom_base_${r}`], model: llm[`custom_model_${r}`] }))));
   body.appendChild(basaltRow());
 
   const advRow = document.createElement("div");

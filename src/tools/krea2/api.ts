@@ -2,6 +2,7 @@
 // 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/krea2/api_krea2.js (API="/krea2_one" 라우트는
 // nodes.py에 등록된 백엔드가 그대로 서빙 — MiniMax H3의 api.ts와 동일한 comfyApi.base 패턴)
 import { comfyApi } from "./comfyClient";
+import { makeConfigSync } from "../../shared/configSync";
 import { API, SUBFOLDER } from "./core";
 
 const BASE = comfyApi.base;
@@ -38,16 +39,8 @@ export async function getLoraTriggers(name: string): Promise<string> {
   }
 }
 
-export async function getConfig(): Promise<any> {
-  try {
-    return await jsonFetch(`${API}/config`);
-  } catch {
-    return {};
-  }
-}
-export async function saveConfig(cfg: any): Promise<void> {
-  await jsonFetch(`${API}/config`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) }).catch(() => {});
-}
+// Only what changed on this screen is sent (shared/configSync.ts).
+export const { getConfig, saveConfig } = makeConfigSync(`${API}/config`, (...a) => comfyApi.fetchApi(...a));
 
 export async function uploadImage(file: File | Blob, filename = "upload.png"): Promise<string> {
   const fd = new FormData();

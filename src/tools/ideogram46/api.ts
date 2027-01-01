@@ -1,5 +1,6 @@
 // api.ts — Ideogram 4.6 server calls (node web/ideogram46/api_ideogram46.js, API="/ideogram46_one").
 import { comfyApi } from "../qwen21/comfyClient";
+import { makeConfigSync } from "../../shared/configSync";
 import { createRunner } from "../../shared/comfyRun";
 import { API, SUBFOLDER } from "./core";
 
@@ -16,8 +17,8 @@ async function json(path: string, opts?: RequestInit) {
 const post = (path: string, body: any) => json(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export async function getModels(): Promise<any> { try { return await json(`${API}/models`); } catch { return {}; } }
-export async function getConfig(): Promise<any> { try { return await json(`${API}/config`); } catch { return {}; } }
-export async function saveConfig(patch: any) { await post(`${API}/config`, patch).catch(() => {}); }
+// Only what changed on this screen is sent (shared/configSync.ts).
+export const { getConfig, saveConfig } = makeConfigSync(`${API}/config`, (...a) => comfyApi.fetchApi(...a));
 export async function getLoraTriggers(name: string) { return json(`${API}/lora_triggers?name=${encodeURIComponent(name)}`); }
 
 export async function getGallery({ offset = 0, limit = 48, subfolder = SUBFOLDER, favonly = false } = {}) {

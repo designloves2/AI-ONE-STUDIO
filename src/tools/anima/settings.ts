@@ -1,6 +1,7 @@
 // settings.ts — Anima Settings 오버레이 (모델 5종 + negative + 저장 폴더 + 매뉴얼).
 // 원본 근거: web/anima/ui_app_settings_anima.js
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { BRAND as TAB_BRAND } from "../../identity";
@@ -113,9 +114,9 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
   manualBody.textContent = MANUAL_TEXT;
   ov.appendChild(panel([label("Manual — Model & File Requirements"), manualBody]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
       selected_model: state.model || "",
@@ -124,12 +125,10 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
       selected_vae: state.vae || "",
       selected_turbo_lora: state.turboLora || "",
       negative_prompt: state.negativePrompt || "",
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+    }, state);
+  };
 
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
       // 로컬(localStorage) 값보다 서버 값을 우선 적용한다.
@@ -150,8 +149,7 @@ export function createSettingsOverlay(state: AnimaState, ctx: SettingsCtx) {
         ctx.availableLoras = d.loras || [];
         ctx.onModelsRefreshed?.();
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "anima" });
   return {

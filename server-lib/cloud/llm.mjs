@@ -6,6 +6,7 @@ import dns from 'node:dns/promises';
 import path from 'node:path';
 import { load, save, dir } from './store.mjs';
 import { viaPack } from './local.mjs';
+import { longFetch } from './longfetch.mjs';
 
 const data = (name) => JSON.parse(fs.readFileSync(new URL(`./data/${name}.json`, import.meta.url), 'utf8'));
 const modelFormats = data('model_formats');
@@ -54,12 +55,11 @@ function expandedCaption(text) {
 async function chat(url, key, payload, timeoutMs, label) {
   let r;
   try {
-    r = await fetch(url, {
+    r = await longFetch(url, {
       method: payload ? 'POST' : 'GET',
       headers: { 'content-type': 'application/json', 'user-agent': 'AI-ONE-STUDIO', ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: payload ? JSON.stringify(payload) : undefined,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    }, timeoutMs);
   } catch (e) {
     if (e.name === 'TimeoutError') throw new Error(`${label} timed out after ${timeoutMs / 1000}s. Try a non-reasoning model.`);
     throw new Error(`cannot reach ${label}: ${e.cause?.code ?? e.message}`);
@@ -85,14 +85,69 @@ function answerOf(d) {
 /** The one "Thinking" switch of the LLM settings, for every LLM call (off unless the user turned it on); nodes.py _thinking_on. */
 const thinkingOn = () => translateConfig().llama_thinking;
 
+// How much a model thinks ("effort"), as nodes.py _effort_*. Every model has its own levels (qwen4: low / high / xhigh), so they are
+// read from the server that runs it; `thinking_effort` of the shared setting is the user's pick, "" = the model's own default.
+const EFFORT_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+const EFFORT_COMMON = ['low', 'medium', 'high'];                       // offered when a server says nothing about levels
+const effortRoom = (level) => ({ minimal: 2000, low: 6000 })[level] ?? 16000;   // output tokens added for the thinking itself
+const effortCache = new Map();                                         // "backend base" -> { until, entries: Map(model id -> entry) | null }
+
+/** model id -> entry of GET /models; null when the server does not answer */
+async function effortCatalog(backend, role, base) {
+  const at = `${backend} ${base}`;
+  const hit = effortCache.get(at);
+  if (hit && hit.until > Date.now()) return hit.entries;
+  let entries = null, keep = 15;
+  try {
+    const d = backend === 'openrouter' ? await chat(`${OPENROUTER}/models`, '', null, 10_000, 'OpenRouter')
+      : await chat(`${base}/models`, customKeys[role], null, 5_000, base);
+    entries = new Map((d.data ?? d.models ?? []).filter((m) => m?.id).map((m) => [m.id, m]));
+    keep = backend === 'openrouter' ? 3600 : 60;
+  } catch (e) { console.warn(`[llm] thinking levels: ${backend} does not list its models (${e.message})`); }
+  effortCache.set(at, { until: Date.now() + keep * 1000, entries });
+  return entries;
+}
+/** { levels, default, known, can_off } of one model. levels: weakest first, without "none"; empty = nothing to choose. */
+async function effortLevels(backend, role, base, model) {
+  const entry = (await effortCatalog(backend, role, base))?.get(String(model ?? '').trim());
+  if (backend === 'openrouter' && entry && !entry.reasoning) return { levels: [], default: '', known: true, can_off: true };   // does not think
+  const info = entry?.reasoning && typeof entry.reasoning === 'object' ? entry.reasoning : {};
+  const told = info.supported_efforts;
+  if (!Array.isArray(told) || !told.length) return { levels: [...EFFORT_COMMON], default: '', known: false, can_off: !info.mandatory };
+  return { levels: EFFORT_ORDER.filter((e) => told.includes(e)), default: typeof info.default_effort === 'string' ? info.default_effort : '',
+    known: true, can_off: !info.mandatory };
+}
+/** the level to ask for: the user's pick, or "" (the model's default) when this model does not have it */
+async function effortFor(backend, role, base, model) {
+  const wanted = translateConfig().thinking_effort;
+  if (!EFFORT_ORDER.includes(wanted)) return '';
+  return (await effortLevels(backend, role, base, model)).levels.includes(wanted) ? wanted : '';
+}
+
 /** nodes.py _openrouter_post: with the switch off the model is asked not to think; a model that cannot turn it off answers 400,
- *  and is then asked for the least thinking, then sent the request as it was. */
+ *  and is then asked for the least thinking, then sent the request as it was. With it on the chosen level goes along, with more
+ *  output tokens and more time for the thinking. */
 async function openrouterPost(payload, key, timeoutMs) {
-  const { effort: _effort, ...rest } = payload.reasoning ?? {};
-  const tries = thinkingOn() ? [payload.reasoning ?? {}] : [{ ...rest, enabled: false }, { ...rest, effort: 'low' }, rest];
+  const base = payload.reasoning ?? {};
+  const limit = Number(payload.max_tokens) || 0;
+  let tries;
+  if (thinkingOn()) {
+    const level = await effortFor('openrouter', '', '', payload.model ?? payload.models[0]);
+    const asked = level ? { ...base, effort: level } : base;
+    tries = [[asked, limit && limit + effortRoom(level)], [asked, limit], [base, limit]];
+    timeoutMs = Math.max(timeoutMs, 300_000);
+  } else {
+    const { effort: _effort, ...rest } = base;
+    tries = [[{ ...rest, enabled: false }, limit], [{ ...rest, effort: 'low' }, limit], [rest, limit]];
+  }
   for (let i = 0; ; i++) {
-    try { return await chat(`${OPENROUTER}/chat/completions`, key, { ...payload, reasoning: tries[i] }, timeoutMs, 'OpenRouter'); }
-    catch (e) { if (e.status !== 400 || i + 1 >= tries.length || !/reasoning|effort/i.test(e.detail)) throw e; }
+    const [reasoning, tokens] = tries[i];
+    try {
+      return await chat(`${OPENROUTER}/chat/completions`, key, { ...payload, reasoning, ...(tokens ? { max_tokens: tokens } : {}) }, timeoutMs, 'OpenRouter');
+    } catch (e) {
+      const about = tokens > limit ? /reasoning|effort|token|context/i : /reasoning|effort/i;
+      if ((e.status !== 400 && e.status !== 402) || i + 1 >= tries.length || !about.test(e.detail)) throw e;
+    }
   }
 }
 
@@ -145,7 +200,8 @@ async function custom(role, baseUrl, model, system, user, context, maxTokens, te
   const ctx = Number(context) || 0;
   const pack = await viaPack(base, '/tj_shared/custom_llm/chat', {
     role, base_url: base, model: String(model).trim(), context: ctx, system, user, max_tokens: maxTokens, temperature, thinking: thinkingOn(),
-  });
+    effort: translateConfig().thinking_effort,   // the pack checks the level and adds the tokens
+  }, thinkingOn() ? 650_000 : undefined);
   if (pack) return pack.text;
   const payload = {
     model: String(model).trim(), messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
@@ -153,14 +209,23 @@ async function custom(role, baseUrl, model, system, user, context, maxTokens, te
   };
   // Thinking off: servers know it under different names (Ollama / OpenAI: reasoning_effort, llama.cpp / vLLM: chat_template_kwargs).
   // One that rejects a name it does not know (400 / 422) gets the request again without it (nodes.py _h3_custom_chat).
-  const effort = { reasoning_effort: 'none' };
-  const tries = thinkingOn() ? [{}] : [{ ...effort, chat_template_kwargs: { enable_thinking: false } }, effort, {}];
+  const off = { reasoning_effort: 'none' };
+  let tries = [{ ...off, chat_template_kwargs: { enable_thinking: false } }, off, {}], wait = 180_000;
+  if (thinkingOn()) {
+    const level = await effortFor('custom', role, base, model);
+    const ask = level ? { reasoning_effort: level } : {};
+    let more = payload.max_tokens + effortRoom(level);
+    if (ctx > 0) more = Math.max(payload.max_tokens, Math.min(more, Math.floor(ctx / 2)));
+    tries = [{ ...ask, max_tokens: more }, ask, {}];
+    wait = 600_000;
+  }
   let d;
   for (let i = 0; !d; i++) {
-    try { d = await chat(`${base}/chat/completions`, customKeys[role], { ...payload, ...tries[i] }, 180_000, base); }
+    try { d = await chat(`${base}/chat/completions`, customKeys[role], { ...payload, ...tries[i] }, wait, base); }
     catch (e) { if ((e.status !== 400 && e.status !== 422) || i + 1 >= tries.length) throw e; }
   }
-  const { content } = answerOf(d);
+  const { content, finish } = answerOf(d);
+  if (!content && finish === 'length') throw new Error('The model used up all its output tokens before it answered. Choose a lower Thinking level, or turn Thinking off.');
   if (!content) throw new Error('The custom endpoint returned no text.');
   return stripThinking(content);
 }
@@ -241,7 +306,7 @@ const configAnswer = () => {
   return { ok: true, openrouter_key_set: !!key, openrouter_key_hint: mask(key), or_model: text, or_model_text: text, or_model_vision: vision };
 };
 const TRANSLATE_DEFAULTS = {
-  backend: 'openrouter', native_clip: '', or_model: '', llama_model: '', llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false,
+  backend: 'openrouter', native_clip: '', or_model: '', llama_model: '', llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false, thinking_effort: '',
   custom_base: '', custom_model: '', custom_ctx: 0,
 };
 const translateConfig = () => {
@@ -357,6 +422,20 @@ const POST = {
       `User Editing Instruction: ${JSON.stringify(String(b.instruction ?? ''))}`,
       `User Aspect Ratio Selection: ${String(b.aspect ?? '').trim() || 'adaptive'}`].join('\n') });
     return { ok: true, result: expandedCaption(await run(b, 'img_i2p', system, parts, orModels()[1], Math.max(num(b.max_tokens, 2000), 2000))) };
+  },
+  '/tj_shared/thinking_levels': async (b) => {
+    const none = { levels: [], default: '', known: false, can_off: true };
+    try {
+      let model = String(b.model ?? '').trim();
+      if (!['openrouter', 'custom'].includes(b.backend) || !model) return { ok: true, ...none };
+      if (b.backend === 'openrouter') {
+        model = model.split('|').map((m) => m.trim()).filter(Boolean)[0] ?? '';
+        return { ok: true, ...await effortLevels('openrouter', '', '', model) };
+      }
+      const base = await customBase(b.role, b.base_url);
+      const pack = await viaPack(base, '/tj_shared/thinking_levels', { backend: 'custom', role: b.role, base_url: base, model });
+      return pack ?? { ok: true, ...await effortLevels('custom', b.role, base, model) };
+    } catch (e) { return { ok: false, error: e.message, ...none }; }
   },
   '/tj_shared/custom_llm/connect': async (b) => {
     const base = await customBase(b.role, b.base_url);

@@ -4,7 +4,7 @@
 // Port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/translation_settings.js (node v1.49.2).
 import { mountNativeLLMOptions } from "./nativeLlmOpts";
 import { thinkingRow } from "./thinkingSetting";
-import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig } from "./translateConfig";
+import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig, translateModels } from "./translateConfig";
 import { customLLMControls } from "./customLlmControls";
 import { fetchOrModels } from "./llmBackendPanel";
 import { useKoCheckbox } from "./koSetting";
@@ -73,7 +73,7 @@ export function translationSettingsPanel(theme: Partial<TranslationTheme> = {}, 
       div("Translate — Korean ↔ English (the same for every tool)", { fontSize: "11px", fontWeight: "700", color: T.brand }),
       col([label("Backend"), be]),
       control,
-      thinkingRow(),
+      thinkingRow(translateModels),
       div("Used by the KO / EN button on every prompt field. Changing it here changes it in all nodes at once.", { fontSize: "10px", color: T.muted, lineHeight: "1.5" }),
     );
     if (t.backend === "llamagguf") {

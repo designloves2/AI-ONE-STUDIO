@@ -1,20 +1,21 @@
 // settings.ts — MiniMax H3 Settings 오버레이 (원본: web/minimax/ui_app_settings_minimax.js)
 // 탭: Models · Sampling · Preview · Output. 여기서 정한 값은 매 실행에 재사용되고,
 // 실행마다 바뀌는 값(steps, accel 등)은 좌측 패널에 남아있다 — 원본과 동일한 구분.
+import { configRead, type SaveButton } from "../../shared/configSync";
 import { autoRefreshModels } from "../../shared/modelRefresh";
 import { loraSelect } from "../../shared/loraList";
 import type { MinimaxState } from "./core";
 import { mountNativeLLMOptions } from "../../shared/nativeLlmOpts";
 import { thinkingRow } from "../../shared/thinkingSetting";
 import { basaltRow } from "../../shared/basaltSetting";
-import { SUBFOLDER } from "./core";
+import { SUBFOLDER, LTX_UPSCALE_LLM_PROMPT, LTX_CONVERT_LLM_PROMPT } from "./core";
 import { addRhSearch } from "../../shared/rhModelSearch";
 import { button, checkboxRow, clear, col, el, label, numberField, panel, row, searchableSelect } from "../../shared/ui";
 import { fetchOrModels, pushLlmConfig, fetchLlmKeyHint } from "../../shared/llmBackendPanel";
 import { customLLMControls } from "../../shared/customLlmControls";
 import { historySettingsRow } from "../../shared/promptHistory";
 import { chosen, ggufModels, llmModels, nativeModels, noModelText, watchLLMModels } from "../../shared/llmModels";
-import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig } from "../../shared/translateConfig";
+import { getTranslateConfig, loadTranslateConfig, onTranslateConfig, setTranslateConfig, translateModels } from "../../shared/translateConfig";
 import { useKoCheckbox } from "../../shared/koSetting";
 import { mountLLMSettingsSection } from "../../shared/llmSettingsSection";
 import { C, BRAND } from "../../identity";
@@ -83,7 +84,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     try { await refreshModels(); } finally { refreshModelsBtn.textContent = "↻ Refresh Models"; }
   });
   topRow.appendChild(refreshModelsBtn);
-  const saveAllBtn = button("💾 Save All", () => saveAll(), "primary");
+  const saveAllBtn = button("💾 Save All", () => { (saveAllBtn as SaveButton)._tjSaved = saveAll(); }, "primary");
   topRow.appendChild(saveAllBtn);
   topRow.appendChild(button("Close", () => (ov.style.display = "none"), "danger"));
   ov.appendChild(topRow);
@@ -586,26 +587,33 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     // inherits an H3 Brief/Vision value. Node 6fe621e.
     if (!h3Only) {
     wrap2.appendChild(el("div", { style: { borderTop: `1px solid ${C.border}`, margin: "4px 0 2px" } }));
-    const ltxInstr = el("textarea", {
-      value: state.ltxLlmPrompt || "",
-      style: { width: "100%", minHeight: "90px", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "7px", fontSize: "11px", fontFamily: "inherit", outline: "none", resize: "vertical" },
-    }) as HTMLTextAreaElement;
-    ltxInstr.addEventListener("input", () => { state.ltxLlmPrompt = ltxInstr.value; ctx.persist(); });
+    const mkTA = (val: string, on: (v: string) => void) => {
+      const t = el("textarea", { style: { width: "100%", minHeight: "90px", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "7px", fontSize: "11px", fontFamily: "inherit", outline: "none", resize: "vertical" } }) as HTMLTextAreaElement;
+      t.value = val || ""; // a textarea has no value attribute: given to el() it stayed empty on screen
+      t.addEventListener("input", () => { on(t.value); ctx.persist(); });
+      return t;
+    };
+    const ltxInstr = mkTA(state.ltxLlmPrompt, (v) => { state.ltxLlmPrompt = v; });
+    const ltxConv = mkTA(state.ltxConvertPrompt, (v) => { state.ltxConvertPrompt = v; });
     wrap2.appendChild(
-      roleRow("LTX Upscale ✨ — reads the source clip's first frame",
+      roleRow("LTX Upscale — used by the ✨ and H3→LTX buttons",
         () => state.ltxVisionBackend, (v) => { state.ltxVisionBackend = v; pushLlmConfig({ ltx_vision_backend: v }); },
         () => state.ltxVisionClip, (v) => (state.ltxVisionClip = v),
         () => state.ltxVisionOrModel, (v) => { state.ltxVisionOrModel = v; pushLlmConfig({ ltx_vision_or_model: v }); },
         () => state.ltxLlamaModel, (v) => { state.ltxLlamaModel = v; },
         () => state.ltxLlamaMmproj, (v) => { state.ltxLlamaMmproj = v; },
         [
-          col([label("✨ instruction (system prompt)"), ltxInstr]),
-          el("div", { text: "The ✨ button in the LTX Upscale prompt area feeds this + the source clip's first frame to the model above. Saved with Save All.", style: { fontSize: "10px", color: C.muted, lineHeight: "1.55" } }),
+          col([label("✨ vision instruction — writes a prompt from the source clip's first frame"), ltxInstr]),
+          col([label("H3 → LTX 2.5 instruction — converts a loaded H3 brief into an LTX prompt"), ltxConv]),
+          el("div", { text: "Both instructions ship ready to use — you don't have to write them. The ✨ path needs a vision-capable model; H3→LTX is text-only. Saved with Save All.", style: { fontSize: "10px", color: C.muted, lineHeight: "1.55" } }),
         ], "ltx")
     );
     }
 
-    wrap2.append(thinkingRow(), basaltRow());
+    wrap2.append(thinkingRow(() => [["brief", "h3BriefBackend", "h3OrModelBrief", "h3CustomBrief"], ["vision", "h3VisionBackend", "h3OrModelVision", "h3CustomVision"],
+      ...(h3Only ? [] : [["ltx", "ltxVisionBackend", "ltxVisionOrModel", "ltxCustom"]])]
+      .map(([role, be, or, custom]) => { const s = state as any, backend = s[be] || s.h3LlmBackend; return backend === "openrouter" ? { backend, model: s[or] }
+        : { backend, role, base_url: s[custom + "Base"], model: s[custom + "Model"] }; })), basaltRow());
 
     if (state.h3BriefBackend === "openrouter" || state.h3VisionBackend === "openrouter" || (!h3Only && state.ltxVisionBackend === "openrouter")) {
       const keyIn = el("input", { type: "password", placeholder: "sk-or-… (stored in .env, shared)", style: { width: "100%", boxSizing: "border-box", background: C.bg2, color: C.text, border: `1px solid ${C.border}`, borderRadius: "6px", padding: "5px 7px", fontSize: "11px", fontFamily: "inherit" } }) as HTMLInputElement;
@@ -933,7 +941,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
         el("div", { text: "Translate — Korean ↔ English (the same for every tool)", style: { fontSize: "11px", fontWeight: "700", color: BRAND } }),
         col([label("Backend"), beSel]),
         control,
-        thinkingRow(),
+        thinkingRow(translateModels),
         el("div", { text: "Used by the KO / EN button on every prompt field. Changing it here changes it in all nodes at once.", style: { fontSize: "10px", color: C.muted, lineHeight: "1.5" } }),
       );
     }
@@ -949,12 +957,32 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     return el("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, [panel([holder])]);
   }
 
-  function saveAll() {
+  // Without the server's values there is nothing to compare with, and saving would put this
+  // browser's old ones over them: read them first, and let the user look before saving.
+  async function readFirst() {
+    if (configRead(state)) return false;
+    try { await loadConfig(); renderBody(); saveNote("↻ Settings read — check, then save again"); }
+    catch { saveNote("⚠ Not saved — ComfyUI is not answering"); }
+    return true;
+  }
+  function saveNote(text: string, ms = 4000) {
+    saveAllBtn.textContent = text;
+    setTimeout(() => { saveAllBtn.textContent = "💾 Save All"; }, ms);
+  }
+
+  // the server stores fbc_max_consecutive_hits but does not return it: taken as the built-in 2 until it is changed here
+  let hitsStored = 2;
+  let hitsSend = false;
+  // true: everything was stored (read by the Save & continue question)
+  async function saveAll(): Promise<boolean> {
+    if (await readFirst()) return false;
     ctx.persist();
+    const hits = state.fbcMaxConsecutiveHits ?? 2;
+    if (hits !== hitsStored) hitsSend = true;
     // 원본 노드가 처음엔 Models 탭 몇 개 필드만 서버 config에 저장하다가, Sampling/Sage/Cache/
     // Ollama/Output 탭 값들은 전부 로컬(워크플로우 상태)에만 남아 있던 걸 뒤늦게 알아채고
     // 한 번에 41개 필드 전부로 넓혔다 — 여기도 동일하게 맞춘다(키 이름 1:1 대응).
-    saveConfig({
+    const sent = saveConfig({
       unet_first_last: state.unetFirstLast || "",
       unet_reference: state.unetReference || "",
       hires_last_model: state.hiresLastModel || "",
@@ -1046,7 +1074,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       fbc_threshold: state.fbcThreshold ?? 0.1,
       fbc_start_percent: state.fbcStartPercent ?? 0.1,
       fbc_end_percent: state.fbcEndPercent ?? 0.95,
-      fbc_max_consecutive_hits: state.fbcMaxConsecutiveHits ?? 2,
+      ...(hitsSend ? { fbc_max_consecutive_hits: hits } : {}),
       fbc_temporal_guard: state.fbcTemporalGuard ?? false,
       vision_source: state.visionSource || "native",
       native_vision_clip: state.nativeVisionClip || "",
@@ -1076,9 +1104,11 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       stitch_at_end: state.stitchAtEnd ?? true,
       trim_last_clip: state.trimLastClip ?? false,
       unload_between_clips: state.unloadBetweenClips ?? true,
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => { saveAllBtn.textContent = "💾 Save All"; }, 1500);
+    }, state);
+    const ok = !!(await sent.catch(() => null))?.ok;
+    if (ok) saveNote("✓ Saved!", 1500);
+    else saveNote("⚠ Not saved — ComfyUI is not answering");
+    return ok;
   }
 
   // re-read the model folders automatically (window focus, reaching a picker) — no click needed
@@ -1096,7 +1126,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     renderBody();
   }
 
-  getConfig()
+  const loadConfig = () => getConfig(state)
     .then((cfg) => {
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
       // 로컬(localStorage) 값보다 서버 값을 우선 적용한다.
@@ -1152,8 +1182,10 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       take("frUnet", cfg.face_unet);
       take("frClip", cfg.face_clip);
       take("previewTinyVae", cfg.preview_tiny_vae);
-      if (cfg.ltx_llm_prompt && !String(state.ltxLlmPrompt || "").trim()) state.ltxLlmPrompt = cfg.ltx_llm_prompt;
-      if (cfg.ltx_convert_prompt && !String(state.ltxConvertPrompt || "").trim()) state.ltxConvertPrompt = cfg.ltx_convert_prompt;
+      // a new screen starts with the built-in texts: those are not the user's, so the saved ones win over them
+      const builtIn = (v: any, text: string) => !String(v || "").trim() || v === text;
+      if (cfg.ltx_llm_prompt && builtIn(state.ltxLlmPrompt, LTX_UPSCALE_LLM_PROMPT)) state.ltxLlmPrompt = cfg.ltx_llm_prompt;
+      if (cfg.ltx_convert_prompt && builtIn(state.ltxConvertPrompt, LTX_CONVERT_LLM_PROMPT)) state.ltxConvertPrompt = cfg.ltx_convert_prompt;
       if (cfg.ltx_vision_backend) state.ltxVisionBackend = cfg.ltx_vision_backend;
       take("ltxVisionClip", cfg.ltx_vision_clip);
       if (cfg.ltx_vision_or_model && !String(state.ltxVisionOrModel || "").trim()) state.ltxVisionOrModel = cfg.ltx_vision_or_model;
@@ -1197,7 +1229,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       if (cfg.fbc_threshold != null) state.fbcThreshold = cfg.fbc_threshold;
       if (cfg.fbc_start_percent != null) state.fbcStartPercent = cfg.fbc_start_percent;
       if (cfg.fbc_end_percent != null) state.fbcEndPercent = cfg.fbc_end_percent;
-      if (cfg.fbc_max_consecutive_hits != null) state.fbcMaxConsecutiveHits = cfg.fbc_max_consecutive_hits;
+      if (cfg.fbc_max_consecutive_hits != null) state.fbcMaxConsecutiveHits = hitsStored = cfg.fbc_max_consecutive_hits;
       if (cfg.fbc_temporal_guard != null) state.fbcTemporalGuard = cfg.fbc_temporal_guard;
       // Image Generator Turbo (T2I/Ref2I) + Character Sheet Post finish — remembered
       // install-wide defaults, seeded here so a fresh node/browser instance inherits them
@@ -1254,16 +1286,16 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       ctx.persist();
       ctx.refreshPlan?.();
       ctx.refreshModes?.();
-    })
-    .catch(() => {})
-    .finally(refreshModels);
+    });
+  loadConfig().catch(() => { ctx.refreshPlan?.(); ctx.refreshModes?.(); }).finally(refreshModels);
 
   renderTabs();
   renderBody();
 
   // The Brief / Vision part of Save All, written on its own — the Prompt Edit popup saves
   // each pick right away instead of waiting for Save All.
-  function saveLlmConfig() {
+  async function saveLlmConfig() {
+    if (await readFirst()) return;
     saveConfig({
       native_vision_clip: state.nativeVisionClip || "",
       native_brief_clip: state.nativeBriefClip || "",
@@ -1286,7 +1318,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       h3_llama_n_ctx: state.h3LlamaNCtx ?? 16000,
       h3_llama_image_mode: state.h3LlamaImageMode === "batch" ? "batch" : "each",
       h3_llama_max_tokens: state.h3LlamaMaxTokens ?? 4096,
-    }).catch(() => {});
+    }, state).catch(() => {});
   }
 
   // Popup with the same Brief / Vision pickers as Settings -> LLM Setting. `onChange` runs

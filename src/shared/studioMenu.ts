@@ -10,6 +10,7 @@ import { mountAssetBrowser } from "./reflibBrowser";
 import { assetScreen } from "./studioScreens";
 import { rhSettingsRow } from "./rhScreen";
 import { createFreeButton } from "./freeMemory";
+import type { SaveButton } from "./configSync";
 import { GROUPS, MODELS, UP, SOURCES, openGallery, closeGallery, goScreen, type ImageKey } from "./unifiedGallery";
 
 const TAB_KEY = "tj_image_studio_tab";
@@ -152,8 +153,15 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
   let panelEl: HTMLElement | null = null;
   const dropPanel = () => { panelEl?.remove(); panelEl = null; };
 
-  const saveAllBtn = () => Array.from(scope().querySelectorAll<HTMLButtonElement>("button"))
+  const saveAllBtn = () => Array.from(scope().querySelectorAll<SaveButton>("button"))
     .find((b) => (b.dataset.tjSave || /Save All/.test(b.textContent || "")) && b.offsetParent !== null) || null;
+  // true: everything was stored (configSync.ts saveAllButton)
+  const pressSave = async (b: SaveButton | null) => {
+    if (!b) return false;
+    b.dataset.tjSave = "1"; // its text changes now: this is how saveAllBtn still finds it
+    b.click();
+    return !!(await b._tjSaved);
+  };
   const settingsWindow = () => saveAllBtn()?.parentElement?.parentElement || null;
   // Music / ITDA mark their settings window with data-aos-settings; the others are found by their Save All button
   const markedWindow = () => Array.from(scope().querySelectorAll<HTMLElement>("[data-aos-settings]")).find((e) => e.style.display !== "none") || null;
@@ -193,7 +201,7 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
     sa.dataset.tjSave = "1";
     if (/Save All/.test(sa.textContent || "")) sa.textContent = "💾 Save Current Setting";
     for (const b of Array.from(sa.parentElement!.querySelectorAll("button"))) if (/^(Close|✕)$/.test(b.textContent || "")) b.style.display = "none";
-    if (!sa.dataset.tjKeep) { sa.dataset.tjKeep = "1"; sa.addEventListener("click", () => { dirty[key] = false; }); }
+    if (!sa.dataset.tjKeep) { sa.dataset.tjKeep = "1"; sa.addEventListener("click", async () => { if (await sa._tjSaved) dirty[key] = false; }); }
     const win = settingsWindow()!;
     if (isModel(key)) for (const b of Array.from(win.querySelectorAll<HTMLButtonElement>("button"))) {
       if (b.textContent === "LLM" && b.parentElement) b.parentElement.style.display = "none";
@@ -261,26 +269,44 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
         inp.value = m.key in outValues ? outValues[m.key] : savedFolder(m.key);
         inp.placeholder = SOURCES[m.key].core.SUBFOLDER || "";
         inp.oninput = () => { outValues[m.key] = inp.value; dirtyOut = true; save.textContent = "💾 Save OUTPUT folders"; };
+        // a model not opened yet has no folder of its own here: show the stored one
+        if (!inp.value && !(m.key in outValues)) void SOURCES[m.key].api.getConfig()
+          .then((cfg: any) => { if (!inp.value && !(m.key in outValues)) inp.value = cfg.save_subfolder || ""; }).catch(() => {});
         rows.append(inp);
       }
     }
-    const save = button(`align-self:flex-start;padding:7px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ${BRAND};background:${BRAND};color:#fff;`, "💾 Save OUTPUT folders", () => void saveOutput().then(() => void sPick("OUTPUT")));
+    const save = button(`align-self:flex-start;padding:7px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ${BRAND};background:${BRAND};color:#fff;`, "💾 Save OUTPUT folders", () => void saveOutput().then(outSaved));
+    save.dataset.tjSaveOut = "1";
     box.append(mk("div", `font-size:12px;color:${C.muted};`, "Save folder inside ComfyUI/output/ for each model"), rows, save);
   }
+  /** Back on the OUTPUT tab, with the answer on its save button. */
+  async function outSaved(ok: boolean) {
+    await sPick("OUTPUT");
+    const btn = panelEl?.querySelector<HTMLElement>("[data-tj-save-out]");
+    if (!btn) return;
+    btn.textContent = ok ? "✓ Saved" : "⚠ Not saved — try again";
+    setTimeout(() => { if (btn.isConnected) btn.textContent = "💾 Save OUTPUT folders"; }, ok ? 1500 : 4000);
+  }
+  /** true: every changed folder was stored; the others stay on the list. */
   async function saveOutput() {
     const changed = Object.entries(outValues) as [ImageKey, string][];
     working = true; dropPanel();
     for (const [k, value] of changed) {
       await goScreen(k);
       openInner();
-      await sleep(2000); // the window reads the model's server config first; saving before that would write older values
+      for (let i = 0; i < 20 && !saveAllBtn(); i++) await sleep(100);
+      const sa = saveAllBtn();
+      await sa?._tjRead; // the window reads the model's server config first; saving before that would write older values
       const lab = Array.from(scope().querySelectorAll<HTMLElement>("div,span,label"))
         .find((e) => e.childElementCount === 0 && /^(Save Folder|SAVE SUBFOLDER)/i.test((e.textContent || "").trim()));
       const inp = lab?.parentElement?.querySelector<HTMLInputElement>('input[type="text"]');
-      if (inp) { inp.value = value.trim(); inp.dispatchEvent(new Event("input", { bubbles: true })); saveAllBtn()?.click(); }
-      delete outValues[k];
+      if (!inp) continue;
+      inp.value = value.trim(); inp.dispatchEvent(new Event("input", { bubbles: true }));
+      if (await pressSave(sa)) delete outValues[k];
     }
-    dirtyOut = false; working = false;
+    const ok = !Object.keys(outValues).length;
+    dirtyOut = !ok; working = false;
+    return ok;
   }
 
   for (const [k, t] of [...VIDEO.map((v) => [v.key, v.label]), ...MODELS.map((m) => [m.key, m.label]), ["LLM", "LLM"], ["Translation", "Translation"], ["Common", "Common"], ["OUTPUT", "OUTPUT"]]) {
@@ -320,11 +346,12 @@ export function mountStudioMenu(app: HTMLElement, content: HTMLElement) {
     rowEl.append(
       btn("Cancel", false, () => ovl.remove()),
       btn("Continue without saving", false, () => { ovl.remove(); clear(); cb(); }),
-      btn("Save & continue", true, () => {
+      btn("Save & continue", true, async () => {
+        rowEl.style.pointerEvents = "none";
+        const ok = out ? await saveOutput() : await pressSave(saveAllBtn());
         ovl.remove();
-        const done = () => { clear(); cb(); };
-        if (out) void saveOutput().then(done);
-        else { saveAllBtn()?.click(); setTimeout(done, 700); }
+        if (ok) { clear(); cb(); }
+        else if (out) void outSaved(false); // not stored: stay, the save button says why
       }),
     );
     box.append(mk("div", "font-weight:700;font-size:14px;", "Unsaved changes"),

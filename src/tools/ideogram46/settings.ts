@@ -1,5 +1,6 @@
 // settings.ts — Ideogram 4.6 Settings overlay (node web/ideogram46/ui_app_settings_ideogram46.js).
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { tabSettings } from "../../shared/settingsTabs";
 import { BRAND, C, el, SUBFOLDER } from "./core";
 import { panel, label, button, col } from "../../shared/ui";
@@ -66,20 +67,18 @@ export function createSettingsOverlay(state: any, ctx: any) {
   const visLbl = el("label", { style: { display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: C.text } }, [visChk, el("span", { text: "Show Save / Preview toggle in main view" })]);
   ov.appendChild(panel([label("Save Folder (inside ComfyUI output/)"), pathIn, visLbl]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    void saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
       ...Object.fromEntries(STEPS.map(([, key, cfgKey, def]) => [cfgKey, state[key] || def])),
       // with RunningHub on, the picks are RunningHub names: the server keeps the local ones
       ...(rhActive() ? {} : Object.fromEntries(FIELDS.map(([key, , cfgKey]) => [cfgKey, state[key] || ""]))),
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "Save All"), 1500);
-  }
+    }, state);
+  };
 
-  getConfig().then((cfg) => {
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state).then((cfg) => {
     config = cfg;
     if (cfg.save_subfolder && !state.saveSubfolder) { state.saveSubfolder = cfg.save_subfolder; pathIn.value = cfg.save_subfolder; }
     for (const [, key, cfgKey, def] of STEPS) if (!state[key]) state[key] = cfg[cfgKey] || def;
@@ -88,7 +87,7 @@ export function createSettingsOverlay(state: any, ctx: any) {
     ctx.appConfig.output_mode_visible = visChk.checked;
     ctx.renderToggle?.();
     return getModels().then((d) => { rebuildModels(d); ctx.onModelsRefreshed?.(); });
-  }).catch(() => {});
+  }), sendAll);
 
   const tabs = tabSettings(ov, { brand: BRAND, bg: C.bg2, border: C.border, nodeKey: "ideogram46" });
   return {

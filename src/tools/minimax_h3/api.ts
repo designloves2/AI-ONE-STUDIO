@@ -1,3 +1,4 @@
+import { makeConfigSync } from "../../shared/configSync";
 import { tjPath, tjHeaders } from "../../shared/tjMark";
 import { translationsFirst } from "../../shared/bilingual";
 import { getComfyBase } from "../../shared/comfyBase";
@@ -209,36 +210,17 @@ export interface MmhConfig {
   charsheet_max_size?: number;
 }
 
-export async function getConfig(): Promise<MmhConfig> {
-  try {
-    const r = await fetchApi(`${API}/config`);
-    if (!r.ok) return {};
-    return await r.json();
-  } catch {
-    return {};
-  }
-}
-
-export async function saveConfig(patch: MmhConfig) {
-  try {
-    return await fetchApi(`${API}/config`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-  } catch {
-    return null;
-  }
-}
+// Only what changed on this screen is sent (shared/configSync.ts).
+export const { getConfig, saveConfig } = makeConfigSync<MmhConfig>(`${API}/config`, fetchApi);
 
 /** User pipeline presets (SPEC_MINIMAX_H3_PER_CLIP_OVERRIDE.md §14) live in this same shared
  * config, not localStorage — has to survive a browser reset. */
 export async function getUserPresets(): Promise<UserPipelinePreset[]> {
-  const cfg = await getConfig();
+  const cfg = await getConfig().catch((): MmhConfig => ({}));
   return Array.isArray(cfg.user_presets) ? cfg.user_presets : [];
 }
 export async function saveUserPresets(list: UserPipelinePreset[]) {
-  return saveConfig({ user_presets: list });
+  return saveConfig({ user_presets: list }).catch(() => null);
 }
 
 // Every preview run that opts out of the real output/ gallery (Postprocess's Preview button)

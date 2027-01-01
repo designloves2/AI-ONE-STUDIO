@@ -1,6 +1,7 @@
 // api.ts — SDXL 백엔드 REST 호출 이식.
 // 원본 근거: ComfyUI-TJ_NODE_STUDIO_ONE/web/sdxl/api_sdxl.js (API="/sdxl_one")
 import { comfyApi } from "./comfyClient";
+import { makeConfigSync } from "../../shared/configSync";
 import { API, SUBFOLDER } from "./core";
 
 const BASE = comfyApi.base;
@@ -44,16 +45,8 @@ export async function getLoraTriggers(name: string): Promise<string> {
   }
 }
 
-export async function getConfig(): Promise<any> {
-  try {
-    return await jsonFetch(`${API}/config`);
-  } catch {
-    return {};
-  }
-}
-export async function saveConfig(cfg: any): Promise<void> {
-  await jsonFetch(`${API}/config`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) }).catch(() => {});
-}
+// Only what changed on this screen is sent (shared/configSync.ts).
+export const { getConfig, saveConfig } = makeConfigSync(`${API}/config`, (...a) => comfyApi.fetchApi(...a));
 
 export async function uploadImage(file: File | Blob, filename = "upload.png"): Promise<string> {
   const fd = new FormData();

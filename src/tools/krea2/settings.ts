@@ -1,6 +1,7 @@
 // settings.ts — Krea2 Settings 오버레이 (모델/ControlNet LoRA/Identity LoRA/저장 폴더 등).
 // 원본 근거: web/krea2/ui_app_settings_krea2.js
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
@@ -141,9 +142,9 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
   });
   ov.appendChild(panel([label("Save Folder (inside output/)"), pathIn, visLbl]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
       selected_model: state.model || "",
@@ -156,12 +157,10 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
       depth_ckpt: state.depthCkpt || "depth_anything_v2_vitl.pth",
       identity_lora: state.identityLora || "none",
       identity_lora_strength: state.identityLoraStrength ?? 1.0,
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+    }, state);
+  };
 
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
       // 로컬(localStorage) 값보다 서버 값을 우선 적용한다.
@@ -187,8 +186,7 @@ export function createSettingsOverlay(state: Krea2State, ctx: SettingsCtx) {
         rebuildIdentity(d.loras || []);
         ctx.onModelsRefreshed?.();
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   mountTurboSettings(ov, state as any, ctx as any);
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "krea2" });

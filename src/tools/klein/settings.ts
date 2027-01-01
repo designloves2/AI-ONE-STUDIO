@@ -1,11 +1,12 @@
 // settings.ts — Flux2 Klein Settings 오버레이 (모델 선택 + negative/suffix/저장 폴더).
 // 원본 근거: web/klein/ui_app_settings_klein.js
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
 import type { KleinState } from "./core";
-import { C, el, SUBFOLDER } from "./core";
+import { C, el, SUBFOLDER, DEFAULT_NEG } from "./core";
 import { panel, label, button, row, col, searchableSelect } from "../../shared/ui";
 import { rhSelect, rhActive } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
@@ -107,9 +108,9 @@ export function createSettingsOverlay(state: KleinState, ctx: SettingsCtx) {
   });
   ov.appendChild(panel([label("Save Folder (inside output/)"), pathIn, visLbl]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
       selected_model: state.model || "",
@@ -117,19 +118,17 @@ export function createSettingsOverlay(state: KleinState, ctx: SettingsCtx) {
       selected_vae: state.vae || "",
       negative_prompt: state.negativePrompt || "",
       prompt_suffix: state.promptSuffix || "",
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+    }, state);
+  };
 
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
       // 로컬(localStorage) 값보다 서버 값을 우선 적용한다.
       if (cfg.selected_model) state.model = cfg.selected_model;
       if (cfg.selected_text_encoder) state.textEncoder = cfg.selected_text_encoder;
       if (cfg.selected_vae) state.vae = cfg.selected_vae;
-      if (cfg.negative_prompt && !state.negativePrompt) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
+      if (cfg.negative_prompt && (!state.negativePrompt || state.negativePrompt === DEFAULT_NEG)) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
       if (cfg.prompt_suffix && !state.promptSuffix) { state.promptSuffix = cfg.prompt_suffix; suffixIn.value = cfg.prompt_suffix; }
       if (cfg.save_subfolder && !state.saveSubfolder) { state.saveSubfolder = cfg.save_subfolder; pathIn.value = cfg.save_subfolder; }
       visChk.checked = cfg.output_mode_visible !== false;
@@ -141,8 +140,7 @@ export function createSettingsOverlay(state: KleinState, ctx: SettingsCtx) {
         ctx.availableLoras = d.loras || [];
         ctx.onModelsRefreshed?.();
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   mountTurboSettings(ov, state as any, ctx as any);
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "klein" });

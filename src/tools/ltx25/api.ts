@@ -1,6 +1,7 @@
 // @ts-nocheck
 // api.ts — /ltx25_one/* wrappers. Copy of ComfyUI-TJ_NODE_STUDIO_ONE/web/ltx25/api_ltx25.js (node v1.41.0); only the imports differ.
 // api_ltx25.js — Backend communication for LTX 2.5 ONE STUDIO (TJ)
+import { makeConfigSync } from "../../shared/configSync";
 import { tjPath, tjHeaders } from "../../shared/tjMark";
 import { comfyApi as api } from "./comfyClient";
 import { nativeGenNode, loadNativeLLMOpts } from "../../shared/nativeLlmOpts";
@@ -221,18 +222,8 @@ export async function clearTempFiles() {
   return r.json();
 }
 
-export async function getConfig() {
-  const r = await api.fetchApi(`${API}/config`);
-  return r.json();
-}
-
-export async function saveConfig(patch) {
-  return api.fetchApi(`${API}/config`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
-}
+// Only what changed on this screen is sent (shared/configSync.ts).
+export const { getConfig, saveConfig } = makeConfigSync(`${API}/config`, (...a) => api.fetchApi(...a));
 
 export async function uploadImage(file) {
   const fd = new FormData();

@@ -2,11 +2,12 @@
 // Checkpoint 모드(단일 ckpt)와 Separate 모드(UNet+DualCLIP+VAE)를 토글하고, 두 모드 모두에서
 // 공용으로 Refiner Checkpoint를 선택할 수 있다 — Klein/Qwen2511에는 없는 SDXL 고유 UI.
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
 import type { SDXLState, ModelLoaderMode } from "./core";
-import { C, el, SUBFOLDER, BRAND } from "./core";
+import { C, el, SUBFOLDER, BRAND, DEFAULT_NEG } from "./core";
 import { panel, label, button, row, col } from "../../shared/ui";
 import { rhSelect } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
@@ -153,15 +154,16 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
   const visChk = el("input", { type: "checkbox" }) as HTMLInputElement;
   visChk.checked = ctx.appConfig.output_mode_visible !== false;
   const visLbl = el("label", { style: { display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: C.text } }, [visChk, el("span", { text: "Show Save / Preview toggle in main view" })]);
-  visChk.addEventListener("change", () => { ctx.appConfig.output_mode_visible = visChk.checked; ctx.onOutputVisibilityChanged?.(); });
+  let visTouched = false; // the server stores this one but does not return it: it is sent only after a click here
+  visChk.addEventListener("change", () => { visTouched = true; ctx.appConfig.output_mode_visible = visChk.checked; ctx.onOutputVisibilityChanged?.(); });
   ov.appendChild(panel([label("Save Folder (inside output/)"), pathIn, visLbl]));
 
-  function saveAll() {
+  const sendAll = () => {
     state.negativePrompt = negTA.value;
     state.promptSuffix = suffixIn.value;
     state.saveSubfolder = pathIn.value;
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       selected_checkpoint: state.checkpoint || "",
       selected_refiner: state.refinerCheckpoint || "",
       selected_unet: state.unet || "",
@@ -172,15 +174,13 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
       negative_prompt: state.negativePrompt || "",
       prompt_suffix: state.promptSuffix || "",
       save_subfolder: state.saveSubfolder || "",
-      output_mode_visible: visChk.checked,
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+      ...(visTouched ? { output_mode_visible: visChk.checked } : {}),
+    }, state);
+  };
 
   rebuildModelSection();
 
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       if (!cfg) return;
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
@@ -192,7 +192,7 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
       if (cfg.selected_clip_g) state.clipG = cfg.selected_clip_g;
       if (cfg.selected_vae) state.vae = cfg.selected_vae;
       if (cfg.model_loader_mode) { state.modelLoaderMode = cfg.model_loader_mode; renderModeRow(); }
-      if (cfg.negative_prompt && !state.negativePrompt) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
+      if (cfg.negative_prompt && (!state.negativePrompt || state.negativePrompt === DEFAULT_NEG)) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
       if (cfg.prompt_suffix && !state.promptSuffix) { state.promptSuffix = cfg.prompt_suffix; suffixIn.value = cfg.prompt_suffix; }
       if (cfg.save_subfolder && !state.saveSubfolder) { state.saveSubfolder = cfg.save_subfolder; pathIn.value = cfg.save_subfolder; }
       visChk.checked = cfg.output_mode_visible !== false;
@@ -205,8 +205,7 @@ export function createSettingsOverlay(state: SDXLState, ctx: SettingsCtx) {
         ctx.onModelsRefreshed?.();
         rebuildModelSection();
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   mountTurboSettings(ov, state as any, ctx as any);
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "sdxl" });

@@ -3,6 +3,24 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.68.0] — 2027-01-01
+
+### Added
+- **Choose how much the model thinks.** The Thinking setting (all LLM calls, every tool; still off by default) also lists the levels of the chosen model, for example low / high / xhigh. They are read from the model's own server (OpenRouter, Connect Custom), because every model has other ones; a model without the chosen level uses its own default. Local GGUF and ComfyUI Native models stay at off / on. It also works in RunningHub mode. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.7 or later and a ComfyUI restart; with an older pack the list stays at off / on (PORT_LEDGER 212).
+- MiniMax H3 settings: the "H3 → LTX 2.5" instruction can be edited, next to the ✨ instruction of LTX Upscale.
+
+### Changed
+- With Thinking on, OpenRouter and Connect Custom calls get more output tokens and up to 10 minutes, and an answer that was used up by thinking says so.
+- Basalt switch: the text tells the new behavior of node v1.102.7. Only the model is unloaded, so other programs can still use Basalt while this app works.
+
+### Fixed
+- The settings of the nine image tools save only what was changed on that page, like MiniMax H3 and LTX 2.5 below. Save All sent every value the page was holding, so a page opened earlier could put old settings back (PORT_LEDGER 211, node v1.102.7).
+- Saved settings that a new browser did not show, and that Save All then replaced with the built-in value: the two LTX instructions (MiniMax H3, LTX 2.5), the distilled LoRA switch and strength and the Turbo LoRA strength (LTX 2.5), the negative prompt (Flux 2 Klein, SDXL, Moss) and the SAM3D model file (Qwen 2.1).
+- "Save & continue" stays on the page when nothing was saved, and the OUTPUT tab shows every saved folder, also of tools that were not opened yet. A folder that could not be saved stays in its field and is sent again with the next try.
+- MiniMax H3 settings: the instruction of LTX Upscale ✨ is visible. Its box looked empty, and typing into it replaced the text that was there.
+- MiniMax H3 and LTX 2.5: a page left open no longer puts old settings back. Save Current Setting, and every pick in the LLM window of Prompt Edit, sent all the values that page was holding, so an LLM address or a model changed somewhere else since came back as the old one. Only what was changed on that page is saved now (PORT_LEDGER 210, node v1.102.6).
+- MiniMax H3 and LTX 2.5: the save button says "⚠ Not saved — ComfyUI is not answering" instead of "✓ Saved!" when nothing was saved. If the settings could not be read when the page opened, the first click reads them and saving needs a second one.
+
 ## [0.67.0] — 2027-01-01
 
 ### Added

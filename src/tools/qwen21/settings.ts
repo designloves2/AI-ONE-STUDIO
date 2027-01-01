@@ -5,6 +5,7 @@
 // 이름을 바꾼 파일을 못 고르는 문제). Model Override / Language 셀렉터는 이 웹앱이 LiteGraph
 // 노드가 아니라서 2511 포팅 때와 동일하게 옮기지 않는다(그 파일에 이미 그 전례가 있다).
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
@@ -40,7 +41,7 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
     ctx.persist();
     Object.assign(pendingCfg, patch);
     if (cfgTimer) clearTimeout(cfgTimer);
-    cfgTimer = setTimeout(() => { const p = pendingCfg; pendingCfg = {}; void saveConfig(p); }, 400);
+    cfgTimer = setTimeout(() => { const p = pendingCfg; pendingCfg = {}; saveConfig(p, state, { all: true }).catch(() => {}); }, 400);
   }
 
   const topRow = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } });
@@ -174,9 +175,9 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
   updateRefMpHint();
   ov.appendChild(panel([label("Reference Image Max Megapixels (Ref to Image / Edit, 0 = off)"), refMpIn, refMpHint]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       selected_model: state.model || "",
       selected_text_encoder: state.textEncoder || "",
@@ -192,14 +193,12 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       pose_system_prompt: state.poseSystemPrompt || POSE_SYSTEM_PROMPT_DEFAULT,
       use_cache: state.useCache !== false,
       use_sage_attention: !!state.useSageAttention,
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+    }, state);
+  };
 
   // 초기 로드 — 서버(ComfyUI 백엔드)의 마지막 저장값이 기준. 여러 기기/브라우저에서 같은 값을
   // 보도록 로컬(localStorage) 값보다 서버 값을 우선 적용한다 (2511과 동일 패턴).
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       if (cfg.selected_model) state.model = cfg.selected_model;
       if (cfg.selected_text_encoder) state.textEncoder = cfg.selected_text_encoder;
@@ -217,7 +216,7 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
       if (cfg.pose_lora_strength !== undefined && state.poseLoraStrength === 1) { state.poseLoraStrength = cfg.pose_lora_strength; poseStrengthIn.value = String(cfg.pose_lora_strength); }
       if (cfg.angle_lora_model && (!state.angleLoraModel || state.angleLoraModel === "none")) state.angleLoraModel = cfg.angle_lora_model;
       if (cfg.angle_lora_strength !== undefined && state.angleLoraStrength === 1) { state.angleLoraStrength = cfg.angle_lora_strength; angleStrengthIn.value = String(cfg.angle_lora_strength); }
-      if (cfg.pose_sam_model && !state.poseSamModel) { state.poseSamModel = cfg.pose_sam_model; poseSamIn.value = cfg.pose_sam_model; }
+      if (cfg.pose_sam_model && (!state.poseSamModel || state.poseSamModel === POSE_SAM3D_MODEL_DEFAULT)) { state.poseSamModel = cfg.pose_sam_model; poseSamIn.value = cfg.pose_sam_model; }
       if (cfg.pose_system_prompt && state.poseSystemPrompt === POSE_SYSTEM_PROMPT_DEFAULT) { state.poseSystemPrompt = cfg.pose_system_prompt; poseSysTA.value = cfg.pose_system_prompt; }
       if (typeof cfg.use_cache === "boolean") { state.useCache = cfg.use_cache; cacheBtn.textContent = state.useCache !== false ? "Cache: ON" : "Cache: OFF"; }
       if (typeof cfg.use_sage_attention === "boolean") { state.useSageAttention = cfg.use_sage_attention; sageBtn.textContent = state.useSageAttention ? "Sage Attention: ON" : "Sage Attention: OFF"; }
@@ -227,8 +226,7 @@ export function createSettingsOverlay(state: Q21State, ctx: SettingsCtx) {
         ctx.availableLoras = d.loras || [];
         ctx.onModelsRefreshed?.();
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   mountTurboSettings(ov, state as any, ctx as any);
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "qwen21" });

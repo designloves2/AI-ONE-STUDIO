@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.68.0", date: "2027-01-01", title: "Choose how much the LLM thinks, and settings that save only what you changed" },
   { version: "0.67.0", date: "2027-01-01", title: "See when your local LLM leaves the GPU, and how long until it is back" },
   { version: "0.66.0", date: "2026-12-30", title: "Basalt leaves the GPU while you generate, and LLM model lists that stay right" },
   { version: "0.65.0", date: "2026-12-23", title: "Free memory button for every tool, and a Stop that ends only your own job" },

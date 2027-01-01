@@ -1,11 +1,11 @@
 // basaltSetting.ts — "Basalt" row of the LLM settings: before a generation or a local GGUF / native LLM of this app the Basalt server on this
-// PC leaves the GPU, afterwards it takes requests again. The ComfyUI server does the work (node basalt_gate.py); this page only marks its
+// PC leaves the GPU, afterwards it loads its model again. The ComfyUI server does the work (node basalt_gate.py); this page only marks its
 // requests (tjMark.ts) and never calls Basalt itself. One setting, shared with the nodes. Off by default.
-// Port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/basalt_setting.js (node v1.102.0).
+// Port of ComfyUI-TJ_NODE_STUDIO_ONE/web/shared/basalt_setting.js (node v1.102.7).
 import { comfyFetch, onComfyMessage } from "./comfySocket";
 import { say } from "./freeMemory";
 
-interface BasaltConfig { enabled: boolean; url: string; key_file: string; paused?: boolean; running?: boolean }
+interface BasaltConfig { enabled: boolean; url: string; key_file: string; running?: boolean }
 
 const ROUTE = "/tj_shared/basalt";
 let cfg: BasaltConfig | null = null;
@@ -46,8 +46,8 @@ load().catch(() => { /* server busy: read again when a settings panel opens */ }
 onComfyMessage("status", () => { if (!cfg && !missing) load().catch(() => {}); });
 
 const FIELD = "width:100%;box-sizing:border-box;padding:6px;font-size:12px;border-radius:6px;border:1px solid #444;background:#1a1a1a;color:#ddd;font-family:inherit";
-const TIP = "Before a generation or a local LLM call of this app Basalt unloads its model and refuses new requests; an answer it is writing is finished first. "
-  + "One minute after the last job it takes requests again. "
+const TIP = "Before a generation or a local LLM call of this app Basalt unloads its model; an answer it is writing is finished first. "
+  + "One minute after the last job it loads the model again. Other programs can still use Basalt meanwhile: their request loads the model at once, which then shares the VRAM with your job. "
   + "Connect Custom with this address uses the same key file, so no key has to be typed there.";
 
 /** "Basalt" label + switch, with the address and the API key file while it is on. Not shown on a PC where no Basalt answers, unless it was switched on. */

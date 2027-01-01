@@ -1,11 +1,12 @@
 // settings.ts — Moss Settings 오버레이 (모델 3종 + negative + 저장 폴더 + 매뉴얼).
 // 원본 근거: web/moss/ui_app_settings_moss.js
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
 import { BRAND as TAB_BRAND } from "../../identity";
 import type { MossState } from "./core";
-import { C, el, SUBFOLDER, MANUAL_TEXT } from "./core";
+import { C, el, SUBFOLDER, MANUAL_TEXT, DEFAULT_NEGATIVE } from "./core";
 import { panel, label, button, col, searchableSelect } from "../../shared/ui";
 import { rhSelect, rhActive } from "../../shared/rhModelSearch";
 import { getModels, getConfig, saveConfig } from "./api";
@@ -98,28 +99,26 @@ export function createSettingsOverlay(state: MossState, ctx: SettingsCtx) {
   manualBody.textContent = MANUAL_TEXT;
   ov.appendChild(panel([label("Manual — Model & File Requirements"), manualBody]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
       selected_model: state.model || "",
       selected_text_encoder: state.textEncoder || "",
       selected_vae: state.vae || "",
       negative_prompt: state.negativePrompt || "",
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+    }, state);
+  };
 
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
       // 로컬(localStorage) 값보다 서버 값을 우선 적용한다.
       if (cfg.selected_model) state.model = cfg.selected_model;
       if (cfg.selected_text_encoder) state.textEncoder = cfg.selected_text_encoder;
       if (cfg.selected_vae) state.vae = cfg.selected_vae;
-      if (cfg.negative_prompt && !state.negativePrompt?.trim()) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
+      if (cfg.negative_prompt && (!state.negativePrompt?.trim() || state.negativePrompt === DEFAULT_NEGATIVE)) { state.negativePrompt = cfg.negative_prompt; negTA.value = cfg.negative_prompt; }
       if (cfg.save_subfolder && !state.saveSubfolder) { state.saveSubfolder = cfg.save_subfolder; pathIn.value = cfg.save_subfolder; }
       visChk.checked = cfg.output_mode_visible !== false;
       ctx.appConfig.output_mode_visible = visChk.checked;
@@ -130,8 +129,7 @@ export function createSettingsOverlay(state: MossState, ctx: SettingsCtx) {
         ctx.availableLoras = d.loras || [];
         ctx.onModelsRefreshed?.();
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   mountTurboSettings(ov, state as any, ctx as any);
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "moss" });

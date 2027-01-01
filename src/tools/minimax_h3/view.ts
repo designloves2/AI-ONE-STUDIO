@@ -1806,10 +1806,10 @@ export function renderMinimaxH3(container: HTMLElement) {
 
     const llmWrap = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
     const llmLabel = el("div", { text: `LLM: ${ltxVisionLabel()}`, style: { fontSize: "10px", color: C.muted, alignSelf: "center" } });
-    const syncLlmCfg = () => comfyApi.fetchApi("/minimax_h3_one/config", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ltx_vision_backend: state.ltxVisionBackend || "native", ltx_vision_clip: state.ltxVisionClip || "", ltx_vision_or_model: state.ltxVisionOrModel || "", ltx_custom_base: state.ltxCustomBase || "", ltx_custom_model: state.ltxCustomModel || "", ltx_custom_ctx: state.ltxCustomCtx ?? 0 }),
-    }).catch(() => {});
+    const syncLlmCfg = () => saveConfig({
+      ltx_vision_backend: state.ltxVisionBackend || "native", ltx_vision_clip: state.ltxVisionClip || "", ltx_vision_or_model: state.ltxVisionOrModel || "",
+      ltx_custom_base: state.ltxCustomBase || "", ltx_custom_model: state.ltxCustomModel || "", ltx_custom_ctx: state.ltxCustomCtx ?? 0,
+    }, state).catch(() => {});
     function renderLlmPicker() {
       clear(llmWrap);
       const backend = state.ltxVisionBackend || "native";
@@ -4190,7 +4190,7 @@ export function renderMinimaxH3(container: HTMLElement) {
   // renderImageGenLeft can use it too — here it is its own small helper for the same reason).
   function rememberImgConfig(patch: Record<string, any>) {
     persist();
-    saveConfig(patch).catch(() => {});
+    saveConfig(patch, state, { all: true }).catch(() => {});
   }
 
   function renderImageGenLeft() {

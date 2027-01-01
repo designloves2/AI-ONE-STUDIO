@@ -160,7 +160,7 @@ export const MODES: { key: SDXLMode; label: string }[] = [
   { key: "upscale", label: "UPSCALE" },
 ];
 
-const DEFAULT_NEG = "low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, jpeg artifacts, overexposed, underexposed, nsfw";
+export const DEFAULT_NEG = "low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, jpeg artifacts, overexposed, underexposed, nsfw";
 
 export function loadState(): Partial<SDXLState> {
   try {

@@ -6,6 +6,7 @@ import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
 import { adaptGraph, RunningHubError } from './runninghub.mjs';
+import { longFetch } from './longfetch.mjs';
 
 /** node classes only a local ComfyUI has (what a screen may offer in RunningHub mode only when it is installed here) */
 export const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|TJ_MotionSmooth$|TJ_FilmGrain$|ReCaVSR|TaoMate|CodecOPSD|Krea2EfficientEdit$|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
@@ -33,11 +34,12 @@ const onThisPc = (url) => { try { return LOOPBACK.includes(new URL(url).hostname
 /** An LLM request for a server on this computer goes through the node pack while its Basalt switch is on, so Basalt can leave or take
  *  the GPU for it (node v1.102.0). -> the pack's answer, or null = call `base` directly: it is on another computer, ComfyUI is closed or
  *  elsewhere, the switch is off, or the pack does not have `route`. */
-export async function viaPack(base, route, body) {
+export async function viaPack(base, route, body, timeoutMs = 290_000) {
   if (!onThisPc(base) || !onThisPc(target().url) || !(await getJson('/tj_shared/basalt'))?.enabled) return null;
   let r;
-  try { r = await call(route, { method: 'POST', headers: { 'content-type': 'application/json', 'X-TJ-Node': '1' }, body: JSON.stringify(body) }, 290_000); }
-  catch (e) { throw new Error(`the local ComfyUI did not answer the LLM request: ${e.name === 'TimeoutError' ? 'timed out after 290s' : e.cause?.code ?? e.message}`); }
+  const t = target();
+  try { r = await longFetch(new URL(route, t.url).href, { method: 'POST', headers: { ...(t.headers ?? {}), 'content-type': 'application/json', 'X-TJ-Node': '1' }, body: JSON.stringify(body) }, timeoutMs); }
+  catch (e) { throw new Error(`the local ComfyUI did not answer the LLM request: ${e.name === 'TimeoutError' ? `timed out after ${timeoutMs / 1000}s` : e.cause?.code ?? e.message}`); }
   if (r.status === 404 || r.status === 405) return null;
   const d = await r.json().catch(() => null);
   if (!d?.ok) throw new Error(d?.error ?? `the local ComfyUI answered HTTP ${r.status}`);

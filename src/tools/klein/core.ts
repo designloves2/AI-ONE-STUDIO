@@ -187,7 +187,7 @@ export const MODES: { key: KleinMode; label: string }[] = [
   { key: "faceswap", label: "FACESWAP" },
 ];
 
-const DEFAULT_NEG =
+export const DEFAULT_NEG =
   "low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, gross proportions, jpeg artifacts, overexposed, underexposed";
 
 export function loadState(): Partial<KleinState> {

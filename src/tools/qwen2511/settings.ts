@@ -3,6 +3,7 @@
 // Steps=8/CFG=1로 자동 세팅) + Camera Angle LoRA(ANGLE 모드 전용) 섹션이 Klein/Z-Image에는 없는
 // Qwen 2511 고유 기능이다.
 import { autoRefreshModels } from "../../shared/modelRefresh";
+import { saveAllButton } from "../../shared/configSync";
 import { loraSelect } from "../../shared/loraList";
 import { tabSettings } from "../../shared/settingsTabs";
 import { mountTurboSettings } from "../../shared/turboLora";
@@ -176,9 +177,9 @@ export function createSettingsOverlay(state: QEState, ctx: SettingsCtx) {
   });
   ov.appendChild(panel([label("Save Folder (inside output/)"), pathIn, visLbl]));
 
-  function saveAll() {
+  const sendAll = () => {
     ctx.persist();
-    saveConfig({
+    return saveConfig({
       save_subfolder: state.saveSubfolder || "",
       output_mode_visible: visChk.checked,
       selected_model: state.model || "",
@@ -192,12 +193,10 @@ export function createSettingsOverlay(state: QEState, ctx: SettingsCtx) {
       angle_lora: state.angleLora?.name || "none",
       angle_lora_strength: state.angleLora?.strength ?? 1,
       angle_lora_enabled: !!state.angleLora?.enabled,
-    });
-    saveAllBtn.textContent = "✓ Saved!";
-    setTimeout(() => (saveAllBtn.textContent = "💾 Save All"), 1500);
-  }
+    }, state);
+  };
 
-  getConfig()
+  const saveAll = saveAllButton(saveAllBtn, () => getConfig(state)
     .then((cfg) => {
       // 모델/LoRA 선택값은 서버(ComfyUI 백엔드)가 기준 — 여러 기기/브라우저에서 동일한 값을 보도록
       // 로컬(localStorage) 값보다 서버 값을 우선 적용한다.
@@ -228,8 +227,7 @@ export function createSettingsOverlay(state: QEState, ctx: SettingsCtx) {
         lightningRow.refreshOptions(d.loras || []);
         angleRow.refreshOptions(d.loras || []);
       });
-    })
-    .catch(() => {});
+    }), sendAll);
 
   mountTurboSettings(ov, state as any, ctx as any);
   const tabs = tabSettings(ov, { brand: TAB_BRAND, bg: C.bg2, border: C.border, nodeKey: "qwen2511" });

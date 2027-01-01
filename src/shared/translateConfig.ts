@@ -3,7 +3,7 @@
 //
 // It lives on the server (config_translate.json), not in a tool: any tool can change it and the server pushes the
 // new value to every open page ("tj_translate_config"), so all tools see the same setting at the same moment.
-// `llama_thinking` is the Thinking switch of ALL LLM calls, not only of translation (thinkingSetting.ts).
+// `llama_thinking` / `thinking_effort` are the Thinking setting of ALL LLM calls, not only of translation (thinkingSetting.ts).
 // translateLlm() is the `llm(system, user) => text` function bilingual.ts needs.
 import { tjPath, tjHeaders } from "./tjMark";
 import { isVertexProxy, translateInTurn } from "./gpuGate";
@@ -19,13 +19,13 @@ import { isNativeModel, nativeModelMessage } from "./llmModels";
 export interface TranslateConfig {
   backend: "native" | "openrouter" | "llamagguf" | "custom";
   native_clip: string; or_model: string; llama_model: string;
-  llama_n_ctx: number; llama_max_tokens: number; llama_thinking: boolean;
+  llama_n_ctx: number; llama_max_tokens: number; llama_thinking: boolean; thinking_effort: string;
   custom_base: string; custom_model: string; custom_ctx: number;
 }
 
 const DEFAULTS: TranslateConfig = {
   backend: "native", native_clip: "", or_model: "", llama_model: "",
-  llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false,
+  llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false, thinking_effort: "",
   custom_base: "", custom_model: "", custom_ctx: 0,
 };
 
@@ -42,6 +42,10 @@ setTranslationsFirst(() => cfg.backend === "custom" && onBasalt(cfg.custom_base)
 
 /** The current setting (what the last load or push said). */
 export function getTranslateConfig(): TranslateConfig { return cfg; }
+
+/** The translation model, for thinkingRow(). */
+export const translateModels = () => [cfg.backend === "openrouter" ? { backend: "openrouter", model: cfg.or_model }
+  : { backend: cfg.backend, role: "translate", base_url: cfg.custom_base, model: cfg.custom_model }];
 
 /** Load it from the server once (later calls reuse the first answer). */
 export function loadTranslateConfig(): Promise<TranslateConfig> {
@@ -79,14 +83,16 @@ export function translateLlm(): LlmFn {
       return writeBriefNative(c.native_clip, system, user);
     }
     if (c.backend === "openrouter" && !String(c.or_model || "").trim()) throw new Error(OR_MODEL_MISSING_TRANSLATE);
+    // RunningHub mode: never wait for ever, but longer than the app server does (a model that thinks may take 600 s)
+    const limit = c.llama_thinking ? 660 : 300;
     const call = async () => {
       try {
         return await (await comfyFetch(tjPath("/tj_shared/translate_llm"), {
           method: "POST", headers: tjHeaders(), body: JSON.stringify({ system, user }),
-          signal: isCloud() ? AbortSignal.timeout(300_000) : undefined, // RunningHub mode: never wait for ever, but longer than the app server does (290 s)
+          signal: isCloud() ? AbortSignal.timeout(limit * 1000) : undefined,
         })).json();
       } catch (e: any) {
-        if (e?.name === "TimeoutError") throw new Error("Translate failed: no answer within 300 seconds.");
+        if (e?.name === "TimeoutError") throw new Error(`Translate failed: no answer within ${limit} seconds.`);
         throw e;
       }
     };

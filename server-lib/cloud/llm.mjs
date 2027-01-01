@@ -172,7 +172,7 @@ async function openrouter(system, user, model, temperature, maxTokens) {
   const tokens = Math.max(maxTokens, 3000);
   const wait = Math.min(90, Math.max(45, Math.floor(tokens / 80))) * 1000;
   const first = await call(tokens, true, wait);
-  if (first.content || first.reasoning) return first.content || first.reasoning;
+  if (first.content || first.reasoning) return afterClosingThink(first.content || first.reasoning);
   if (first.finish === 'length') {
     const second = await call(Math.max(tokens * 3, 10000), false, wait);
     const text = second.finish !== 'length' ? stripThinking(second.content || second.reasoning) : '';

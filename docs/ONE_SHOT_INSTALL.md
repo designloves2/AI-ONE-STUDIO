@@ -74,7 +74,7 @@ ComfyUI 포트 = 8188
      이동 — #15908). EZi 최신 배포판이면 충족.
   4. 의존 팩 + Python 패키지 설치:
        cmd /c ""<COMFY>\custom_nodes\ComfyUI-TJ_NODE_STUDIO_ONE\install_requirements.bat" "<COMFY>"" < nul
-     - 이 스크립트가 <COMFY>의 Python(.venv 또는 python_embeded)을 자동 탐지하고, 37개 의존
+     - 이 스크립트가 <COMFY>의 Python(.venv 또는 python_embeded)을 자동 탐지하고, 36개 의존
        노드 팩을 clone/업데이트하며 각 requirements.txt 를 설치합니다.
      - `ComfyUI-MiniMaxH3-Cache`(구 "H3 Cache")는 **v1.25.1 에서 제거**됨 — import 시점에
        구버전 코어 forward 를 전역 몽키패치해서 ComfyUI 0.35+ 에서 모든 H3 렌더가 깨집니다.
@@ -145,7 +145,6 @@ ComfyUI 포트 = 8188
         - models/diffusion_models/ : minimax_h3_fl2va_* , minimax_h3_ref2va_*
         - models/text_encoders/    : qwen3vl_*_minimax_h3_*  (약 20GB)
         - models/vae/              : minimax_h3_video_vae_* , minimax_h3_audio_vae_*
-                                     minimax_h3_crispvae_int8_convrot (선택, 디코딩 2배 이상 빠름, https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE)
         - models/loras/            : minimax_h3 turbo / PDD Acc LoRA (선택; PDD 는
           `MiniMax-H3-{FL2VA,Ref2VA}-Acc-8Step_pruned_comfy.safetensors` ComfyUI 변환본)
       · MusicMaker (엔진 3개: MiniMax Music 3 · Ace-Step 1.5 · YuE2 — 하나만 받아도 그 엔진은 동작). 파일 목록·출처는 노드

@@ -262,7 +262,7 @@ export function resolvePreset(name, userPresets) {
 // minus the localStorage/migration path (headless always starts from a fresh config).
 export function defaultState() {
   return {
-    unetFirstLast: "", unetReference: "", clipName: "", vaeVideo: "", videoDecoder: "", vaeAudio: "",
+    unetFirstLast: "", unetReference: "", clipName: "", vaeVideo: "", vaeAudio: "",
     turboLora: "", turboLoraReference: "", turboLoraStrength: 1.0, turboLoraLowVram: false,
     upscaleModel: "", targetLength: "",
     audioLock: false, lockAudioFile: "", audioLockMode: "lock", audioLockStrength: 0.5,
@@ -364,7 +364,6 @@ export function applyConfig(state, cfg) {
   take("unetReference", cfg.unet_reference);
   take("clipName", cfg.clip_name);
   take("vaeVideo", cfg.vae_video);
-  take("videoDecoder", cfg.video_decoder);
   take("vaeAudio", cfg.vae_audio);
   take("turboLora", cfg.turbo_lora);
   take("turboLoraReference", cfg.turbo_lora_reference);

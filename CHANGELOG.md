@@ -3,6 +3,15 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.69.2] — 2027-01-02
+
+### Removed
+- **CrispVAE is gone, MiniMax H3 videos are decoded by the normal Video VAE again.** The fast decoder that v0.69.0 made the default leaves faint horizontal lines every 128 px. The node pack compared both decoders on 19 clips and the lines were stronger with CrispVAE in all of them, most of all with Split Sigma. Decoding takes as long as it did before v0.69.0. Settings > H3 Model has one "Video VAE" again, and the `h3-headless` CLI follows (PORT_LEDGER 215, node v1.103.1).
+
+Nothing to do after the update, a CrispVAE choice saved earlier is ignored. You can delete the `ComfyUI-H3-CrispVAE` folder in `custom_nodes` and `minimax_h3_crispvae_int8_convrot.safetensors` in `models/vae`. Clips made with v0.69.0 or v0.69.1 keep their lines; generate them again if you can see them.
+
+The installer fix of v0.69.0 stays: it reaches the last pack of its list. If you installed with v0.63.0 – v0.68.1, run `install_comfyui_dependencies.bat` again and restart ComfyUI to get ComfyUI-H3-FaceRefine-Plus.
+
 ## [0.69.1] — 2027-01-01
 
 ### Fixed

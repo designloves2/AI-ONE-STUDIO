@@ -44,9 +44,8 @@ export async function h3Route(req, res, q, name, h, action = '') {
   const post = req.method === 'POST';
   if (name === 'prompt_sets') return setRoute(req, q, 'h3_prompt_sets', action, h);
   if (name === 'node_availability') {
-    // what only this computer can run is offered when it is installed here; CrispVAE is for jobs that run here for another
-    // reason, it never keeps one here (adaptGraph turns its node into VAEDecode)
-    const local = Object.entries(await localAvailability()).filter(([n]) => RH_LOCAL.test(n) || n === 'TJH3VideoDecode' || n === 'MiniMaxH3CrispVAELoader');
+    // what only this computer can run is offered when it is installed here
+    const local = Object.entries(await localAvailability()).filter(([n]) => RH_LOCAL.test(n));
     return { ok: true, cloud: true, available: { ...Object.fromEntries(NODES.map((n) => [n, true])), ...Object.fromEntries(local) }, core_ok: true, missing_core: [], missing_optional: [] };
   }
   if (name === 'images') return h.listImages('output', new URLSearchParams([...q, ['subfolder', q.get('subfolder') || 'one_minimax_h3']]));

@@ -266,13 +266,6 @@ function buildReCaVSR(g: Graph, ids: ReturnType<typeof vsrIds>, p: RecaVsrParams
   g[ids.rcFrames] = { class_type: "GetVideoComponents", inputs: { video: [ids.rcUp, 0] } };
   return [ids.rcFrames, 0];
 }
-/** VAE Decode of an H3 video: CrispVAE when the server can use it, else `vae` (TJH3VideoDecode in the node pack decides when it runs). */
-function decodeVideo(samples: any, vae: any, decoder: string | undefined, avail: Avail | undefined) {
-  return has(avail, "TJH3VideoDecode")
-    ? { class_type: "TJH3VideoDecode", inputs: { samples, vae, decoder: decoder || "" } }
-    : { class_type: "VAEDecode", inputs: { samples, vae } };
-}
-
 export function recavsrUsed(p: RecaVsrParams) {
   return {
     method: "recavsr" as const, scale: p.scale ?? 2, colorFix: p.colorFix || "wavelet", decoder: p.decoder || "flashdecoder",
@@ -317,7 +310,7 @@ function relayvsrParamsFromState(state: MinimaxState): RelayVsrParams {
 
 export interface TaoMateParams {
   unet?: string; lora?: string; upsampler?: string; scale?: number; steps?: number; seed?: number; maxMp?: number; shortEdge?: number;
-  refs?: string[]; clipName?: string; vaeVideo?: string; videoDecoder?: string; vaeAudio?: string; srcW?: number; srcH?: number; frames?: number; fps?: number; hasAudio?: boolean;
+  refs?: string[]; clipName?: string; vaeVideo?: string; vaeAudio?: string; srcW?: number; srcH?: number; frames?: number; fps?: number; hasAudio?: boolean;
 }
 /** TaoMate-RefVSR (1Kynx/ComfyUI-TaoMate-RefVSR): the finished frames go back through MiniMax H3 Ref2VA with the RefVSR LoRA —
  *  VIDEO → Prepare (VAE encode) → latent upsampler → 1–2 Euler steps from sigma 0.5 → decode → Finish (crops the padding).
@@ -362,8 +355,7 @@ function buildTaoMate(g: Graph, prefix: string, p: TaoMateParams, l: { images: a
   add("sampler_sel", "KSamplerSelect", { sampler_name: "euler" });
   const out = add("sampler", "SamplerCustomAdvanced", { noise: [id("inputs"), 2], guider: [id("guider"), 0], sampler: [id("sampler_sel"), 0],
     sigmas: [id("inputs"), 3], latent_image: [id("inputs"), 1] });
-  const dec = decodeVideo(out, vae, p.videoDecoder, avail);
-  const frames = add("decode", dec.class_type, dec.inputs);
+  const frames = add("decode", "VAEDecode", { samples: out, vae });
   const fin = add("finish", "TaoMateVSRFinish", { images: frames, info: [id("prepare"), 3] });
   return add("frames", "GetVideoComponents", { video: fin });
 }
@@ -375,7 +367,7 @@ export function taomateParamsFromState(state: MinimaxState, refs: (string | null
   return {
     unet: state.taoUnet, lora: state.taoLora, upsampler: state.taoUpsampler, scale: state.taoScale, steps: state.taoSteps, seed: state.taoSeed,
     maxMp: state.taoMaxMp, shortEdge: state.taoShortEdge, refs: state.taoUseRefs === false ? [] : ((refs || []).filter(Boolean) as string[]).slice(0, 3),
-    clipName: state.clipName, vaeVideo: state.vaeVideo, videoDecoder: state.videoDecoder, vaeAudio: state.vaeAudio,
+    clipName: state.clipName, vaeVideo: state.vaeVideo, vaeAudio: state.vaeAudio,
   };
 }
 
@@ -738,7 +730,7 @@ export function addH3LastStep(g: Graph, state0: MinimaxState, avail: Avail | und
   if (!tiled) {
     latent = buildHiresStage(g, state, avail, { final: o.finalSize }, cond1, null, lockAudio,
       [N.hrAv0, 0], { scheduler: state.scheduler });
-    g[N.hrDecode] = decodeVideo(latent, [N.vaeV, 0], state.videoDecoder, avail);
+    g[N.hrDecode] = { class_type: "VAEDecode", inputs: { samples: latent, vae: [N.vaeV, 0] } };
     return { images: [N.hrDecode, 0], audio: o.audio };
   }
 
@@ -761,7 +753,7 @@ export function addH3LastStep(g: Graph, state0: MinimaxState, avail: Avail | und
     upscale_by: "megapixels", target_megapixels: mp, scale: 2, align: 32, precision: "fp16", cfg: 1, color_match: true,
   }};
   latent = [N.hrTiled, 0];
-  g[N.hrDecode] = decodeVideo(latent, [N.vaeV, 0], state.videoDecoder, avail);
+  g[N.hrDecode] = { class_type: "VAEDecode", inputs: { samples: latent, vae: [N.vaeV, 0] } };
   return { images: [N.hrDecode, 0], audio: o.audio };
 }
 
@@ -1230,7 +1222,7 @@ export function buildClipGraph(state: MinimaxState, avail: Avail | undefined, op
   saveOneTakeCheckpoint(g, state, avail, checkpointName, hires ? [N.sampler, 1] : [N.sampler, 0]);
   const finalSamples = hires ? buildHiresStage(g, state, avail, hires, hrCondLink, [N.hrSplit, 1], lockAudio) : [N.sampler, 0];
 
-  g[N.decode] = decodeVideo(finalSamples, [N.vaeV, 0], state.videoDecoder, avail);
+  g[N.decode] = { class_type: "VAEDecode", inputs: { samples: finalSamples, vae: [N.vaeV, 0] } };
   g[N.decodeA] = { class_type: "VAEDecodeAudio", inputs: { samples: finalSamples, vae: [N.vaeA, 0] } };
 
   let images: any = [N.decode, 0];
@@ -1764,7 +1756,7 @@ export function buildFaceRefineGraph(state: MinimaxState, avail: Avail | undefin
     noise: [N.noise, 0], guider: [N.guider, 0], sampler: [N.sampSel, 0], sigmas: [N.sched, 0],
     latent_image: [FR.denoise, 0],
   } };
-  g[N.decode] = decodeVideo([N.sampler, 0], [N.vaeV, 0], state.videoDecoder, avail);
+  g[N.decode] = { class_type: "VAEDecode", inputs: { samples: [N.sampler, 0], vae: [N.vaeV, 0] } };
 
   // ── put the refined crop back (ComfyUI-H3-FaceRefine-Plus), then save ────────
   // StitchPlus keeps the shot's own colour and light, FlowLock removes the wobble the pass adds, ToneMatch evens out

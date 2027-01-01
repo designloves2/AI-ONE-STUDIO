@@ -99,9 +99,6 @@ export function adaptGraph(source) {
       for (const [k, v] of Object.entries(other.inputs)) if (isLink(v) && v[0] === id) other.inputs[k] = from;
     }
   }
-  for (const node of Object.values(g)) {   // no CrispVAE there: the clip is decoded by the Video VAE it is wired to
-    if (node.class_type === 'TJH3VideoDecode') { node.class_type = 'VAEDecode'; delete node.inputs.decoder; }
-  }
   postNodes(g);
   // Face Refine: RunningHub has the base pack only, so the Plus stages become its own stitch.
   for (const [id, node] of Object.entries(g)) {

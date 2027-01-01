@@ -76,7 +76,6 @@ export interface MmhConfig {
   hires_last_model?: string;
   clip_name?: string;
   vae_video?: string;
-  video_decoder?: string;
   vae_audio?: string;
   img_unet_t2i?: string; img_unet_ref2i?: string; img_clip?: string; img_vae?: string;   // Image Generator (official H3 Image nodes) models
   turbo_lora?: string;
@@ -308,8 +307,6 @@ export const MMH3_OPTIONAL_NODES = [
   // ReCaVSR (PedroMarinhoDev/ComfyUI-ReCaVSR) and RelayVSR (ComfyUI core: RelayVSRConditioning / VSRDecode) — two more
   // Upscale / Postprocess methods; GetVideoComponents (core) turns ReCaVSR's VIDEO back into frames.
   "MiniMaxH3ImageConditioning", "ConditioningZeroOut", "ResizeImageMaskNode",
-  // CrispVAE (dheeai/ComfyUI-H3-CrispVAE) — the fast video decoder, used through the node pack's TJH3VideoDecode
-  "MiniMaxH3CrispVAELoader", "TJH3VideoDecode",
   "ReCaVSRLoader", "ReCaVSRUpscale",
   // TaoMate-RefVSR (1Kynx/ComfyUI-TaoMate-RefVSR) — Upscale / Postprocess; the latent upscale node is ComfyUI core
   "TaoMateUpsamplerLoader", "TaoMateVSRPrepare", "TaoMateVSRConditioning", "TaoMateVSRSampling", "TaoMateVSRFinish", "MiniMaxH3LatentUpscaleWithModel",

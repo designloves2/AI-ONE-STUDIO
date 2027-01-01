@@ -172,8 +172,6 @@ MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. 
   *Re-times frames whose timing is off and adds motion blur only where things move (strength 0–3). Size, frame count, fps and audio stay the same. Needs ComfyUI-TJ_NODE v2.39.0+ and `rife49.pth`. Local only.*
 - **Kandinsky ImageSR 2.0** (UPSCALE 탭): x2 / x4 이미지 업스케일. **Creativity**(0~8, 기본 4)가 낮으면 원본에 가깝고 높으면 디테일을 새로 만듭니다. 설치 배치가 노드와 모델을 받습니다. 모델 위치는 `models/diffusion_models/kandinsky-sr/`입니다.
   *x2 / x4 image upscale in the UPSCALE tab. A low **Creativity** (0–8, default 4) keeps the original, a high one invents detail. The installer fetches the node and the model.*
-- **CrispVAE (Video VAE 2)**: 완성된 영상을 프레임으로 푸는 단계를 2.3~2.5배 빠르게 합니다(10초 1088×1920 기준 81초 → 35초, RTX 5060 Ti 16GB). 기본으로 켜져 있고, 노드 팩이나 파일이 없거나 VRAM이 모자라거나 RunningHub이면 자동으로 Video VAE를 씁니다. 원노드 팩 v1.103.0 이상이 필요합니다. `install_comfyui_dependencies.bat`를 다시 실행하고 [모델 파일](https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE) `minimax_h3_crispvae_int8_convrot.safetensors`(1.6GB)을 `models/vae/`에 넣으세요. 설정 ▸ H3 Model ▸ Video VAE 2에서 바꿉니다.
-  *Decodes finished clips 2.3–2.5x faster; on by default. The Video VAE takes over when the pack or file is missing, when VRAM is short, and on RunningHub. Needs the node pack v1.103.0 or later. Run the installer again and put the model file in `models/vae/`. Change it in Settings > H3 Model > Video VAE 2.*
 - **CodecOPSD**: Reference 모드의 켜기/끄기 아이콘(SEED 위). 레퍼런스의 중복 데이터를 줄여 생성이 10~15% 빨라집니다(레퍼런스 3장 기준). 손동작과 작은 디테일이 달라질 수 있습니다. AnyFlow2에서는 Tiled 업스케일러일 때만 켤 수 있습니다. **비상업 라이선스라 자동으로 설치되지 않습니다** → [설치 방법](#codecopsd-install). 로컬 전용.
   *On/off icon of Reference mode (above SEED). Skips repeated reference data: 10–15% faster with 3 reference images. Hand motion and small details can change. Non-commercial license, so it is not installed automatically → [how to install](#codecopsd-install). Local only.*
 - **Image Generator (Text to Image / Reference to Image)** 는 공식 MiniMax H3 Image 노드를 씁니다(Character Sheet 는 그대로). 해상도는 Aspect + MP 한 칸, **Sampling 패널**(Sampler · Scheduler · Steps 6 · CFG 1 · Use Shift + Shift 값; 켜면 `MiniMaxH3SigmaShift`), T2I 전용 **H3 prompt weight**(기본 켜짐: 검은 1024x1024를 참조 0번으로), R2I 전용 **Warn if no reference image**(기본 켜짐), 결과 이미지 휠 확대·드래그 이동·더블클릭 맞춤 + ⛶ 전체화면, T2I 최종 결과의 **➡ Send to R2I**, 이미지 전용 MODEL/CLIP/VAE 는 설정 ▸ H3 Model(비우면 영상 모델 사용). 프롬프트 줄은 **Auto Enhance → Refine → Prompt Edit → Templates** 순서이고, 시스템 프롬프트는 모드에 따라 `MiniMax H3 Image (T2I)` / `(R2I)` 모델 포맷이 자동으로 선택됩니다.
@@ -204,11 +202,10 @@ The Krea2 EDIT tab (an instruction edit that redraws only the changed region, lo
 - H3 Face Refine은 [Carasibana/ComfyUI-H3-FaceRefine](https://github.com/Carasibana/ComfyUI-H3-FaceRefine)과 [AnniCodex/ComfyUI-H3-FaceRefine-Plus](https://github.com/AnniCodex/ComfyUI-H3-FaceRefine-Plus)(둘 다 MIT)를 씁니다. `install_comfyui_dependencies.bat`를 다시 실행하고 ComfyUI를 재시작하세요. / H3 Face Refine needs both packs: run the installer again, then restart ComfyUI.
 - Qwen Image 2.1의 ANGLE 탭은 한 이미지를 다른 카메라 위치에서 본 모습으로 바꿉니다. [gribbliest/qwen-image-2.1-qma-camera-angles](https://huggingface.co/gribbliest/qwen-image-2.1-qma-camera-angles)(Apache-2.0)의 `qwen-image-2.1-qma-camera-angles.safetensors`를 `models/loras/`에 넣고 ⚙ Settings에서 고르세요. / The ANGLE tab shows one picture from another camera position: put the LoRA in `models/loras/` and pick it in Settings.
 
-### CrispVAE · TaoMate-RefVSR · CodecOPSD · AnyFlow2 출처 / Credits
+### TaoMate-RefVSR · CodecOPSD · AnyFlow2 출처 / Credits
 
 감사합니다 / Thanks to:
 
-- [dheeai/ComfyUI-H3-CrispVAE](https://github.com/dheeai/ComfyUI-H3-CrispVAE) (GPL-3.0) — 빠른 H3 영상 디코더. 모델: [indhic-ai/MiniMax-H3-CrispVAE](https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE)(MiniMax H3 Community license) / fast H3 video decoder and its model
 - [1Kynx/ComfyUI-TaoMate-RefVSR](https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR) · [TaoLiveAIGC/TaoMate-RefVSR](https://github.com/TaoLiveAIGC/TaoMate-RefVSR) — 레퍼런스 기반 H3 영상 업스케일 / reference-guided H3 video upscale
 - [Kiteretsu77/CodecOPSD](https://github.com/Kiteretsu77/CodecOPSD) — H3 레퍼런스 토큰 절약과 LoRA([HikariDawn/CodecOPSD-H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA)). **비상업 라이선스(연구 목적 무료, 상업적 이용은 저작자 허락 필요)라 이 저장소에 포함하지 않고 자동으로 설치하지도 않습니다. 유튜브 수익이나 판매용 영상처럼 돈과 관련된 용도라면 저작자에게 먼저 문의하세요** → [설치 방법](#codecopsd-install) / H3 reference token pruning and its LoRA. Non-commercial license (free for research, commercial use needs a license from the authors), so it is neither bundled nor installed automatically. For anything that involves money, such as monetized YouTube videos or videos made for sale, ask the authors first
 - [NVlabs/AnyFlow](https://github.com/NVlabs/AnyFlow/tree/anyflow2-comfyui) (NVIDIA, Apache-2.0) — H3 4스텝 Turbo 노드. LoRA: [dc-ai/AnyFlow2-LoRA-Collections](https://huggingface.co/dc-ai/AnyFlow2-LoRA-Collections)(Apache-2.0, 바탕 모델은 각자의 라이선스) / 4-step turbo nodes for H3 and their LoRA files; the base models keep their own licenses
@@ -404,11 +401,11 @@ run.</sub>
   `..\standalone-env` fallback (same list/order as the node's `install_requirements.bat`). Only if
   none is found does it ask before touching the system Python — default is to skip pip. Then upgrades
   `pip`/`setuptools`/`wheel`.</sub>
-- `<ComfyUI>\custom_nodes\` 아래로 `ComfyUI-TJ_NODE_STUDIO_ONE` + 의존 노드 팩 38개
+- `<ComfyUI>\custom_nodes\` 아래로 `ComfyUI-TJ_NODE_STUDIO_ONE` + 의존 노드 팩 37개
   (Impact Pack, KJNodes, SeedVR2, RMBG, controlnet_aux, GGUF, MiniMax‑H3 터보/스펙트럼/FirstBlockCache,
   RTX Nodes, VideoHelperSuite, Crystools, `ComfyUI-TJ_NODE` 등)를 clone하고 각 `requirements.txt`를
   설치합니다. **이미 있는 항목은 `git pull`만 하고 건너뜁니다.**
-  <br><sub>Clones `ComfyUI-TJ_NODE_STUDIO_ONE` + 38 dependency node packs into
+  <br><sub>Clones `ComfyUI-TJ_NODE_STUDIO_ONE` + 37 dependency node packs into
   `<ComfyUI>\custom_nodes\` and pip-installs each `requirements.txt`. Already-present ones are
   just `git pull`ed and skipped.</sub>
 - 설치 전후로 `numpy` 버전을 비교해, 의존성이 옮겨 놨으면 원래 버전으로 되돌립니다.

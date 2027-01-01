@@ -157,6 +157,29 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
   let modelData: ModelLists = { diffusion_models: [], text_encoders: [], vaes: [], loras: [], upscale_models: [] };
   let availability: NodeAvailability = { ok: false, available: {}, core_ok: false, missing_core: [], missing_optional: [] };
 
+  // Video VAE 2, the decoder that turns the finished latent into frames. Encoding always uses Video VAE 1.
+  const crispFiles = () => (modelData.vaes || []).filter((x) => /crispvae/i.test(x));
+  const crispPack = () => !!availability.available?.MiniMaxH3CrispVAELoader;
+  /** the picker's values in order + the text of the ones that are not a file name */
+  function decoderOptions(): { values: string[]; labels: Record<string, string> } {
+    const files = crispFiles(), cur = state.videoDecoder || "";
+    const gone = cur && cur !== "official" && !files.includes(cur);
+    return {
+      values: ["", ...files, "official", ...(gone ? [cur] : [])],
+      labels: {
+        "": crispPack() && files.length ? "Automatic — CrispVAE" : "Automatic — CrispVAE not installed, Video VAE 1 decodes",
+        official: "Off — Video VAE 1 decodes",
+        ...(gone ? { [cur]: `${cur} (not found)` } : {}),
+      },
+    };
+  }
+  function crispStatus() {
+    const pack = crispPack(), file = crispFiles().length;
+    const use = "CrispVAE decodes 2.3–2.5x faster with nearly the same picture. Clips too big for your VRAM and RunningHub use Video VAE 1.";
+    if (pack && file) return use;
+    return `${use} Not installed: ${[!pack && "the ComfyUI-H3-CrispVAE pack (run install_comfyui_dependencies.bat)", !file && "minimax_h3_crispvae_int8_convrot.safetensors in models/vae"].filter(Boolean).join(" and ")}.`;
+  }
+
   // ══ H3 Model tab — base render's own unet/clip/vae only ═══════════════════
   function h3ModelTab() {
     const wrap = el("div", { class: "flex flex-col gap-2" });
@@ -191,13 +214,17 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     const setVV = (v: string) => { state.vaeVideo = v; ctx.persist(); };
     const setVA = (v: string) => { state.vaeAudio = v; ctx.persist(); };
     const cl = addRhSearch(searchableSelect(te, state.clipName || "none", setCL), "TEXT", setCL, "h3_clipName");
-    const vv = addRhSearch(searchableSelect(vae, state.vaeVideo || "none", setVV), "VAE", setVV, "h3_vaeVideo");
+    const vv = addRhSearch(searchableSelect(vae.filter((x) => !/crispvae/i.test(x) || x === state.vaeVideo), state.vaeVideo || "none", setVV), "VAE", setVV, "h3_vaeVideo");
+    const dec = decoderOptions();
+    const vd = searchableSelect(dec.values, state.videoDecoder || "", (v) => { state.videoDecoder = v; ctx.persist(); }, undefined, dec.labels);
     const va = addRhSearch(searchableSelect(vae, state.vaeAudio || "none", setVA), "VAE", setVA, "h3_vaeAudio");
     wrap.appendChild(
       panel([
         label("Text Encoder & VAEs"),
         col([label("Text Encoder (CLIPLoader type=minimax — .gguf listed too, unverified for H3's own truncated Qwen3-VL)"), cl.el]),
-        row([col([label("Video VAE"), vv.el]), col([label("Audio VAE"), va.el])]),
+        row([col([label("Video VAE 1 · Official — encode, and decode without CrispVAE"), vv.el]), col([label("Video VAE 2 · CrispVAE — fast decode"), vd.el])]),
+        el("div", { text: crispStatus(), style: { fontSize: "10px", color: C.muted } }),
+        col([label("Audio VAE"), va.el]),
         el("div", { html: "→ <code>models/text_encoders/</code> · <code>models/vae/</code>", style: { fontSize: "10px", color: C.muted } }),
       ])
     );
@@ -988,6 +1015,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       hires_last_model: state.hiresLastModel || "",
       clip_name: state.clipName || "",
       vae_video: state.vaeVideo || "",
+      video_decoder: state.videoDecoder || "",
       vae_audio: state.vaeAudio || "",
       img_unet_t2i: state.imgUnetT2i || "",
       img_unet_ref2i: state.imgUnetRef2i || "",
@@ -1138,6 +1166,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
       take("hiresLastModel", cfg.hires_last_model);
       take("clipName", cfg.clip_name);
       take("vaeVideo", cfg.vae_video);
+      take("videoDecoder", cfg.video_decoder);
       take("vaeAudio", cfg.vae_audio);
       take("imgUnetT2i", cfg.img_unet_t2i);
       take("imgUnetRef2i", cfg.img_unet_ref2i);

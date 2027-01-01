@@ -77,6 +77,7 @@ export interface MinimaxState extends BilKeys<"promptHeader" | "promptFooter" | 
   unetReference: string;
   clipName: string;
   vaeVideo: string;
+  videoDecoder: string;   // "" = CrispVAE if installed, "official" = the Video VAE, or a CrispVAE file
   vaeAudio: string;
   turboLora: string;
   turboLoraReference: string;
@@ -1034,7 +1035,7 @@ export function ppH3State(s: any, kind = "fl"): any {
     // the models come from Settings: the main one per mode, or the fixed 7+1 last step model
     unetFirstLast: s.unetFirstLast, unetReference: s.unetReference,
     hiresLastFixed: !!s.ppH3LastFixed, hiresLastModel: s.hiresLastModel,
-    clipName: s.clipName, vaeVideo: s.vaeVideo, vaeAudio: s.vaeAudio,
+    clipName: s.clipName, vaeVideo: s.vaeVideo, videoDecoder: s.videoDecoder, vaeAudio: s.vaeAudio,
     // the LoRAs are Postprocess's own
     turboMode: s.ppH3TurboMode, pddFile: s.ppH3PddFile, pddFileReference: s.ppH3PddFileReference, pddLoraStrength: s.ppH3PddStrength,
     // Postprocess has no Start MP of its own: 0.1 (the smallest allowed Final MP) keeps hiresMp() from raising its Final MP
@@ -2165,6 +2166,7 @@ export function defaultState(saved: Partial<MinimaxState> = {}): MinimaxState {
     unetReference: saved.unetReference || "",
     clipName: saved.clipName || "",
     vaeVideo: saved.vaeVideo || "",
+    videoDecoder: saved.videoDecoder || "",
     vaeAudio: saved.vaeAudio || "",
     turboLora: saved.turboLora || "",
     turboLoraReference: saved.turboLoraReference || "",

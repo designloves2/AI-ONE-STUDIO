@@ -314,7 +314,13 @@ set REPOS[35]=https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR
 rem H3 Face Refine Plus (MIT) - Face Refine's stitch-back stage (colour, wobble, detail). Needs ComfyUI-H3-FaceRefine above.
 set REPOS[36]=https://github.com/AnniCodex/ComfyUI-H3-FaceRefine-Plus
 
-set COUNT=37
+rem H3 CrispVAE (GPL-3.0) - the fast video decoder MiniMax H3 uses by default. Without it the normal Video VAE decodes.
+rem The model is NOT downloaded here - put minimax_h3_crispvae_int8_convrot.safetensors (1.6 GB) in models\vae:
+rem https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE
+set REPOS[37]=https://github.com/dheeai/ComfyUI-H3-CrispVAE
+
+set COUNT=38
+set /a LAST=COUNT-1
 
 rem ComfyUI Manager names some packs' folders after their pyproject "name", not
 rem the repo. Clone under that name so a later Manager install/update doesn't drop
@@ -329,6 +335,7 @@ set "ALT[29]=comfyui-h3-facerefine"
 set "ALT[31]=comfyui-recavsr"
 set "ALT[33]=AnyFlow2"
 set "ALT[36]=comfyui-h3-facerefine-plus"
+set "ALT[37]=comfyui-h3-crispvae"
 
 echo [NOTE] pip may print "dependency resolver" conflict warnings below
 echo        (e.g. protobuf version clashes between RMBG and audio tools) -
@@ -341,7 +348,7 @@ echo.
 
 rem The whole loop body lives in a called subroutine instead of a nested
 rem parenthesized for/if block, so "do" only ever runs a single command.
-for /L %%i in (0,1,35) do call :InstallRepo %%i
+for /L %%i in (0,1,%LAST%) do call :InstallRepo %%i
 goto AFTER_REPOS
 
 :InstallRepo
@@ -351,7 +358,7 @@ for %%F in (!URL!) do set "FOLDER=%%~nxF"
 if defined ALT[%IDX%] set "FOLDER=!ALT[%IDX%]!"
 
 echo ------------------------------------------------------------------------
-echo [%IDX%/25] !FOLDER!
+echo [%IDX%/%LAST%] !FOLDER!
 echo         !URL!
 
 if exist "!FOLDER!" goto REPO_SKIP
@@ -525,6 +532,9 @@ echo.
 echo  [Model files are NOT installed by this script - download them yourself]
 echo  [into models\. See ComfyUI-TJ_NODE_STUDIO_ONE's README.md and the]
 echo  [install_requirements.bat instructions for the full list.]
+echo  [Optional, 2x faster MiniMax H3 video decoding: put]
+echo  [minimax_h3_crispvae_int8_convrot.safetensors in models\vae\]
+echo  [https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE]
 echo  [The top bar's Restart button needs ComfyUI-Manager installed - most]
 echo  [installs already have it, and this script does not install it.]
 echo ========================================================================

@@ -41,6 +41,13 @@ export const TAIL_CANDIDATES = 8;
 
 const has = (avail, name) => !!(avail && avail[name]);
 
+/** VAE Decode of an H3 video: CrispVAE when the server can use it, else `vae` (TJH3VideoDecode in the node pack decides when it runs). */
+function decodeVideo(samples, vae, decoder, avail) {
+  return has(avail, "TJH3VideoDecode")
+    ? { class_type: "TJH3VideoDecode", inputs: { samples, vae, decoder: decoder || "" } }
+    : { class_type: "VAEDecode", inputs: { samples, vae } };
+}
+
 export function turboLoraForMode(state) {
   const name = state.turboLora;
   return name && name !== "none" ? name : "";
@@ -501,7 +508,7 @@ export function buildClipGraph(state, avail, opts) {
   saveOneTakeCheckpoint(g, state, avail, checkpointName, hires ? [N.sampler, 1] : [N.sampler, 0]);
   const finalSamples = hires ? buildHiresStage(g, state, avail, hires, hrCondLink, [N.hrSplit, 1], lockAudio) : [N.sampler, 0];
 
-  g[N.decode] = { class_type: "VAEDecode", inputs: { samples: finalSamples, vae: [N.vaeV, 0] } };
+  g[N.decode] = decodeVideo(finalSamples, [N.vaeV, 0], state.videoDecoder, avail);
   g[N.decodeA] = { class_type: "VAEDecodeAudio", inputs: { samples: finalSamples, vae: [N.vaeA, 0] } };
 
   let images = [N.decode, 0];
@@ -741,7 +748,7 @@ export function buildFaceRefineGraph(state, avail, opts) {
   g[N.sampler] = { class_type: "SamplerCustomAdvanced", inputs: {
     noise: [N.noise, 0], guider: [N.guider, 0], sampler: [N.sampSel, 0], sigmas: [N.sched, 0], latent_image: [FR.denoise, 0],
   } };
-  g[N.decode] = { class_type: "VAEDecode", inputs: { samples: [N.sampler, 0], vae: [N.vaeV, 0] } };
+  g[N.decode] = decodeVideo([N.sampler, 0], [N.vaeV, 0], state.videoDecoder, avail);
 
   // StitchPlus keeps the shot's own colour and light, FlowLock removes the wobble the pass adds, ToneMatch evens out the rest.
   g[FR.stitch] = { class_type: "H3FaceStitchPlus", inputs: {

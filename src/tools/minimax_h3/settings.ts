@@ -22,6 +22,7 @@ import { C, BRAND } from "../../identity";
 import { buildDepFix } from "./depBanner";
 import { COMFY_OFFLINE } from "../../shared/comfyOffline";
 import { rhSettingsRow } from "../../shared/rhScreen";
+import { isCloud } from "../../shared/cloudMode";
 import {
   getConfig,
   getModels,
@@ -167,7 +168,8 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
     return {
       values: ["", ...files, "official", ...(gone ? [cur] : [])],
       labels: {
-        "": crispPack() && files.length ? "Automatic — CrispVAE" : "Automatic — CrispVAE not installed, Video VAE 1 decodes",
+        // the server's RunningHub mode lists RunningHub's models, so it cannot tell what is installed here
+        "": isCloud() || (crispPack() && files.length) ? "Automatic — CrispVAE" : "Automatic — CrispVAE not installed, Video VAE 1 decodes",
         official: "Off — Video VAE 1 decodes",
         ...(gone ? { [cur]: `${cur} (not found)` } : {}),
       },
@@ -176,7 +178,7 @@ export function createSettingsOverlay(state: MinimaxState, ctx: SettingsCtx): Se
   function crispStatus() {
     const pack = crispPack(), file = crispFiles().length;
     const use = "CrispVAE decodes 2.3–2.5x faster with nearly the same picture. Clips too big for your VRAM and RunningHub use Video VAE 1.";
-    if (pack && file) return use;
+    if (isCloud() || (pack && file)) return use;
     return `${use} Not installed: ${[!pack && "the ComfyUI-H3-CrispVAE pack (run install_comfyui_dependencies.bat)", !file && "minimax_h3_crispvae_int8_convrot.safetensors in models/vae"].filter(Boolean).join(" and ")}.`;
   }
 

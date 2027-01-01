@@ -1,6 +1,7 @@
 // updates.ts — the headlines under "Latest updates" on the landing page, newest first (the page shows the first five).
 // Add one line here with every release that users can notice.
 export const UPDATES: { version: string; date: string; title: string }[] = [
+  { version: "0.69.1", date: "2027-01-01", title: "RunningHub mode no longer says the CrispVAE decoder is missing" },
   { version: "0.69.0", date: "2027-01-01", title: "MiniMax H3 videos decode 2.3–2.5x faster with CrispVAE" },
   { version: "0.68.1", date: "2027-01-01", title: "RunningHub mode: the model's thinking no longer ends up in your prompt" },
   { version: "0.68.0", date: "2027-01-01", title: "Choose how much the LLM thinks, and settings that save only what you changed" },

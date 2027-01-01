@@ -3,6 +3,13 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.69.1] — 2027-01-01
+
+### Fixed
+- MiniMax H3 settings in RunningHub mode: Video VAE 2 no longer says that CrispVAE is not installed. That mode lists RunningHub's models, so it cannot tell what is on this PC.
+
+If you installed with v0.63.0 – v0.68.1, run `install_comfyui_dependencies.bat` again and restart ComfyUI: until v0.69.0 the installer skipped ComfyUI-H3-FaceRefine-Plus, which H3 Face Refine needs.
+
 ## [0.69.0] — 2027-01-01
 
 Run `install_comfyui_dependencies.bat` again, then restart ComfyUI. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.103.0 or later; with an older pack the Video VAE decodes as before.
@@ -16,7 +23,7 @@ Run `install_comfyui_dependencies.bat` again, then restart ComfyUI. Needs ComfyU
 - **Without CrispVAE nothing changes.** If the pack or the file is missing, if a clip needs more VRAM than the card has, if CrispVAE fails, or on RunningHub, the normal Video VAE decodes.
 
 ### Fixed
-- The installer never reached the last pack of its list, so ComfyUI-H3-FaceRefine-Plus (needed by H3 Face Refine since v0.63.0) was not installed. Run it again if Face Refine says the pack is missing.
+- The installer never reached the last pack of its list, so ComfyUI-H3-FaceRefine-Plus (needed by H3 Face Refine since v0.63.0) was not installed. If you installed with v0.63.0 – v0.68.1, run it again and restart ComfyUI.
 
 ## [0.68.1] — 2027-01-01
 

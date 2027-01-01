@@ -58,6 +58,8 @@ existing browser data is not there at first. Keep the port fixed at 8778 or the 
   4. Portable zip: copy `src-tauri/bundle/*` and `ai-one-studio.exe` into `src-tauri/target/release/upload/portable_X.Y.Z/`, zip the **contents**
      of that folder (not the folder itself), (`/c/Windows/System32/tar.exe -a -cf ../<zip> *` from inside it), test it with `unzip -tq`, `gh release upload vX.Y.Z <zip>`.
   5. When all three files are listed: `gh release edit vX.Y.Z --latest`. Then read `releases/latest/download/latest.json` and check its version.
+- The portable zip contains `dist/comfy_port.txt.example`; that is the example file and fine. `dist/comfy_port.txt` (this PC's port) must not be in it.
+- `npm run app:build` also replaces `dist/`. A server already running on 8778 sends the new page at once, but keeps its old `server-lib/` until it is restarted.
 - A "latest" release without `latest.json` makes the update check fail silently.
 - The signing key lives in `C:\Users\<name>\.tauri\ai-one-studio.key` (+ `.pass`). **Never commit them. Back them up:** if lost,
   installed apps can no longer be updated. Only the public key is in `tauri.conf.json`.

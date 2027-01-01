@@ -146,6 +146,9 @@ MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. 
 (Generate 직전 자동 Prompt Enhance) 체크칸이 있고, H3 갤러리는 설정(Settings → Output)의 개수만큼씩
 "Load more"로 불러옵니다.
 
+**설정 저장**: 도구 설정의 저장 버튼은 **그 화면에서 바꾼 값만** 서버에 보냅니다. 그래서 오래 열어 둔 화면에서 저장해도 다른 화면이나 노드에서 바꾼 값은 그대로입니다. 저장되지 않으면 "⚠ Not saved — ComfyUI is not answering"이 나오고, 다시 누르면 다시 보냅니다.
+<sub>**Saving settings**: the save button of a tool sends **only what was changed on that page**, so a page left open for long does not put back values changed elsewhere. When nothing was stored it says "⚠ Not saved — ComfyUI is not answering"; press it again to retry.</sub>
+
 **Thinking 스위치**: 모든 LLM 호출(프롬프트 작성, 이미지 분석, 번역, MusicMaker)이 스위치 하나를 같이 씁니다. **기본은 꺼짐**(바로 대답)이고, 켜면 먼저 생각한 뒤 답해서 느려지고 출력 토큰이 더 필요합니다. OpenRouter와 Connect Custom은 선택한 모델이 지원하는 **단계**(예: low / high / xhigh)도 고를 수 있습니다. 단계는 모델마다 달라서 그 모델의 서버에서 자동으로 읽고, 고른 단계가 없는 모델은 모델 기본값으로 동작합니다. 모든 LLM 설정 탭과 Translation 탭에 있으며, 한 곳에서 바꾸면 모두 바뀝니다. **생각하기를 끌 수 없는 모델도 있어서**, 그런 모델은 꺼 두어도 생각할 수 있습니다.
 <sub>**One Thinking switch** for every LLM call (prompt writing, picture analysis, translation, MusicMaker), **off by default**. On = the model reasons first: slower, and it needs more output tokens. With OpenRouter and Connect Custom you can also pick a **level** the chosen model offers (for example low / high / xhigh); the levels are read from the model's own server, and a model without the chosen one uses its default. It is in every LLM settings tab and in Translation; a change applies everywhere. Some models cannot turn thinking off and may still think while the switch is off. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.101.0+ (levels: v1.102.7+).</sub>
 
@@ -291,7 +294,7 @@ This site can't do anything on its own. You need both of these first:
    <br><sub>**A running ComfyUI server** (default: `http://127.0.0.1:8188`, requires the
    `--enable-cors-header` flag).</sub>
 2. ComfyUI에 [`ComfyUI-TJ_NODE_STUDIO_ONE`](https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE)
-   커스텀 노드 패키지(**v1.102.5 이상**)와 그 의존 노드들이 설치되어 있어야 합니다. 이 사이트가 호출하는
+   커스텀 노드 패키지(**v1.102.7 이상**)와 그 의존 노드들이 설치되어 있어야 합니다. 이 사이트가 호출하는
    `/qwen2511_one`, `/qwenimage21_one`, `/flux_klein`, `/krea2_one`, `/z_image_turbo`, `/sdxl_one`,
    `/minimax_h3_one`, `/ltx25_one`, `/ideogram46_one`, `/upscale_one` 같은 API 경로는 전부 이 커스텀 노드 패키지가 ComfyUI 안에 등록하는
    백엔드 라우트이며, 모델 목록 조회부터 실제 생성, Settings 저장까지 전부 이 경로를 통해
@@ -299,7 +302,7 @@ This site can't do anything on its own. You need both of these first:
    빈 껍데기**입니다.
    <br><sub>ComfyUI must have the
    [`ComfyUI-TJ_NODE_STUDIO_ONE`](https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE)
-   custom node package (**v1.102.5 or newer**) and its dependency nodes installed. Every API path this site calls —
+   custom node package (**v1.102.7 or newer**) and its dependency nodes installed. Every API path this site calls —
    `/qwen2511_one`, `/qwenimage21_one`, `/flux_klein`, `/krea2_one`, `/z_image_turbo`, `/sdxl_one`,
    `/minimax_h3_one`, `/ltx25_one`, `/ideogram46_one`, `/upscale_one` — is a backend route this custom node package registers inside ComfyUI;
    model listing, actual generation, and even saving Settings all go through it. Without this
@@ -659,7 +662,7 @@ src/
     itda/                 # ITDA ONE STUDIO 타임라인 (데스크톱 전용) / timeline (desktop only)
 serve.mjs              # 운영 서버(`npm start`, 포트 8778) / production server
 comfy_paths.json       # ComfyUI로 넘길 경로 목록 (vite.config.ts와 공유) / ComfyUI route list (shared with vite.config.ts)
-server-lib/            # 서버의 연결 설정(원격/로컬) / server-side connection setup
+server-lib/            # 서버 쪽 코드: 연결 설정(원격/로컬), RunningHub 모드 / server side: connection setup, RunningHub mode
 src-tauri/             # Windows 앱 (Tauri, Rust) / Windows app
 macos/                 # macOS 앱 (Xcode, Swift + WKWebView) / macOS app
 scripts/               # 앱 번들·릴리즈 스크립트 / app bundle & release scripts

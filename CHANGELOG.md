@@ -3,6 +3,11 @@
 이 프로젝트의 주요 변경 사항을 기록합니다. 형식은 [Keep a Changelog](https://keepachangelog.com/)를
 느슨하게 따릅니다. 아직 버전 태그를 매기지 않고 있어 날짜 단위로 묶었습니다.
 
+## [0.67.0] — 2027-01-01
+
+### Added
+- A line at the bottom center of every page tells what the local LLM server on this PC (Basalt, LM Studio, Ollama) is doing while ComfyUI needs the VRAM: unloading, unloaded, seconds until it loads again, loading, loaded. It sits above the 🧠 LLM line and comes back after a reload. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.5 or later and a ComfyUI restart; with an older pack nothing changes (PORT_LEDGER 209).
+
 ## [0.66.0] — 2026-12-30
 
 ### Added

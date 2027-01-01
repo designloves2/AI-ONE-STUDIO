@@ -9,7 +9,11 @@
 // call is silent for 30 s the line says so.
 // TextGenerate graphs that this page queues itself (native translate, native brief / image analysis, MusicMaker) do not use the
 // studio routes: noteNativeGraph() remembers them and ComfyUI's own `progress` events (one per generated token) become the same line.
-import { onComfyMessage, CLIENT_ID } from "./comfySocket";
+//
+// The top row of the same box (💤) tells what a local LLM server (Basalt, LM Studio, Ollama) is doing while ComfyUI needs the VRAM:
+// event `tj_local_llm_idle`. Port of ComfyUI-TJ_NODE/web/local_llm_idle_tj.js LINE/show/render/current (SPEC_RELAY_LLM_IDLE_LINE.md).
+import { onComfyMessage, comfyFetch, CLIENT_ID } from "./comfySocket";
+import { say } from "./freeMemory";
 
 export { CLIENT_ID as LLM_LIVE_CLIENT_ID };
 
@@ -58,24 +62,63 @@ function lineText(c: Call, now: number, withName: boolean): string {
   return parts.join(" · ");
 }
 
+// ── the local LLM server's own row ─────────────────────────────────────────────────────────────────────────────────────────
+interface IdleEvent { state: string; label?: string; elapsed?: number; seconds?: number; queue?: boolean; text?: string }
+const IDLE: Record<string, (s: number, d: IdleEvent) => string> = {
+  unloading: (s) => `unloading · ${s} s`,
+  waiting: (s) => `finishing its answer, the queue waits · ${s} s`,
+  held: () => "unloaded while ComfyUI works",
+  countdown: (s, d) => `queue finished, loading again in ${Math.max(0, (d.seconds || 0) - s)} s`,
+  loading: (s, d) => `loading${d.queue ? ", the queue waits" : ""} · ${s} s`,
+  in_use: (s) => `answering an LLM node · ${s} s`,
+  loaded: () => "loaded",
+  retry: () => "could not be loaded, trying again",
+};
+let idle: { ev: IdleEvent; start: number } | null = null;
+
+function onIdle(ev: IdleEvent | null | undefined) {
+  if (!ev?.state) return;
+  if (ev.state === "trouble") { say(ev.text || "", 12000); return; }   // the row stays as it is
+  idle = IDLE[ev.state] ? { ev, start: Date.now() - (ev.elapsed || 0) * 1000 } : null;
+  render();
+}
+
+/** The state right now, for a page opened or reconnected in the middle of it. A node pack without it: nothing. */
+async function readIdle() {
+  try {
+    const r = await comfyFetch("/tj_shared/basalt", { cache: "no-store" });
+    if (r.ok) onIdle((await r.json())?.line);
+  } catch { /* the server is restarting */ }
+}
+
+function makeRow(text: string, color: string, border: string): HTMLDivElement {
+  const row = document.createElement("div");
+  Object.assign(row.style, {
+    background: "rgba(20,20,28,0.92)", color, border: "1px solid " + border, borderRadius: "6px", padding: "4px 9px",
+    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+  });
+  row.textContent = text;
+  return row;
+}
+
 function render() {
   const now = Date.now();
+  if (idle?.ev.state === "loaded" && now - idle.start > 5000) idle = null;
   for (const [id, c] of calls) if ((c.hideAt && now > c.hideAt) || now - c.seen > 30 * 60 * 1000) calls.delete(id);
   const b = ensureBox();
-  if (!calls.size) { b.style.display = "none"; return; }
+  if (!calls.size && !idle) { b.style.display = "none"; return; }
   b.style.display = "flex";
   const shown = [...calls.values()].slice(-3);
-  b.replaceChildren(...shown.map((c) => {
-    const row = document.createElement("div");
+  const rows = shown.map((c) => {
     const bad = c.ev.phase === "error" || c.ev.finish_reason === "length";
-    Object.assign(row.style, {
-      background: "rgba(20,20,28,0.92)", color: bad ? "#ff9a9a" : (c.ev.phase === "done" ? "#9be8a6" : "#e6e6f0"),
-      border: "1px solid " + (bad ? "#8a3a3a" : "#3a3a55"), borderRadius: "6px", padding: "4px 9px", whiteSpace: "nowrap",
-      overflow: "hidden", textOverflow: "ellipsis",
-    });
-    row.textContent = "🧠 " + lineText(c, now, shown.length > 1);
-    return row;
-  }));
+    return makeRow("🧠 " + lineText(c, now, shown.length > 1), bad ? "#ff9a9a" : (c.ev.phase === "done" ? "#9be8a6" : "#e6e6f0"), bad ? "#8a3a3a" : "#3a3a55");
+  });
+  if (idle) {
+    const { state, label } = idle.ev, retry = state === "retry";
+    rows.unshift(makeRow(`💤 ${label} · ${IDLE[state](Math.round((now - idle.start) / 1000), idle.ev)}`,
+      retry ? "#ff9a9a" : state === "loaded" ? "#9be8a6" : "#e6e6f0", retry ? "#8a3a3a" : "#3a3a55"));
+  }
+  b.replaceChildren(...rows);
 }
 
 function onEvent(ev: LiveEvent | null | undefined) {
@@ -173,5 +216,8 @@ export function startLlmLive() {
   onComfyMessage("execution_success", onSuccess);
   onComfyMessage("execution_error", onFail);
   onComfyMessage("execution_interrupted", onFail);
-  setInterval(() => { if (calls.size) render(); }, 1000);
+  onComfyMessage("tj_local_llm_idle", onIdle);
+  void readIdle();
+  onComfyMessage("status", (d) => { if (d?.sid) void readIdle(); });   // `sid` comes once per connection: reconnected (the first one can be over before this line runs)
+  setInterval(() => { if (calls.size || idle) render(); }, 1000);
 }

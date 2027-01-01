@@ -176,6 +176,7 @@ function relay(clientId, ids, emit) {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       if (/^(executed|execution_|status)/.test(m.type)) return;   // the result is reported after the files are copied
+      if (m.type === 'tj_local_llm_idle') return;   // this socket closes with the job, so the page's line would never be taken away
       if (m.data?.prompt_id && m.data.prompt_id !== ids.local) return;
       emit(m.type, m.data?.prompt_id ? { ...m.data, prompt_id: ids.own } : m.data);
     };

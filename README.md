@@ -152,6 +152,9 @@ MusicMaker)에 **Connect Custom**(OpenAI 호환 서버) 옵션이 있습니다. 
 **Basalt LLM 서버 스위치**: 이 PC에서 로컬 LLM 서버 Basalt가 돌고 있을 때만 LLM 설정 탭의 Thinking 아래에 보입니다. **기본은 꺼짐**입니다. 켜면 앱이 생성이나 로컬 LLM으로 VRAM을 쓰기 직전에 Basalt가 모델을 내리고, 마지막 작업이 끝난 1분 뒤에 다시 받습니다. RunningHub·OpenRouter·다른 PC의 서버를 쓸 때는 내리지 않습니다. RunningHub 모드에서도 이 PC의 LLM을 부를 때는 같은 규칙을 따릅니다. 모델이 다시 올라오는 데 30~40초쯤 걸리므로, 그 사이의 첫 LLM 요청은 그만큼 늦게 답합니다.
 <sub>**Basalt LLM server switch**, shown under Thinking only on a PC where a Basalt server runs, **off by default**. While it is on, Basalt unloads right before this app needs the VRAM and takes requests again one minute after the last job. RunningHub, OpenRouter and servers on other PCs never unload it. In RunningHub mode, calls to an LLM on this PC follow the same rule. Loading the model again takes about 30 to 40 seconds, so the first LLM request in that time answers that much later. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.3+.</sub>
 
+**로컬 LLM 상태 줄(💤)**: 로컬 LLM 서버가 생성 때문에 VRAM에서 내려가면 화면 아래 가운데에 지금 상태와 다시 올라오기까지 남은 시간이 나옵니다. 다시 올라오면 5초 뒤 사라집니다.
+<sub>**Local LLM status line (💤)**: while a local LLM server is out of the VRAM for a generation, the bottom center of the page shows its state and the seconds until it loads again. It goes away 5 seconds after the model is back. Needs ComfyUI-TJ_NODE_STUDIO_ONE v1.102.5+.</sub>
+
 **로컬 LLM 모델 목록**: ComfyUI Native 목록에는 safetensors 파일만, Local GGUF 목록에는 GGUF 파일만 나옵니다. 모델을 자동으로 골라 주지 않으므로, 고르지 않았거나 저장된 파일이 없어졌으면 "— choose a model —"이 보입니다. 화면을 열어 둔 채 파일을 넣거나 지워도 목록이 저절로 바뀝니다.
 <sub>**Local LLM model lists**: ComfyUI Native shows safetensors files only, Local GGUF shows GGUF files only. No model is picked for you: an empty choice, or a saved file that is gone, shows "— choose a model —". Files added or removed while a page is open appear by themselves.</sub>
 
@@ -288,7 +291,7 @@ This site can't do anything on its own. You need both of these first:
    <br><sub>**A running ComfyUI server** (default: `http://127.0.0.1:8188`, requires the
    `--enable-cors-header` flag).</sub>
 2. ComfyUI에 [`ComfyUI-TJ_NODE_STUDIO_ONE`](https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE)
-   커스텀 노드 패키지(**v1.102.3 이상**)와 그 의존 노드들이 설치되어 있어야 합니다. 이 사이트가 호출하는
+   커스텀 노드 패키지(**v1.102.5 이상**)와 그 의존 노드들이 설치되어 있어야 합니다. 이 사이트가 호출하는
    `/qwen2511_one`, `/qwenimage21_one`, `/flux_klein`, `/krea2_one`, `/z_image_turbo`, `/sdxl_one`,
    `/minimax_h3_one`, `/ltx25_one`, `/ideogram46_one`, `/upscale_one` 같은 API 경로는 전부 이 커스텀 노드 패키지가 ComfyUI 안에 등록하는
    백엔드 라우트이며, 모델 목록 조회부터 실제 생성, Settings 저장까지 전부 이 경로를 통해
@@ -296,7 +299,7 @@ This site can't do anything on its own. You need both of these first:
    빈 껍데기**입니다.
    <br><sub>ComfyUI must have the
    [`ComfyUI-TJ_NODE_STUDIO_ONE`](https://github.com/designloves2/ComfyUI-TJ_NODE_STUDIO_ONE)
-   custom node package (**v1.102.3 or newer**) and its dependency nodes installed. Every API path this site calls —
+   custom node package (**v1.102.5 or newer**) and its dependency nodes installed. Every API path this site calls —
    `/qwen2511_one`, `/qwenimage21_one`, `/flux_klein`, `/krea2_one`, `/z_image_turbo`, `/sdxl_one`,
    `/minimax_h3_one`, `/ltx25_one`, `/ideogram46_one`, `/upscale_one` — is a backend route this custom node package registers inside ComfyUI;
    model listing, actual generation, and even saving Settings all go through it. Without this
